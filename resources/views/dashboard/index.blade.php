@@ -368,7 +368,7 @@
         @media (prefers-reduced-motion: reduce) { .ef-dashboard *, .ef-dashboard *::before, .ef-dashboard *::after { animation: none !important; transition: none !important; } }
     </style>
 
-    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
+    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
         <div class="ef-loadbar"></div>
         <div class="ef-fbar">
             <span class="ef-label">Period</span>
@@ -401,7 +401,8 @@
             <div class="ef-tabs">
                 <button type="button" class="ef-tab active" data-tab="secondary"><i class="ti ti-trending-up"></i>Secondary Sales</button>
                 <button type="button" class="ef-tab" data-tab="primary"><i class="ti ti-chart-bar"></i>Primary Sales</button>
-                <button type="button" class="ef-tab" data-tab="product"><i class="ti ti-package"></i>Product</button>
+                <button type="button" class="ef-tab" data-tab="product" data-panel="product"><i class="ti ti-package"></i>Secondary Product</button>
+                <button type="button" class="ef-tab" data-tab="productPrimary" data-panel="product"><i class="ti ti-package-import"></i>Primary Product</button>
                 <button type="button" class="ef-tab" data-tab="employees"><i class="ti ti-users"></i>Employees</button>
                 <!-- <button type="button" class="ef-tab" data-tab="heatmap"><i class="ti ti-map"></i>Customer Map</button> -->
             </div>
@@ -604,7 +605,7 @@
                 <div class="ef-hero purple ef-reveal">
                     <div style="position:relative;z-index:1;">
                         <h2>Product Analytics</h2>
-                        <p>SKU, segment &amp; movement insights from secondary orders for <span data-badge>-</span></p>
+                        <p>SKU, segment &amp; movement insights from <span data-pd-src>secondary orders</span> for <span data-badge>-</span></p>
                     </div>
                     <div class="ef-hero-stat">
                         <div><b data-pd-hero="sales">-</b><span>Product Sales</span></div>
@@ -618,13 +619,13 @@
                     <div class="ef-card ef-kcard purple ef-reveal" style="--d:.05s">
                         <div class="ef-khead"><span class="ef-kicon"><i class="ti ti-coin-rupee"></i></span><span class="ef-klabel">Product Sales</span></div>
                         <div class="ef-kval" data-pd-kpi="sales">-</div>
-                        <div class="ef-ksub">Order value across all SKUs</div>
+                        <div class="ef-ksub" data-pd-src-sales>Order value across all SKUs</div>
                         <div class="ef-trend"><i class="ti ti-receipt"></i><span data-pd-kpi="avgPrice">Avg value per unit</span></div>
                     </div>
                     <div class="ef-card ef-kcard ef-reveal" style="--d:.12s">
                         <div class="ef-khead"><span class="ef-kicon"><i class="ti ti-packages"></i></span><span class="ef-klabel">Units Sold</span></div>
                         <div class="ef-kval" data-pd-kpi="qty">-</div>
-                        <div class="ef-ksub">Total ordered quantity (Nos)</div>
+                        <div class="ef-ksub" data-pd-src-qty>Total ordered quantity (Nos)</div>
                         <div class="ef-trend"><i class="ti ti-box"></i><span data-pd-kpi="avgQty">Per SKU</span></div>
                     </div>
                     <div class="ef-card ef-kcard green ef-reveal" style="--d:.19s">
@@ -924,10 +925,10 @@
     <script>
         (() => {
             const root = document.querySelector('.ef-dashboard');
-            const urls = { secondary: root.dataset.secondaryUrl, product: root.dataset.productUrl, primary: root.dataset.primaryUrl, employees: root.dataset.employeesUrl, empVisits: root.dataset.empVisitsUrl };
+            const urls = { secondary: root.dataset.secondaryUrl, product: root.dataset.productUrl, productPrimary: root.dataset.primaryProductsUrl, primary: root.dataset.primaryUrl, employees: root.dataset.employeesUrl, empVisits: root.dataset.empVisitsUrl };
             const charts = {};
             const colors = ['#3b82f6','#7c3aed','#16a34a','#ea580c','#d97706','#f43f5e','#06b6d4','#84cc16','#a855f7','#64748b'];
-            const state = { filterType: 'MTD', fromDate: document.getElementById('efFrom').value, toDate: document.getElementById('efTo').value, zoneId: document.getElementById('efZone').value, activeTab: 'secondary', loaded: { secondary: false, product: false, primary: false, employees: false } };
+            const state = { filterType: 'MTD', fromDate: document.getElementById('efFrom').value, toDate: document.getElementById('efTo').value, zoneId: document.getElementById('efZone').value, activeTab: 'secondary', loaded: { secondary: false, product: false, productPrimary: false, primary: false, employees: false } };
             const loading = document.getElementById('efLoading');
             const error = document.getElementById('efError');
             const periodTag = document.getElementById('efPeriodTag');
@@ -1441,7 +1442,7 @@
                 if (!pdTop) return;
                 const c = pdTop.data.charts;
                 const rows = pdMetric === 'qty' ? (c.topProductsByQty || (c.topProducts || []).slice().sort((a, b) => Number(b.qty || 0) - Number(a.qty || 0))) : (c.topProducts || []);
-                document.querySelector('[data-pd-topsub]').textContent = pdMetric === 'qty' ? 'Top 23 by units sold, with segment & value' : 'Top 23 by order value, with segment & units';
+                document.querySelector('[data-pd-topsub]').textContent = pdMetric === 'qty' ? 'Top 23 by units sold, with segment & value' : `Top 23 by ${pdMode === 'primary' ? 'primary sale' : 'order'} value, with segment & units`;
                 renderProductList(rows, 'pTop', pdTop.segColor, false, pdMetric);
                 document.getElementById('pTop').scrollTop = 0;
             };
@@ -1501,19 +1502,19 @@
                     <div class="ef-pdgrid">
                         <div class="ef-pdstat hl"><span>Sale value</span><b>${esc(pRupee(r.value))}</b></div>
                         <div class="ef-pdstat"><span>Units sold</span><b>${compact(r.qty)}</b></div>
-                        <div class="ef-pdstat"><span>Orders</span><b>${compact(r.orders)}</b></div>
-                        <div class="ef-pdstat"><span>Customers</span><b>${compact(r.customers)}</b></div>
+                        <div class="ef-pdstat"><span>${pdMode === 'primary' ? 'Invoices' : 'Orders'}</span><b>${compact(r.orders)}</b></div>
+                        <div class="ef-pdstat"><span>${pdMode === 'primary' ? 'Dealers' : 'Customers'}</span><b>${compact(r.customers)}</b></div>
                         <div class="ef-pdstat"><span>Avg rate / unit</span><b>${r.avgRate ? esc(pRupee(r.avgRate)) : '-'}</b></div>
                         <div class="ef-pdstat"><span>Rank by value</span><b>${r.rank ? '#' + r.rank + ' <small style="font-weight:500;color:var(--txt3)">of ' + compact(r.rankOf) + '</small>' : 'Not sold'}</b></div>
                         <div class="ef-pdstat"><span>Share of sales</span><b>${Number(r.share || 0).toFixed(2)}%</b></div>
                         <div class="ef-pdstat"><span>Last order</span><b>${esc(r.lastOrder || '-')}</b></div>
                     </div>
-                    <div class="ef-pdsec">Primary sales (SAP) · item code ${esc(r.code || '-')}</div>
+                    ${r.primary ? `<div class="ef-pdsec">Primary sales (SAP) · item code ${esc(r.code || '-')}</div>
                     <div class="ef-pdgrid">
                         <div class="ef-pdstat"><span>Value after discount</span><b>${esc(pRupee(p.value || 0))}</b></div>
                         <div class="ef-pdstat"><span>Quantity</span><b>${compact(p.qty || 0)}</b></div>
                         <div class="ef-pdstat"><span>Invoices</span><b>${compact(p.invoices || 0)}</b></div>
-                    </div>
+                    </div>` : ''}
                     ${trend.length > 1 ? `<div class="ef-pdsec">Month-wise sale value</div>
                     <div class="ef-pdbars">${trend.map(t => {
                         const v = Number(t.value || 0);
@@ -1532,7 +1533,7 @@
                 showSearch(true);
                 pResults.innerHTML = '<div class="ef-psmsg"><i class="ti ti-loader-2"></i> Searching…</div>';
                 try {
-                    const res = await fetch(pSearchUrl + '?' + params() + '&q=' + encodeURIComponent(term), { headers: { 'Accept': 'application/json' } });
+                    const res = await fetch(pSearchUrl + '?' + params() + pdSrc() + '&q=' + encodeURIComponent(term), { headers: { 'Accept': 'application/json' } });
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     const json = await res.json();
                     if (seq !== pSearchSeq) return; // a newer search is running
@@ -1579,7 +1580,7 @@
                     if (term.length < 2) { showDrop(false); return; }
                     const seq = ++pt.seq;
                     try {
-                        const res = await json(cfg.searchUrl + '?lite=1&q=' + encodeURIComponent(term));
+                        const res = await json(cfg.searchUrl + '?lite=1' + (cfg.extra ? cfg.extra() : '') + '&q=' + encodeURIComponent(term));
                         if (seq !== pt.seq) return;
                         pt.options = res.results || [];
                         pt.active = pt.options.length ? 0 : -1;
@@ -1632,7 +1633,7 @@
                     const seq = ++pt.loadSeq;
                     pt.sub.textContent = 'Loading…';
                     try {
-                        const d = await json(cfg.trendUrl + '?' + params() + '&' + cfg.idParam + '=' + encodeURIComponent(pt.item.id));
+                        const d = await json(cfg.trendUrl + '?' + params() + (cfg.extra ? cfg.extra() : '') + '&' + cfg.idParam + '=' + encodeURIComponent(pt.item.id));
                         if (seq === pt.loadSeq) render(d);
                     } catch (e) {
                         if (seq === pt.loadSeq) pt.sub.textContent = 'Could not load the trend, please try again.';
@@ -1672,12 +1673,14 @@
                 pt.clear.addEventListener('click', () => { pt.input.value = ''; pt.clear.hidden = true; showDrop(false); pt.input.focus(); });
 
                 return {
+                    // forget the chosen item (next refresh starts with the default again)
+                    reset: () => { pt.item = null; pt.auto = true; pt.loadSeq++; pt.input.value = ''; pt.clear.hidden = true; showDrop(false); },
                     // tab data (re)loaded for a new filter: keep the user's choice, else start with `first`
                     refresh: (first) => {
                         if (pt.item && !pt.auto) { load(); return; }
                         if (!first) { if (pt.item) load(); return; }
                         if (first.id) { pick(first, true); return; }
-                        json(cfg.searchUrl + '?lite=1&q=' + encodeURIComponent(first.code || first.label))
+                        json(cfg.searchUrl + '?lite=1' + (cfg.extra ? cfg.extra() : '') + '&q=' + encodeURIComponent(first.code || first.label))
                             .then(res => {
                                 const o = (res.results || []).find(x => (first.code && x.code === first.code) || x.label === first.label);
                                 if (o && pt.auto) pick(o, true);
@@ -1687,15 +1690,15 @@
             };
             const trendRupee = v => money(v).replace('Rs. ', '₹');
             const productTrend = makeTrendPicker({
-                prefix: 'pTrend', noun: 'product', idParam: 'product_id',
+                prefix: 'pTrend', noun: 'product', idParam: 'product_id', extra: () => pdSrc(),
                 searchUrl: root.dataset.productSearchUrl,
                 trendUrl: root.dataset.productSearchUrl.replace(/\/search$/, '/trend'),
                 series: points => [{ label: 'Sale value', values: points.map(p => Number(p.value || 0)), color: '#7c3aed' }],
-                tooltip: p => `Units: ${compact(p.qty)} · Orders: ${compact(p.orders)}`,
+                tooltip: p => `Units: ${compact(p.qty)} · ${pdMode === 'primary' ? 'Invoices' : 'Orders'}: ${compact(p.orders)}`,
                 summary: (s, day) => [
                     ['Sale value', trendRupee(s.value), 'hl'],
                     ['Units', compact(s.qty)],
-                    ['Orders', compact(s.orders)],
+                    [pdMode === 'primary' ? 'Invoices' : 'Orders', compact(s.orders)],
                     [day ? 'Avg / day' : 'Avg / month', trendRupee(s.average)],
                     [day ? 'Peak day' : 'Peak month', s.peakLabel ? s.peakLabel + ' · ' + trendRupee(s.peakValue) : '-'],
                 ],
@@ -1720,8 +1723,24 @@
                 ],
             });
             const ptOnProductData = (data) => productTrend.refresh(((data.charts || {}).topProducts || [])[0]);
+            let pdMode = 'secondary';
+            const pdSrc = () => '&source=' + pdMode;
             const renderProduct = (data) => {
                 updateBadges(data.periodLabel);
+                const newMode = data.mode === 'primary' ? 'primary' : 'secondary';
+                const modeChanged = newMode !== pdMode;
+                pdMode = newMode;
+                const isPrimary = pdMode === 'primary';
+                document.querySelector('[data-pd-src]').textContent = isPrimary ? 'primary sales (SAP billing, value after discount)' : 'secondary orders';
+                document.querySelector('[data-pd-src-sales]').textContent = isPrimary ? 'Primary value after discount across all SKUs' : 'Order value across all SKUs';
+                document.querySelector('[data-pd-src-qty]').textContent = isPrimary ? 'Total billed quantity (Nos)' : 'Total ordered quantity (Nos)';
+                if (modeChanged) {
+                    // results of the other source would be misleading: start the search / trend afresh
+                    pSearch.value = '';
+                    pSearchRows = [];
+                    showSearch(false);
+                    productTrend.reset();
+                }
                 const k = data.kpis || {};
                 const q = key => document.querySelector(`[data-pd-kpi="${key}"]`);
                 const sales = Number(k.productSales || 0);
@@ -2298,7 +2317,10 @@
                 if (empRows.length) renderEmpChart();
             }));
             // ---- Data loading: per tab+filter client cache, stale-response guard, background prefetch ----
-            const renderers = { secondary: renderSecondary, product: renderProduct, primary: renderPrimary, employees: renderEmployees };
+            const renderers = { secondary: renderSecondary, product: renderProduct, productPrimary: renderProduct, primary: renderPrimary, employees: renderEmployees };
+            // Secondary Product / Primary Product share one panel: remember which tab drew it last
+            const panelOf = (tab) => (document.querySelector(`.ef-tab[data-tab="${tab}"]`)?.dataset.panel) || tab;
+            const panelShownBy = {};
             const CLIENT_TTL = 2 * 60 * 1000;
             const dataCache = new Map(); // "tab|params" -> { at, promise }
             const renderedKey = {};      // tab -> "tab|params" currently drawn
@@ -2329,7 +2351,7 @@
                 const key = cacheKey(tab);
                 if (force) dataCache.delete(key);
                 const seq = ++loadSeq; // invalidates any older in-flight load
-                if (!force && state.loaded[tab] && renderedKey[tab] === key) {
+                if (!force && state.loaded[tab] && renderedKey[tab] === key && panelShownBy[panelOf(tab)] === tab) {
                     setStatus('');
                     return;
                 }
@@ -2339,6 +2361,7 @@
                     // user switched tab / filter while this was in flight: a newer load owns the screen
                     if (seq !== loadSeq || tab !== state.activeTab) return;
                     renderers[tab](data);
+                    panelShownBy[panelOf(tab)] = tab;
                     state.loaded[tab] = true;
                     renderedKey[tab] = key;
                     setStatus('');
@@ -2374,8 +2397,8 @@
                 document.querySelectorAll('.ef-panel').forEach(panel => panel.classList.remove('active'));
                 tab.classList.add('active');
                 state.activeTab = tab.dataset.tab;
-                document.getElementById('ef-' + state.activeTab).classList.add('active');
-                if (state.activeTab === 'secondary' || state.activeTab === 'product' || state.activeTab === 'primary' || state.activeTab === 'employees') load();
+                document.getElementById('ef-' + panelOf(state.activeTab)).classList.add('active');
+                if (renderers[state.activeTab]) load();
             }));
             load();
         })();

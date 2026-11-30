@@ -1543,46 +1543,100 @@ class DashboardController extends Controller
         ];
     }
 
+    /** Product tab on secondary orders (orders / order_details). */
     public function eloficProductDashboard(Request $request)
     {
-        return $this->eloficCachedJson($request, 'product', 300, fn () => $this->eloficProductData($request));
+        return $this->eloficCachedJson($request, 'product', 300, fn () => $this->eloficProductData($request, 'secondary'));
     }
 
-    private function eloficProductData(Request $request): array
+    /** "Primary Product" tab: same analytics on the SAP primary sales (Sales Management → Primary Sales). */
+    public function eloficPrimaryProductDashboard(Request $request)
+    {
+        return $this->eloficCachedJson($request, 'product-primary', 300, fn () => $this->eloficProductData($request, 'primary'));
+    }
+
+    private function eloficProductSource(Request $request): string
+    {
+        return $request->input('source') === 'primary' ? 'primary' : 'secondary';
+    }
+
+    /**
+     * One row per sold line, same columns for both sources, so every product chart is one query shape:
+     *   pid, name, code, segment, value, qty, sale_date, doc (order / invoice), buyer, npd (0/1), launch_date
+     * secondary: order_details × orders × products (value = line_total)
+     * primary:   SAP lines; product master matched on product_code (else sap_code) = SAP Item code,
+     *            items not in the master still count (pid "sap:<item code>", SAP description / material group).
+     */
+    private function eloficProductLines(string $source, string $fromdate, string $todate, ?int $zoneId)
+    {
+        $hasNpd = $this->efHasColumn('products', 'npd_excluded') && $this->efHasColumn('products', 'launch_date');
+        $npdSql = $hasNpd ? 'CASE WHEN p.npd_excluded = 0 AND p.launch_date IS NOT NULL AND p.launch_date >= ? THEN 1 ELSE 0 END' : '0';
+        $npdBindings = $hasNpd ? [\App\Models\Product::npdCutoff()->toDateTimeString()] : [];
+        $launchSql = $hasNpd ? 'p.launch_date' : 'NULL';
+
+        if ($source !== 'primary') {
+            $lines = $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId)
+                ->join('products as p', 'p.id', '=', 'od.product_id')
+                ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
+                ->selectRaw("od.product_id as pid,
+                    COALESCE(NULLIF(p.product_name, ''), CONCAT('Product #', od.product_id)) as name,
+                    COALESCE(NULLIF(p.product_code, ''), '') as code,
+                    COALESCE(NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), '') as segment,
+                    od.line_total as value, od.quantity as qty, o.order_date as sale_date,
+                    o.id as doc, o.buyer_id as buyer, {$npdSql} as npd, {$launchSql} as launch_date", $npdBindings);
+
+            return DB::query()->fromSub($lines, 'x');
+        }
+
+        $byCode = fn (string $column) => DB::table('products')
+            ->selectRaw("TRIM({$column}) as k, MIN(id) as id")
+            ->whereNull('deleted_at')->whereNotNull($column)->where($column, '<>', '')
+            ->groupByRaw("TRIM({$column})");
+        $hasSapCode = $this->efHasColumn('products', 'sap_code');
+
+        $sap = DB::query()->fromSub(
+            $this->eloficPrimarySalesBase($fromdate, $todate, $this->eloficDashboardZoneName($zoneId))->select('primary_sales.*'),
+            'ps'
+        )->leftJoinSub($byCode('product_code'), 'pm', 'pm.k', '=', 'ps.item_code');
+        if ($hasSapCode) {
+            $sap->leftJoinSub($byCode('sap_code'), 'pm2', 'pm2.k', '=', 'ps.item_code');
+        }
+        $pidSql = $hasSapCode ? 'COALESCE(pm.id, pm2.id)' : 'pm.id';
+        $lines = $sap->leftJoin('products as p', 'p.id', '=', DB::raw($pidSql))
+            ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
+            ->selectRaw("COALESCE(CAST(p.id AS CHAR), CONCAT('sap:', ps.item_code)) as pid,
+                COALESCE(NULLIF(p.product_name, ''), NULLIF(ps.item_description, ''), ps.item_code) as name,
+                COALESCE(NULLIF(p.product_code, ''), ps.item_code, '') as code,
+                COALESCE(NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), NULLIF(ps.material_group_desc, ''), '') as segment,
+                ps.net_amount as value, ps.quantity as qty, ps.invoice_date as sale_date,
+                ps.invoiceno as doc, ps.dealer_code as buyer, {$npdSql} as npd, {$launchSql} as launch_date", $npdBindings);
+
+        return DB::query()->fromSub($lines, 'x');
+    }
+
+    private function eloficProductData(Request $request, string $source = 'secondary'): array
     {
         [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
         $zoneId = $this->eloficDashboardZoneId($request);
-        $base = $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId)
-            ->join('products as p', 'p.id', '=', 'od.product_id');
-
-        // NPD = API entry_date (products.launch_date) within the last 12 months and not manually excluded
+        $base = fn () => $this->eloficProductLines($source, $fromdate, $todate, $zoneId);
         $hasNpd = $this->efHasColumn('products', 'npd_excluded') && $this->efHasColumn('products', 'launch_date');
-        $npdCutoff = \App\Models\Product::npdCutoff()->toDateTimeString();
-        $npdCondition = 'p.npd_excluded = 0 AND p.launch_date IS NOT NULL AND p.launch_date >= ?';
 
-        $productRanking = (clone $base)
-            ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
-            ->selectRaw("COALESCE(NULLIF(p.product_name, ''), CONCAT('Product #', od.product_id)) as label, COALESCE(NULLIF(p.product_code, ''), '') as code, COALESCE(NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), '') as segment, SUM(od.line_total) as value, SUM(od.quantity) as qty")
-            ->groupBy('od.product_id', 'p.product_name', 'p.product_code', 'c.category_name', 'p.new_group');
-        if ($hasNpd) {
-            $productRanking->selectRaw("MAX(CASE WHEN {$npdCondition} THEN 1 ELSE 0 END) as is_npd, MAX(p.launch_date) as launch_date", [$npdCutoff]);
-        }
+        $ranking = fn () => $base()
+            ->selectRaw('pid, MAX(name) as label, MAX(code) as code, MAX(segment) as segment, SUM(value) as value, SUM(qty) as qty, MAX(npd) as is_npd, MAX(launch_date) as launch_date')
+            ->groupBy('pid');
 
         $npdSummary = ['sales' => 0, 'qty' => 0, 'skusSold' => 0, 'catalog' => 0];
-        $topNpdByValue = collect();
-        $topNpdByQty = collect();
-        $bottomNpdByValue = collect();
-        $bottomNpdByQty = collect();
+        $topNpdByValue = $topNpdByQty = $bottomNpdByValue = $bottomNpdByQty = collect();
         if ($hasNpd) {
-            $npdRanking = (clone $productRanking)->whereRaw($npdCondition, [$npdCutoff]);
-            $topNpdByValue = (clone $npdRanking)->orderByDesc('value')->limit(10)->get();
-            $topNpdByQty = (clone $npdRanking)->orderByDesc('qty')->orderByDesc('value')->limit(10)->get();
+            $npdRanking = fn () => $ranking()->where('npd', 1);
+            $topNpdByValue = $npdRanking()->orderByDesc('value')->limit(10)->get();
+            $topNpdByQty = $npdRanking()->orderByDesc('qty')->orderByDesc('value')->limit(10)->get();
             // Bottom 10 = NPD products that sold something in the period, lowest first
-            $bottomNpdByValue = (clone $npdRanking)->havingRaw('SUM(od.line_total) > 0')->orderBy('value')->orderBy('qty')->limit(10)->get();
-            $bottomNpdByQty = (clone $npdRanking)->havingRaw('SUM(od.quantity) > 0')->orderBy('qty')->orderBy('value')->limit(10)->get();
+            $bottomNpdByValue = $npdRanking()->havingRaw('SUM(value) > 0')->orderBy('value')->orderBy('qty')->limit(10)->get();
+            $bottomNpdByQty = $npdRanking()->havingRaw('SUM(qty) > 0')->orderBy('qty')->orderBy('value')->limit(10)->get();
 
-            $npdTotals = (clone $base)->whereRaw($npdCondition, [$npdCutoff])
-                ->selectRaw('SUM(od.line_total) as amount, SUM(od.quantity) as qty, COUNT(DISTINCT od.product_id) as skus')
+            $npdTotals = $base()->where('npd', 1)
+                ->selectRaw('SUM(value) as amount, SUM(qty) as qty, COUNT(DISTINCT pid) as skus')
                 ->first();
             $npdSummary = [
                 'sales' => (float) ($npdTotals->amount ?? 0),
@@ -1592,37 +1646,20 @@ class DashboardController extends Controller
             ];
         }
 
-        $topProducts = (clone $productRanking)
-            ->orderByDesc('value')
-            ->limit(23)
-            ->get();
+        $topProducts = $ranking()->orderByDesc('value')->limit(23)->get();
+        $topProductsByQty = $ranking()->orderByDesc('qty')->orderByDesc('value')->limit(23)->get();
+        $slowMoving = $ranking()->havingRaw('SUM(value) > 0')->orderBy('value')->limit(10)->get();
 
-        $topProductsByQty = (clone $productRanking)
-            ->orderByDesc('qty')
-            ->orderByDesc('value')
-            ->limit(23)
-            ->get();
-
-        $slowMoving = (clone $base)
-            ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
-            ->selectRaw("COALESCE(NULLIF(p.product_name, ''), CONCAT('Product #', od.product_id)) as label, COALESCE(NULLIF(p.product_code, ''), '') as code, COALESCE(NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), '') as segment, SUM(od.line_total) as value, SUM(od.quantity) as qty")
-            ->groupBy('od.product_id', 'p.product_name', 'p.product_code', 'c.category_name', 'p.new_group')
-            ->havingRaw('SUM(od.line_total) > 0')
-            ->orderBy('value')
-            ->limit(10)
-            ->get();
-
-        $segmentWise = (clone $base)
-            ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
-            ->selectRaw("COALESCE(NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), 'Unassigned') as label, SUM(od.line_total) as value, SUM(od.quantity) as qty, COUNT(DISTINCT od.product_id) as skus")
+        $segmentWise = $base()
+            ->selectRaw("COALESCE(NULLIF(segment, ''), 'Unassigned') as label, SUM(value) as value, SUM(qty) as qty, COUNT(DISTINCT pid) as skus")
             ->groupBy('label')
             ->orderByDesc('value')
             ->get();
 
         $topSkuIds = $topProducts->take(10)->pluck('label')->values();
 
-        $productTotals = (clone $base)
-            ->selectRaw('SUM(od.line_total) as amount, SUM(od.quantity) as qty, COUNT(DISTINCT od.product_id) as skus')
+        $productTotals = $base()
+            ->selectRaw('SUM(value) as amount, SUM(qty) as qty, COUNT(DISTINCT pid) as skus')
             ->first();
         $productSales = (float) ($productTotals->amount ?? 0);
         $productQty = (float) ($productTotals->qty ?? 0);
@@ -1635,41 +1672,39 @@ class DashboardController extends Controller
         if ($catalogProducts === 0) {
             $catalogProducts = (int) DB::table('products')->whereNull('deleted_at')->count();
         }
-        $topSkuProducts = (clone $base)
-            ->selectRaw('od.product_id, p.product_name, p.product_code, SUM(od.line_total) as value, SUM(od.quantity) as qty')
-            ->groupBy('od.product_id', 'p.product_name', 'p.product_code')
-            ->orderByRaw('SUM(od.line_total) DESC')
-            ->limit(10)
-            ->get();
+
+        $topSkuProducts = $topProducts->take(10);
         $buckets = $this->eloficMonthlyBuckets($fromdate, $todate);
-        // Monthly sales of the top 10 SKUs in one grouped query (was 10 x months queries)
+        // Monthly sales of the top 10 SKUs in one grouped query
         $skuMonthly = [];
         if ($topSkuProducts->isNotEmpty()) {
-            $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId)
-                ->whereIn('od.product_id', $topSkuProducts->pluck('product_id')->all())
-                ->selectRaw("od.product_id, DATE_FORMAT(o.order_date, '%Y-%m') as ym, SUM(od.line_total) as total")
-                ->groupBy('od.product_id', 'ym')
+            $base()->whereIn('pid', $topSkuProducts->pluck('pid')->all())
+                ->selectRaw("pid, DATE_FORMAT(sale_date, '%Y-%m') as ym, SUM(value) as total")
+                ->groupBy('pid', 'ym')
                 ->get()
                 ->each(function ($row) use (&$skuMonthly) {
-                    $skuMonthly[$row->product_id][$row->ym] = (float) $row->total;
+                    $skuMonthly[(string) $row->pid][$row->ym] = (float) $row->total;
                 });
         }
         $topSkuTrend = $topSkuProducts->map(function ($product) use ($buckets, $skuMonthly) {
             return [
-                'label' => $product->product_name ?: ('Product #' . $product->product_id),
-                'code' => (string) ($product->product_code ?? ''),
+                'label' => $product->label,
+                'code' => (string) ($product->code ?? ''),
                 'value' => (float) $product->value,
                 'qty' => (float) $product->qty,
                 'data' => $buckets->map(fn ($bucket) => [
                     'label' => $bucket['label'],
-                    'value' => $skuMonthly[$product->product_id][substr($bucket['from'], 0, 7)] ?? 0.0,
+                    'value' => $skuMonthly[(string) $product->pid][substr($bucket['from'], 0, 7)] ?? 0.0,
                 ])->values(),
             ];
         })->values();
 
         return [
             'periodLabel' => $periodLabel,
-            'source' => 'orders + order_details.line_total + products',
+            'mode' => $source,
+            'source' => $source === 'primary'
+                ? 'sap_primary_sales.value_after_discount (+ products by item code)'
+                : 'orders + order_details.line_total + products',
             'filter' => compact('fromdate', 'todate', 'zoneId'),
             'kpis' => [
                 'productSales' => $productSales,
@@ -1699,8 +1734,9 @@ class DashboardController extends Controller
     }
 
     /**
-     * Product search for the "Top products" tile: any product (also ones not in the top 23 or
-     * not sold in the period) by name / code / part no, with its figures for the selected period.
+     * Product search for the "Top products" tile and the trend picker: any product (also ones not in
+     * the top 23 or not sold in the period) by name / code / part no, with its figures for the period.
+     * source=primary: figures from SAP, and SAP items missing in the product master are found too.
      */
     public function eloficProductSearch(Request $request)
     {
@@ -1708,6 +1744,7 @@ class DashboardController extends Controller
         if (mb_strlen($term) < 2) {
             return response()->json(['results' => []]);
         }
+        $source = $this->eloficProductSource($request);
         [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
         $zoneId = $this->eloficDashboardZoneId($request);
         $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
@@ -1724,7 +1761,7 @@ class DashboardController extends Controller
                     $q->orWhere('p.' . $column, 'like', $like);
                 }
             })
-            ->select(['p.id', 'p.product_name', 'p.product_code', 'p.new_group'])
+            ->select(['p.id', 'p.product_name', 'p.product_code'])
             ->addSelect(DB::raw("COALESCE(NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), '') as segment"))
             ->when($this->efHasColumn('products', 'part_no'), fn ($q) => $q->addSelect('p.part_no'))
             ->when($this->efHasColumn('products', 'sap_code'), fn ($q) => $q->addSelect('p.sap_code'))
@@ -1735,80 +1772,111 @@ class DashboardController extends Controller
             ->limit(10)
             ->get();
 
-        if ($products->isEmpty() || $request->boolean('lite')) {
-            // lite = only the product list (trend chart picker)
-            return response()->json(['periodLabel' => $periodLabel, 'results' => $products->map(fn ($p) => [
-                'id' => $p->id,
-                'label' => $p->product_name ?: ('Product #' . $p->id),
-                'code' => (string) ($p->product_code ?? ''),
-                'segment' => (string) $p->segment,
+        $npdCutoff = $hasNpd ? \App\Models\Product::npdCutoff()->toDateTimeString() : null;
+        $items = $products->map(fn ($p) => [
+            'pid' => (string) $p->id,
+            'label' => $p->product_name ?: ('Product #' . $p->id),
+            'code' => (string) ($p->product_code ?? ''),
+            'partNo' => (string) ($p->part_no ?? ''),
+            'sapCode' => (string) ($p->sap_code ?? ''),
+            'segment' => (string) $p->segment,
+            'is_npd' => $hasNpd && !$p->npd_excluded && $p->launch_date && $p->launch_date >= $npdCutoff ? 1 : 0,
+        ]);
+
+        // Primary: SAP items that are not in the product master
+        if ($source === 'primary' && $items->count() < 10 && $this->efHasTable('sap_primary_sales')) {
+            $known = DB::table('products')->whereNull('deleted_at')->whereNotNull('product_code')->select('product_code');
+            $sapOnly = DB::table('sap_primary_sales')
+                ->where(fn ($q) => $q->where('item_code', 'like', $like)->orWhere('item_description', 'like', $like))
+                ->whereNotIn('item_code', $known)
+                ->when($this->efHasColumn('products', 'sap_code'), fn ($q) => $q->whereNotIn('item_code',
+                    DB::table('products')->whereNull('deleted_at')->whereNotNull('sap_code')->select('sap_code')))
+                ->groupBy('item_code')
+                ->selectRaw('item_code, MAX(item_description) as name, MAX(material_group_desc) as segment')
+                ->orderBy('item_code')
+                ->limit(10 - $items->count())
+                ->get();
+            foreach ($sapOnly as $row) {
+                $items->push(['pid' => 'sap:' . $row->item_code, 'label' => $row->name ?: $row->item_code, 'code' => (string) $row->item_code,
+                    'partNo' => '', 'sapCode' => '', 'segment' => (string) ($row->segment ?? ''), 'is_npd' => 0]);
+            }
+        }
+
+        if ($items->isEmpty() || $request->boolean('lite')) {
+            // lite = only the list (trend chart picker)
+            return response()->json(['periodLabel' => $periodLabel, 'results' => $items->map(fn ($i) => [
+                'id' => $i['pid'], 'label' => $i['label'], 'code' => $i['code'], 'segment' => $i['segment'],
             ])->values()]);
         }
-        $ids = $products->pluck('id')->all();
-        $base = fn () => $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId);
 
-        $stats = $base()->whereIn('od.product_id', $ids)
-            ->groupBy('od.product_id')
-            ->selectRaw('od.product_id as pid, SUM(od.line_total) as value, SUM(od.quantity) as qty,
-                COUNT(DISTINCT o.id) as orders, COUNT(DISTINCT o.buyer_id) as customers, MAX(o.order_date) as last_order')
-            ->get()->keyBy('pid');
+        $ids = $items->pluck('pid')->all();
+        $base = fn () => $this->eloficProductLines($source, $fromdate, $todate, $zoneId);
+
+        $stats = $base()->whereIn('pid', $ids)
+            ->groupBy('pid')
+            ->selectRaw('pid, SUM(value) as value, SUM(qty) as qty, COUNT(DISTINCT doc) as orders,
+                COUNT(DISTINCT buyer) as customers, MAX(sale_date) as last_order')
+            ->get()->keyBy(fn ($r) => (string) $r->pid);
 
         // rank by value among all products sold in the period (one grouped query)
-        $ranking = $base()->groupBy('od.product_id')
-            ->selectRaw('od.product_id as pid, SUM(od.line_total) as value')
+        $ranking = $base()->groupBy('pid')
+            ->selectRaw('pid, SUM(value) as value')
             ->orderByDesc('value')
             ->pluck('value', 'pid');
-        $rankOf = array_flip($ranking->keys()->all());
+        $rankOf = array_flip(array_map('strval', $ranking->keys()->all()));
         $totalSales = (float) $ranking->sum();
 
-        $monthly = $base()->whereIn('od.product_id', $ids)
-            ->groupBy('od.product_id', 'ym')
-            ->selectRaw("od.product_id as pid, DATE_FORMAT(o.order_date, '%Y-%m') as ym, SUM(od.line_total) as value, SUM(od.quantity) as qty")
-            ->get()->groupBy('pid');
+        $monthly = $base()->whereIn('pid', $ids)
+            ->groupBy('pid', 'ym')
+            ->selectRaw("pid, DATE_FORMAT(sale_date, '%Y-%m') as ym, SUM(value) as value, SUM(qty) as qty")
+            ->get()->groupBy(fn ($r) => (string) $r->pid);
         $buckets = $this->eloficMonthlyBuckets($fromdate, $todate);
 
-        // Primary (SAP billing) of the same item: SAP Item code = product code / SAP code
-        $codes = $products->flatMap(fn ($p) => [trim((string) $p->product_code), trim((string) ($p->sap_code ?? ''))])
-            ->filter()->unique()->values()->all();
+        // Secondary view also shows the SAP primary of the same item (Item code = product code / SAP code)
         $primary = collect();
-        if ($codes && $this->efHasTable('sap_primary_sales')) {
-            $primary = DB::table('sap_primary_sales')
-                ->whereBetween('posting_date', [$fromdate, $todate])
-                ->whereIn('item_code', $codes)
-                ->groupBy('item_code')
-                ->selectRaw('item_code, SUM(value_after_discount) as value, SUM(quantity) as qty, COUNT(DISTINCT commercial_invoice_no) as invoices')
-                ->get()->keyBy(fn ($r) => mb_strtolower(trim($r->item_code)));
+        if ($source !== 'primary' && $this->efHasTable('sap_primary_sales')) {
+            $codes = $items->flatMap(fn ($i) => [trim($i['code']), trim($i['sapCode'])])->filter()->unique()->values()->all();
+            if ($codes) {
+                $primary = DB::table('sap_primary_sales')
+                    ->whereBetween('posting_date', [$fromdate, $todate])
+                    ->whereIn('item_code', $codes)
+                    ->groupBy('item_code')
+                    ->selectRaw('item_code, SUM(value_after_discount) as value, SUM(quantity) as qty, COUNT(DISTINCT commercial_invoice_no) as invoices')
+                    ->get()->keyBy(fn ($r) => mb_strtolower(trim($r->item_code)));
+            }
         }
-        $npdCutoff = $hasNpd ? \App\Models\Product::npdCutoff() : null;
 
-        $results = $products->map(function ($p) use ($stats, $rankOf, $totalSales, $monthly, $buckets, $primary, $hasNpd, $npdCutoff) {
-            $st = $stats[$p->id] ?? null;
+        $results = $items->map(function ($i) use ($stats, $rankOf, $totalSales, $monthly, $buckets, $primary, $source) {
+            $st = $stats[$i['pid']] ?? null;
             $value = (float) ($st->value ?? 0);
             $qty = (float) ($st->qty ?? 0);
-            $byMonth = collect($monthly[$p->id] ?? [])->keyBy('ym');
-            $prim = ['value' => 0.0, 'qty' => 0.0, 'invoices' => 0];
-            foreach (array_unique(array_filter([mb_strtolower(trim((string) $p->product_code)), mb_strtolower(trim((string) ($p->sap_code ?? '')))])) as $code) {
-                if ($row = $primary[$code] ?? null) {
-                    $prim['value'] += (float) $row->value;
-                    $prim['qty'] += (float) $row->qty;
-                    $prim['invoices'] += (int) $row->invoices;
+            $byMonth = collect($monthly[$i['pid']] ?? [])->keyBy('ym');
+            $prim = null;
+            if ($source !== 'primary') {
+                $prim = ['value' => 0.0, 'qty' => 0.0, 'invoices' => 0];
+                foreach (array_unique(array_filter([mb_strtolower(trim($i['code'])), mb_strtolower(trim($i['sapCode']))])) as $code) {
+                    if ($row = $primary[$code] ?? null) {
+                        $prim['value'] += (float) $row->value;
+                        $prim['qty'] += (float) $row->qty;
+                        $prim['invoices'] += (int) $row->invoices;
+                    }
                 }
             }
 
             return [
-                'id' => $p->id,
-                'label' => $p->product_name ?: ('Product #' . $p->id),
-                'code' => (string) ($p->product_code ?? ''),
-                'partNo' => (string) ($p->part_no ?? ''),
-                'segment' => (string) $p->segment,
-                'is_npd' => $hasNpd && !$p->npd_excluded && $p->launch_date && $p->launch_date >= $npdCutoff->toDateTimeString() ? 1 : 0,
+                'id' => $i['pid'],
+                'label' => $i['label'],
+                'code' => $i['code'],
+                'partNo' => $i['partNo'],
+                'segment' => $i['segment'],
+                'is_npd' => $i['is_npd'],
                 'value' => $value,
                 'qty' => $qty,
                 'orders' => (int) ($st->orders ?? 0),
                 'customers' => (int) ($st->customers ?? 0),
                 'avgRate' => $qty > 0 ? round($value / $qty, 2) : 0,
                 'lastOrder' => $st && $st->last_order ? Carbon::parse($st->last_order)->format('d M Y') : null,
-                'rank' => isset($rankOf[$p->id]) ? $rankOf[$p->id] + 1 : null,
+                'rank' => isset($rankOf[$i['pid']]) ? $rankOf[$i['pid']] + 1 : null,
                 'rankOf' => count($rankOf),
                 'share' => $totalSales > 0 ? round($value / $totalSales * 100, 2) : 0,
                 'trend' => $buckets->map(fn ($b) => [
@@ -1820,18 +1888,30 @@ class DashboardController extends Controller
             ];
         })->values();
 
-        return response()->json(['periodLabel' => $periodLabel, 'results' => $results]);
+        return response()->json(['periodLabel' => $periodLabel, 'mode' => $source, 'results' => $results]);
     }
 
     /**
      * Value trend of one product for the selected dashboard filter:
      * day-wise for MTD / short custom ranges (up to 62 days), month-wise for YTD / longer ranges.
+     * product_id = product id, or "sap:<item code>" for SAP items not in the product master (source=primary).
      */
     public function eloficProductTrend(Request $request)
     {
-        $productId = (int) $request->input('product_id');
-        $product = DB::table('products')->where('id', $productId)->first(['id', 'product_name', 'product_code']);
-        abort_if(!$product, 404, 'Product not found');
+        $source = $this->eloficProductSource($request);
+        $pid = trim((string) $request->input('product_id'));
+        if (str_starts_with($pid, 'sap:')) {
+            abort_if($source !== 'primary', 404, 'Product not found');
+            $code = substr($pid, 4);
+            $row = DB::table('sap_primary_sales')->where('item_code', $code)->first(['item_code', 'item_description']);
+            abort_if(!$row, 404, 'Product not found');
+            $product = ['id' => $pid, 'label' => $row->item_description ?: $code, 'code' => $code];
+        } else {
+            $row = DB::table('products')->where('id', (int) $pid)->first(['id', 'product_name', 'product_code']);
+            abort_if(!$row, 404, 'Product not found');
+            $pid = (string) $row->id;
+            $product = ['id' => $pid, 'label' => $row->product_name, 'code' => (string) $row->product_code];
+        }
 
         [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
         $zoneId = $this->eloficDashboardZoneId($request);
@@ -1840,10 +1920,10 @@ class DashboardController extends Controller
         $daily = $from->diffInDays($to) < 62;
 
         $format = $daily ? '%Y-%m-%d' : '%Y-%m';
-        $rows = $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId)
-            ->where('od.product_id', $productId)
+        $rows = $this->eloficProductLines($source, $fromdate, $todate, $zoneId)
+            ->where('pid', $pid)
             ->groupBy('bucket')
-            ->selectRaw("DATE_FORMAT(o.order_date, '{$format}') as bucket, SUM(od.line_total) as value, SUM(od.quantity) as qty, COUNT(DISTINCT o.id) as orders")
+            ->selectRaw("DATE_FORMAT(sale_date, '{$format}') as bucket, SUM(value) as value, SUM(qty) as qty, COUNT(DISTINCT doc) as orders")
             ->get()->keyBy('bucket');
 
         $points = collect();
@@ -1864,8 +1944,9 @@ class DashboardController extends Controller
 
         return response()->json([
             'periodLabel' => $periodLabel,
+            'mode' => $source,
             'granularity' => $daily ? 'day' : 'month',
-            'product' => ['id' => $product->id, 'label' => $product->product_name, 'code' => (string) $product->product_code],
+            'product' => $product,
             'points' => $points->values(),
             'summary' => [
                 'value' => $total,

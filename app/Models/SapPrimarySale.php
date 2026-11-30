@@ -124,7 +124,8 @@ class SapPrimarySale extends Model
             ->selectRaw('sps.id as id, sps.commercial_invoice_no as invoiceno, sps.posting_date as invoice_date,
                 sps.value_after_discount as net_amount, sps.quantity as quantity,
                 sps.bill_to_code as dealer_code, sps.bill_to_name as dealer,
-                sps.customer_state as state, sps.city as city, sps.customer_state as branch');
+                sps.customer_state as state, sps.city as city, sps.customer_state as branch,
+                sps.item_code as item_code, sps.item_description as item_description, sps.material_group_desc as material_group_desc');
 
         if ($customerColumns['sap_code']) {
             // one row per SAP code, so a duplicate customer never double counts a sale
