@@ -10,6 +10,11 @@
   .ps-tile b{display:block;font-size:19px;font-weight:600;color:#1d2433;margin-top:4px}
   .ps-tile.hl{border-color:#b9c7e2;background:#f3f6fc}
   .ps-hint{font-size:12.5px;color:#6b7385;margin:-6px 0 14px}
+  .ps-titlebar{display:flex !important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .ps-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+  .ps-actions form{display:flex;align-items:center;gap:8px;margin:0}
+  .ps-actions .ps-round{border-radius:50% !important;margin:0}
+  .ps-file{font-size:13px;color:#6b7385;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #primarySalesTable td.num, #primarySalesTable th.num{text-align:right;white-space:nowrap}
 </style>
 
@@ -18,38 +23,25 @@
     <div class="card">
       <div class="card-header card-header-icon card-header-theme">
         <div class="card-icon"><i class="material-icons">receipt_long</i></div>
-        <h4 class="card-title">Primary Sales
-          <span>
-            <div class="btn-group header-frm-btn">
-              @if(auth()->user()->can('primary_sales_upload'))
-              <form action="{{ route('primary-sales.upload') }}" class="form-horizontal" method="post" enctype="multipart/form-data">
-                @csrf
-                <div class="input-group">
-                  <div class="fileinput fileinput-new text-center" data-provides="fileinput">
-                    <span class="btn btn-just-icon btn-theme btn-file" title="Choose SAP primary sales file">
-                      <span class="fileinput-new"><i class="material-icons">attach_file</i></span>
-                      <span class="fileinput-exists">Change</span>
-                      <input type="hidden">
-                      <input type="file" name="import_file" required accept=".xls,.xlsx,.csv" />
-                    </span>
-                  </div>
-                  <div class="input-group-append">
-                    <button class="btn btn-just-icon btn-theme" title="Import Primary Sales">
-                      <i class="material-icons">cloud_upload</i>
-                    </button>
-                  </div>
-                </div>
-              </form>
-              @endif
-              <div class="next-btn">
-                @if(auth()->user()->can('primary_sales_download'))
-                <a href="#" id="psExport" class="btn btn-just-icon btn-theme" title="Export Primary Sales (with Value after discount)"><i class="material-icons">cloud_download</i></a>
-                @endif
-                @if(auth()->user()->can('primary_sales_template'))
-                <a href="{{ route('primary-sales.template') }}" class="btn btn-just-icon btn-theme" title="Download Template"><i class="material-icons">text_snippet</i></a>
-                @endif
-              </div>
-            </div>
+        <h4 class="card-title ps-titlebar">
+          <span>Primary Sales</span>
+          <span class="ps-actions">
+            @if(auth()->user()->can('primary_sales_upload'))
+            <form id="psImportForm" action="{{ route('primary-sales.upload') }}" method="post" enctype="multipart/form-data">
+              @csrf
+              <input type="file" id="psFile" name="import_file" accept=".xls,.xlsx,.csv" hidden>
+              <span class="ps-file" id="psFileName"></span>
+              <button type="button" id="psChoose" class="btn btn-just-icon btn-theme ps-round" title="Import Primary Sales (choose SAP file)">
+                <i class="material-icons">cloud_upload</i>
+              </button>
+            </form>
+            @endif
+            @if(auth()->user()->can('primary_sales_download'))
+            <a href="#" id="psExport" class="btn btn-just-icon btn-theme ps-round" title="Export Primary Sales (with Value after discount)"><i class="material-icons">cloud_download</i></a>
+            @endif
+            @if(auth()->user()->can('primary_sales_template'))
+            <a href="{{ route('primary-sales.template') }}" class="btn btn-just-icon btn-theme ps-round" title="Download Template"><i class="material-icons">text_snippet</i></a>
+            @endif
           </span>
         </h4>
       </div>
@@ -169,6 +161,21 @@ $(function () {
   $('#psFrom, #psTo, #psState').on('change', () => table.draw());
   $('#psKeyword').on('input', () => { clearTimeout(timer); timer = setTimeout(() => table.draw(), 400); });
   $('#psReset').on('click', () => { $('#psFrom, #psTo, #psKeyword').val(''); $('#psState').val(''); table.draw(); });
+
+  // Import: one button – pick the file, confirm, upload.
+  $('#psChoose').on('click', () => $('#psFile').trigger('click'));
+  $('#psFile').on('change', function () {
+    const file = this.files[0];
+    if (!file) return;
+    $('#psFileName').text(file.name);
+    if (confirm(`Import "${file.name}"?`)) {
+      $('#psChoose').prop('disabled', true).find('i').text('hourglass_top');
+      $('#psImportForm').trigger('submit');
+    } else {
+      this.value = '';
+      $('#psFileName').text('');
+    }
+  });
 
   // Export uses the same filters as the list.
   $('#psExport').on('click', function (e) {
