@@ -64,7 +64,8 @@ class SalesTargetUsersController extends Controller
                 $orders_total = Order::whereBetween('order_date', [$firstDayFormatted, $lastDayFormatted])->where('created_by', $value->user_id)->sum('sub_total');
                 if ($orders_total > 1) {
                     $achiv = ($orders_total - (($orders_total * 35) / 100)) / 100000;
-                    $achiv_per = (100 * $achiv) / $value->target;
+                    // target 0 / blank → no percentage (avoids Division by zero)
+                    $achiv_per = (float) $value->target > 0 ? round((100 * $achiv) / (float) $value->target, 2) : 0.00;
                 } else {
                     $achiv = 0.00;
                     $achiv_per = 0.00;
