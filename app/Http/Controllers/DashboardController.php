@@ -1879,6 +1879,118 @@ class DashboardController extends Controller
         ]);
     }
 
+    /** Employee picker for the employee trend chart: active employees the viewer may see. */
+    public function eloficEmployeeSearch(Request $request)
+    {
+        $term = trim((string) $request->input('q', ''));
+        if (mb_strlen($term) < 2) {
+            return response()->json(['results' => []]);
+        }
+        $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
+        $ids = $this->eloficEmployeeUsers(null)->pluck('id');
+
+        $rows = DB::table('users as u')
+            ->leftJoin('branches as b', 'b.id', '=', DB::raw("CAST(SUBSTRING_INDEX(u.branch_id, ',', 1) AS UNSIGNED)"))
+            ->whereIn('u.id', $ids)
+            ->where(function ($q) use ($like) {
+                $q->where('u.name', 'like', $like)
+                    ->orWhere('u.employee_codes', 'like', $like)
+                    ->orWhere('u.mobile', 'like', $like);
+            })
+            ->orderByRaw('CASE WHEN u.employee_codes = ? THEN 0 WHEN u.name LIKE ? THEN 1 ELSE 2 END', [$term, $term . '%'])
+            ->orderBy('u.name')
+            ->limit(10)
+            ->get(['u.id', 'u.name', 'u.employee_codes', 'b.branch_name']);
+
+        return response()->json(['results' => $rows->map(fn ($u) => [
+            'id' => $u->id,
+            'label' => $u->name ?: ('User #' . $u->id),
+            'code' => trim((string) $u->employee_codes),
+            'segment' => (string) ($u->branch_name ?? ''),
+        ])->values()]);
+    }
+
+    /**
+     * Sales trend of one employee for the dashboard filter (day-wise up to 62 days, else month-wise):
+     * secondary = orders created by the employee, primary = SAP billing of the employee's customers.
+     */
+    public function eloficEmployeeTrend(Request $request)
+    {
+        $userId = (int) $request->input('user_id');
+        $scope = $this->eloficScopeUserIds();
+        abort_if($scope !== null && !in_array($userId, $scope, true), 403, 'Not allowed');
+        $user = DB::table('users')->where('id', $userId)->first(['id', 'name', 'employee_codes']);
+        abort_if(!$user, 404, 'Employee not found');
+
+        [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
+        $from = Carbon::parse($fromdate);
+        $to = Carbon::parse($todate);
+        $daily = $from->diffInDays($to) < 62;
+        $format = $daily ? '%Y-%m-%d' : '%Y-%m';
+
+        $secondary = DB::table('orders as o')
+            ->leftJoin('order_details as od', 'od.order_id', '=', 'o.id')
+            ->whereBetween('o.order_date', [$fromdate, $todate])
+            ->whereNull('o.deleted_at')
+            ->where('o.created_by', $userId)
+            ->groupBy('bucket')
+            ->selectRaw("DATE_FORMAT(o.order_date, '{$format}') as bucket, SUM(od.line_total) as value, SUM(od.quantity) as qty, COUNT(DISTINCT o.id) as orders")
+            ->get()->keyBy('bucket');
+
+        // same matching rule as the employee chart: emp_code when the user has one, else sales person name
+        $code = trim((string) $user->employee_codes);
+        $primary = $this->eloficPrimarySalesBase($fromdate, $todate)
+            ->when($code !== '', fn ($q) => $q->where('emp_code', $code), fn ($q) => $q->where('sales_person', $user->name))
+            ->groupBy('bucket')
+            ->selectRaw("DATE_FORMAT(invoice_date, '{$format}') as bucket, SUM(net_amount) as value, SUM(quantity) as qty, COUNT(DISTINCT invoiceno) as orders")
+            ->get()->keyBy('bucket');
+
+        $point = function (string $key, string $label) use ($secondary, $primary) {
+            $s = $secondary[$key] ?? null;
+            $p = $primary[$key] ?? null;
+            return [
+                'label' => $label,
+                'secondary' => (float) ($s->value ?? 0),
+                'primary' => (float) ($p->value ?? 0),
+                'value' => (float) ($s->value ?? 0) + (float) ($p->value ?? 0),
+                'qty' => (float) ($s->qty ?? 0) + (float) ($p->qty ?? 0),
+                'orders' => (int) ($s->orders ?? 0),
+                'invoices' => (int) ($p->orders ?? 0),
+            ];
+        };
+        $points = collect();
+        if ($daily) {
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $points->push($point($d->format('Y-m-d'), $d->format('d M')));
+            }
+        } else {
+            foreach ($this->eloficMonthlyBuckets($fromdate, $todate) as $b) {
+                $points->push($point(substr($b['from'], 0, 7), $b['label']));
+            }
+        }
+
+        $total = (float) $points->sum('value');
+        $peak = $points->sortByDesc('value')->first();
+
+        return response()->json([
+            'periodLabel' => $periodLabel,
+            'granularity' => $daily ? 'day' : 'month',
+            'item' => ['id' => $user->id, 'label' => $user->name, 'code' => $code],
+            'points' => $points->values(),
+            'summary' => [
+                'value' => $total,
+                'secondary' => (float) $points->sum('secondary'),
+                'primary' => (float) $points->sum('primary'),
+                'qty' => (float) $points->sum('qty'),
+                'orders' => (int) $points->sum('orders'),
+                'invoices' => (int) $points->sum('invoices'),
+                'average' => $points->count() ? round($total / $points->count(), 2) : 0,
+                'peakLabel' => $peak && $peak['value'] > 0 ? $peak['label'] : null,
+                'peakValue' => $peak['value'] ?? 0,
+            ],
+        ]);
+    }
+
     public function eloficPrimarySalesDashboard(Request $request)
     {
         return $this->eloficCachedJson($request, 'primary', 300, fn () => $this->eloficPrimarySalesData($request));
