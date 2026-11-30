@@ -1,0 +1,181 @@
+<x-app-layout>
+<style>
+  .ps-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
+  .ps-filters .ps-f{flex:1 1 170px;min-width:150px}
+  .ps-filters label{font-size:13px;color:#6b7385;margin:0 0 4px;display:block}
+  .ps-filters .form-control{height:38px;border:1px solid #e1e5ee;border-radius:8px;padding:0 10px;background:#fff}
+  .ps-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+  .ps-tile{border:1px solid #e7eaf0;border-radius:12px;padding:12px 14px;background:#fff}
+  .ps-tile span{display:block;font-size:12px;color:#6b7385;text-transform:uppercase;letter-spacing:.04em}
+  .ps-tile b{display:block;font-size:19px;font-weight:600;color:#1d2433;margin-top:4px}
+  .ps-tile.hl{border-color:#b9c7e2;background:#f3f6fc}
+  .ps-hint{font-size:12.5px;color:#6b7385;margin:-6px 0 14px}
+  #primarySalesTable td.num, #primarySalesTable th.num{text-align:right;white-space:nowrap}
+</style>
+
+<div class="row">
+  <div class="col-md-12">
+    <div class="card">
+      <div class="card-header card-header-icon card-header-theme">
+        <div class="card-icon"><i class="material-icons">receipt_long</i></div>
+        <h4 class="card-title">Primary Sales
+          <span>
+            <div class="btn-group header-frm-btn">
+              @if(auth()->user()->can('primary_sales_upload'))
+              <form action="{{ route('primary-sales.upload') }}" class="form-horizontal" method="post" enctype="multipart/form-data">
+                @csrf
+                <div class="input-group">
+                  <div class="fileinput fileinput-new text-center" data-provides="fileinput">
+                    <span class="btn btn-just-icon btn-theme btn-file" title="Choose SAP primary sales file">
+                      <span class="fileinput-new"><i class="material-icons">attach_file</i></span>
+                      <span class="fileinput-exists">Change</span>
+                      <input type="hidden">
+                      <input type="file" name="import_file" required accept=".xls,.xlsx,.csv" />
+                    </span>
+                  </div>
+                  <div class="input-group-append">
+                    <button class="btn btn-just-icon btn-theme" title="Import Primary Sales">
+                      <i class="material-icons">cloud_upload</i>
+                    </button>
+                  </div>
+                </div>
+              </form>
+              @endif
+              <div class="next-btn">
+                @if(auth()->user()->can('primary_sales_download'))
+                <a href="#" id="psExport" class="btn btn-just-icon btn-theme" title="Export Primary Sales (with Value after discount)"><i class="material-icons">cloud_download</i></a>
+                @endif
+                @if(auth()->user()->can('primary_sales_template'))
+                <a href="{{ route('primary-sales.template') }}" class="btn btn-just-icon btn-theme" title="Download Template"><i class="material-icons">text_snippet</i></a>
+                @endif
+              </div>
+            </div>
+          </span>
+        </h4>
+      </div>
+
+      <div class="card-body">
+        @if(session('success'))
+        <div class="alert alert-success">
+          <button type="button" class="close" data-dismiss="alert" aria-label="Close"><i class="material-icons">close</i></button>
+          <span>{{ session('success') }}</span>
+        </div>
+        @endif
+        @if(count($errors) > 0)
+        <div class="alert alert-danger">
+          <button type="button" class="close" data-dismiss="alert" aria-label="Close"><i class="material-icons">close</i></button>
+          <span>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</span>
+        </div>
+        @endif
+
+        <p class="ps-hint">Import the SAP billing file as it is (same columns as the template). Re-uploading an invoice replaces its old lines. <b>Value after discount</b> = Basic Value − Trade Dis value − Trade Dis Manual.</p>
+
+        <div class="ps-filters">
+          <div class="ps-f"><label for="psFrom">From date</label><input type="date" id="psFrom" class="form-control"></div>
+          <div class="ps-f"><label for="psTo">To date</label><input type="date" id="psTo" class="form-control"></div>
+          <div class="ps-f"><label for="psState">State</label>
+            <select id="psState" class="form-control">
+              <option value="">All states</option>
+              @foreach($states as $state)<option value="{{ $state }}">{{ $state }}</option>@endforeach
+            </select>
+          </div>
+          <div class="ps-f" style="flex-grow:2"><label for="psKeyword">Search</label><input type="text" id="psKeyword" class="form-control" placeholder="Invoice, customer, item code…"></div>
+          <div><button type="button" id="psReset" class="btn btn-sm btn-outline-secondary" style="height:38px;margin:0">Reset</button></div>
+        </div>
+
+        <div class="ps-totals">
+          <div class="ps-tile"><span>Invoices</span><b id="tInvoices">–</b></div>
+          <div class="ps-tile"><span>Quantity</span><b id="tQty">–</b></div>
+          <div class="ps-tile"><span>Basic Value</span><b id="tBasic">–</b></div>
+          <div class="ps-tile"><span>Net Value</span><b id="tNet">–</b></div>
+          <div class="ps-tile hl"><span>Value after discount</span><b id="tAfter">–</b></div>
+        </div>
+
+        <div class="table-responsive">
+          <table id="primarySalesTable" class="table table-striped table-bordered table-hover no-wrap" style="width:100%">
+            <thead class="text-primary">
+              <tr>
+                <th>Invoice No</th>
+                <th>Posting Date</th>
+                <th>Bill to Code</th>
+                <th>Bill to Name</th>
+                <th>Item Code</th>
+                <th>Item Description</th>
+                <th class="num">Qty</th>
+                <th class="num">Basic Value</th>
+                <th class="num">Trade Dis</th>
+                <th class="num">Trade Dis Manual</th>
+                <th class="num">Net Value</th>
+                <th class="num">Value after discount</th>
+                <th>State</th>
+                <th>City</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+$(function () {
+  const filters = () => ({
+    from_date: $('#psFrom').val(),
+    to_date: $('#psTo').val(),
+    state: $('#psState').val(),
+    keyword: $('#psKeyword').val(),
+  });
+
+  const table = $('#primarySalesTable').DataTable({
+    processing: true,
+    serverSide: true,
+    searching: false,
+    order: [[1, 'desc']],
+    ajax: {
+      url: "{{ route('primary-sales.index') }}",
+      data: d => Object.assign(d, filters()),
+    },
+    columns: [
+      { data: 'commercial_invoice_no', name: 'commercial_invoice_no' },
+      { data: 'posting_date', name: 'posting_date' },
+      { data: 'bill_to_code', name: 'bill_to_code', defaultContent: '' },
+      { data: 'bill_to_name', name: 'bill_to_name', defaultContent: '' },
+      { data: 'item_code', name: 'item_code', defaultContent: '' },
+      { data: 'item_description', name: 'item_description', defaultContent: '' },
+      { data: 'quantity', name: 'quantity', className: 'num' },
+      { data: 'basic_value', name: 'basic_value', className: 'num' },
+      { data: 'trade_dis_value', name: 'trade_dis_value', className: 'num' },
+      { data: 'trade_dis_manual', name: 'trade_dis_manual', className: 'num' },
+      { data: 'net_value', name: 'net_value', className: 'num' },
+      { data: 'value_after_discount', name: 'value_after_discount', className: 'num' },
+      { data: 'customer_state', name: 'customer_state', defaultContent: '' },
+      { data: 'city', name: 'city', defaultContent: '' },
+    ],
+  });
+
+  table.on('xhr', function (e, settings, json) {
+    const t = (json || {}).totals;
+    if (!t) return;
+    $('#tInvoices').text(t.invoices.toLocaleString('en-IN'));
+    $('#tQty').text(Number(t.qty).toLocaleString('en-IN'));
+    $('#tBasic').text(t.basic);
+    $('#tNet').text(t.net);
+    $('#tAfter').text(t.after_discount);
+  });
+
+  let timer;
+  $('#psFrom, #psTo, #psState').on('change', () => table.draw());
+  $('#psKeyword').on('input', () => { clearTimeout(timer); timer = setTimeout(() => table.draw(), 400); });
+  $('#psReset').on('click', () => { $('#psFrom, #psTo, #psKeyword').val(''); $('#psState').val(''); table.draw(); });
+
+  // Export uses the same filters as the list.
+  $('#psExport').on('click', function (e) {
+    e.preventDefault();
+    const q = $.param(Object.fromEntries(Object.entries(filters()).filter(([, v]) => v)));
+    window.location = "{{ route('primary-sales.download') }}" + (q ? '?' + q : '');
+  });
+});
+</script>
+</x-app-layout>

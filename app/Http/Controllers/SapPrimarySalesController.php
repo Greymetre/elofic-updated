@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exports\SapPrimarySalesExport;
+use App\Exports\SapPrimarySalesTemplate;
+use App\Imports\SapPrimarySalesImport;
+use App\Models\SapPrimarySale;
+use DataTables;
+use Gate;
+use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\Response;
+
+/** Sales Management → Primary Sales (SAP billing export). */
+class SapPrimarySalesController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware('auth');
+    }
+
+    public function index(Request $request)
+    {
+        abort_if(Gate::denies('primary_sales_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        if ($request->ajax()) {
+            $query = $this->filtered($request);
+
+            $t = $this->filtered($request)->selectRaw(
+                'COUNT(DISTINCT commercial_invoice_no) as invoices, COALESCE(SUM(quantity),0) as qty,
+                 COALESCE(SUM(basic_value),0) as basic, COALESCE(SUM(net_value),0) as net,
+                 COALESCE(SUM(value_after_discount),0) as after_discount'
+            )->first();
+            $totals = [
+                'invoices' => (int) $t->invoices,
+                'qty' => (float) $t->qty,
+                'basic' => number_format((float) $t->basic, 2),
+                'net' => number_format((float) $t->net, 2),
+                'after_discount' => number_format((float) $t->after_discount, 2),
+            ];
+
+            return Datatables::of($query)
+                ->editColumn('posting_date', fn ($r) => optional($r->posting_date)->format('d-m-Y'))
+                ->editColumn('quantity', fn ($r) => rtrim(rtrim(number_format((float) $r->quantity, 3, '.', ''), '0'), '.'))
+                ->editColumn('basic_value', fn ($r) => number_format((float) $r->basic_value, 2))
+                ->editColumn('trade_dis_value', fn ($r) => number_format((float) $r->trade_dis_value, 2))
+                ->editColumn('trade_dis_manual', fn ($r) => number_format((float) $r->trade_dis_manual, 2))
+                ->editColumn('net_value', fn ($r) => number_format((float) $r->net_value, 2))
+                ->editColumn('value_after_discount', fn ($r) => number_format((float) $r->value_after_discount, 2))
+                ->with('totals', $totals)
+                ->make(true);
+        }
+
+        $states = SapPrimarySale::whereNotNull('customer_state')->distinct()->orderBy('customer_state')->pluck('customer_state');
+
+        return view('sap_primary_sales.index', compact('states'));
+    }
+
+    public function upload(Request $request)
+    {
+        abort_if(Gate::denies('primary_sales_upload'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        $request->validate([
+            'import_file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480'],
+        ]);
+
+        $import = new SapPrimarySalesImport(auth()->id());
+        Excel::import($import, $request->file('import_file'));
+
+        if ($import->errors) {
+            return back()->withErrors($import->errors);
+        }
+
+        return back()->with('success', "Imported {$import->inserted} lines from {$import->invoices} invoices"
+            . ($import->skipped ? " ({$import->skipped} subtotal/blank rows skipped)." : '.'));
+    }
+
+    public function template()
+    {
+        abort_if(Gate::denies('primary_sales_template'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        return Excel::download(new SapPrimarySalesTemplate, 'primary_sales_template.xlsx');
+    }
+
+    public function download(Request $request)
+    {
+        abort_if(Gate::denies('primary_sales_download'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        return Excel::download(
+            new SapPrimarySalesExport($this->filtered($request)),
+            'primary_sales_' . now()->format('d-m-Y') . '.xlsx'
+        );
+    }
+
+    /** Filters shared by the list, totals and export. */
+    private function filtered(Request $request)
+    {
+        $query = SapPrimarySale::query();
+
+        if ($request->filled('from_date')) {
+            $query->whereDate('posting_date', '>=', $request->input('from_date'));
+        }
+        if ($request->filled('to_date')) {
+            $query->whereDate('posting_date', '<=', $request->input('to_date'));
+        }
+        if ($request->filled('state')) {
+            $query->where('customer_state', $request->input('state'));
+        }
+        if ($request->filled('keyword')) {
+            $k = '%' . trim($request->input('keyword')) . '%';
+            $query->where(function ($q) use ($k) {
+                $q->where('commercial_invoice_no', 'like', $k)
+                    ->orWhere('gst_invoice_no', 'like', $k)
+                    ->orWhere('bill_to_code', 'like', $k)
+                    ->orWhere('bill_to_name', 'like', $k)
+                    ->orWhere('item_code', 'like', $k)
+                    ->orWhere('item_description', 'like', $k);
+            });
+        }
+
+        return $query;
+    }
+}

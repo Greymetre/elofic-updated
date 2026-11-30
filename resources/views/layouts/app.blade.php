@@ -1359,9 +1359,9 @@
                             </a>
                         </li>
                         @endif
-                        @if(auth()->user()->can('target_users_access'))
+                        @if(auth()->user()->can('target_users_access') || auth()->user()->can('primary_sales_access'))
                         <li
-                            class="nav-link {{ request()->is('sales_users*') || request()->is('sales_dealer*') ? 'active' : '' }}">
+                            class="nav-link {{ request()->is('sales_users*') || request()->is('sales_dealer*') || request()->is('primary-sales*') ? 'active' : '' }}">
                             <a class="collapsed hoveradd" data-toggle="collapse" href="#salesUserMenu"
                                 aria-expanded="false">
                                 <i class="material-icons icon">real_estate_agent</i>
@@ -1387,6 +1387,15 @@
                                             <span> Dealer distributor target vs achievement</span>
                                             <div class="d-none mobile_hide">Dealer distributor target vs achievement
                                             </div>
+                                        </a>
+                                    </li>
+                                    @endif
+                                    @if(auth()->user()->can('primary_sales_access'))
+                                    <li class="nav-link-btn {{ request()->is('primary-sales*') ? 'active' : '' }}">
+                                        <a class="hoveradd2" href="{{ route('primary-sales.index') }}">
+                                            <i class="material-icons icon">receipt_long</i>
+                                            <span> Primary Sales</span>
+                                            <div class="d-none mobile_hide">Primary Sales</div>
                                         </a>
                                     </li>
                                     @endif

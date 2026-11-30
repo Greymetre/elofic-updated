@@ -87,6 +87,7 @@ use App\Http\Controllers\MspActivityController;
 use App\Http\Controllers\PrimarySchemeController;
 use App\Http\Controllers\ResignationController;
 use App\Http\Controllers\SapStockController;
+use App\Http\Controllers\SapPrimarySalesController;
 use App\Http\Controllers\WareHouseController;
 use App\Http\Controllers\PlannedSOPController;
 use App\Http\Controllers\ClaimGenerationController;
@@ -354,6 +355,12 @@ Route::group(['middleware' => ['auth']], function () {
 
     //SAP Stock Routs
     Route::any('sap_stock', [SapStockController::class, 'index'])->name('sap_stock.index');
+
+    // Sales Management → Primary Sales (SAP billing export)
+    Route::get('primary-sales', [SapPrimarySalesController::class, 'index'])->name('primary-sales.index');
+    Route::post('primary-sales/upload', [SapPrimarySalesController::class, 'upload'])->name('primary-sales.upload');
+    Route::get('primary-sales/template', [SapPrimarySalesController::class, 'template'])->name('primary-sales.template');
+    Route::get('primary-sales/download', [SapPrimarySalesController::class, 'download'])->name('primary-sales.download');
 
     //End User Routs
     Route::resource('end_user', EndUserController::class);

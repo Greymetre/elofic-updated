@@ -153,7 +153,7 @@ return [
             ]],
             'order_scheme' => ['Order Scheme', ['orderscheme' => 'view', 'order_scheme_template']],
             'sale'  => ['Sales', ['sale_access', 'sale_create', 'sale_edit', 'sale_show', 'sale_delete', 'sale_active', 'sale_upload', 'sale_download', 'sale_template']],
-            'primary_sales' => ['Primary Sales', ['primary_sales_upload', 'primary_sales_download', 'primary_sales_template']],
+            'primary_sales' => ['Primary Sales', ['primary_sales_access', 'primary_sales_upload', 'primary_sales_download', 'primary_sales_template']],
             'sales_target' => ['Sales Target (Users)', [
                 'target_users_access' => 'view', 'target_users_access_create', 'target_users_access_edit', 'target_users_access_delete',
                 'target_users_access_sales' => 'Sales Target List',
@@ -480,7 +480,7 @@ return [
             'lead:view,download,upload,template,other', 'call_log',
             'customer:view,create,edit,show,download', 'distributor:view',
             'dealer_appointment:view,show,edit,download,other',
-            'order:view,create,edit,show,download,other', 'sale:view,show,download',
+            'order:view,create,edit,show,download,other', 'sale:view,show,download', 'primary_sales:view,download',
             'sales_target:view,other', 'sales_target_dealers:view,download',
             'branch_wise_target:view,download', 'primary_scheme:view,other', 'forecast',
             'tasks:view,create,edit,show,download', 'beat:view,create,edit,show,download',
