@@ -368,7 +368,7 @@
         @media (prefers-reduced-motion: reduce) { .ef-dashboard *, .ef-dashboard *::before, .ef-dashboard *::after { animation: none !important; transition: none !important; } }
     </style>
 
-    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
+    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-seg-search-url="{{ route('dashboard.segments.search') }}" data-seg-trend-url="{{ route('dashboard.segments.trend') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
         <div class="ef-loadbar"></div>
         <div class="ef-fbar">
             <span class="ef-label">Period</span>
@@ -599,6 +599,22 @@
                         <div class="ef-canvas tall"><canvas id="prRegion"></canvas></div>
                     </div>
                 </div>
+                <div class="ef-card ef-chart ef-reveal ef-ptcard" id="dTrendCard" style="--d:.05s;margin-top:12px">
+                    <div class="ef-chtitle ef-pthead">
+                        <span class="ef-tleft"><span class="ef-chicon" style="background:#f0fdf4;color:#16a34a;"><i class="ti ti-building-warehouse"></i></span><span><span id="dTrendTitle">Distributor trend</span><small id="dTrendSub">Search a distributor to see their primary sale trend</small></span></span>
+                        <div class="ef-ptpick">
+                            <div class="ef-psearch">
+                                <i class="ti ti-search"></i>
+                                <input type="search" id="dTrendSearch" placeholder="Search distributor by name or Bill to code…" autocomplete="off" aria-label="Search distributor for trend" role="combobox" aria-expanded="false" aria-controls="dTrendDrop">
+                                <button type="button" id="dTrendClear" title="Clear" hidden><i class="ti ti-x"></i></button>
+                            </div>
+                            <div class="ef-ptdrop" id="dTrendDrop" role="listbox" hidden></div>
+                        </div>
+                    </div>
+                    <div class="ef-ptsum" id="dTrendSum"></div>
+                    <div class="ef-empty" id="dTrendEmpty" style="display:flex">Search a distributor above – the trend follows the MTD / YTD / date filter</div>
+                    <div class="ef-canvas tall" id="dTrendBox" style="display:none"><canvas id="dTrend"></canvas></div>
+                </div>
             </div>
 
             <div id="ef-product" class="ef-panel">
@@ -738,21 +754,21 @@
                     <div class="ef-canvas tall" id="pTrendBox" style="display:none"><canvas id="pTrend"></canvas></div>
                 </div>
 
-                <div class="ef-card ef-chart ef-reveal ef-ptcard" id="dTrendCard" style="--d:.05s;display:none">
+                <div class="ef-card ef-chart ef-reveal ef-ptcard" id="sTrendCard" style="--d:.05s;display:none">
                     <div class="ef-chtitle ef-pthead">
-                        <span class="ef-tleft"><span class="ef-chicon" style="background:#f0fdf4;color:#16a34a;"><i class="ti ti-building-warehouse"></i></span><span><span id="dTrendTitle">Distributor trend</span><small id="dTrendSub">Search a distributor to see their primary sale trend</small></span></span>
+                        <span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-chart-line"></i></span><span><span id="sTrendTitle">Segment / type trend</span><small id="sTrendSub">Search a segment (Material Group 1) or type (Material group desc)</small></span></span>
                         <div class="ef-ptpick">
                             <div class="ef-psearch">
                                 <i class="ti ti-search"></i>
-                                <input type="search" id="dTrendSearch" placeholder="Search distributor by name or Bill to code…" autocomplete="off" aria-label="Search distributor for trend" role="combobox" aria-expanded="false" aria-controls="dTrendDrop">
-                                <button type="button" id="dTrendClear" title="Clear" hidden><i class="ti ti-x"></i></button>
+                                <input type="search" id="sTrendSearch" placeholder="Search segment or type…" autocomplete="off" aria-label="Search segment or type for trend" role="combobox" aria-expanded="false" aria-controls="sTrendDrop">
+                                <button type="button" id="sTrendClear" title="Clear" hidden><i class="ti ti-x"></i></button>
                             </div>
-                            <div class="ef-ptdrop" id="dTrendDrop" role="listbox" hidden></div>
+                            <div class="ef-ptdrop" id="sTrendDrop" role="listbox" hidden></div>
                         </div>
                     </div>
-                    <div class="ef-ptsum" id="dTrendSum"></div>
-                    <div class="ef-empty" id="dTrendEmpty" style="display:flex">Search a distributor above – the trend follows the MTD / YTD / date filter</div>
-                    <div class="ef-canvas tall" id="dTrendBox" style="display:none"><canvas id="dTrend"></canvas></div>
+                    <div class="ef-ptsum" id="sTrendSum"></div>
+                    <div class="ef-empty" id="sTrendEmpty" style="display:flex">Search a segment or type above – the trend follows the MTD / YTD / date filter</div>
+                    <div class="ef-canvas tall" id="sTrendBox" style="display:none"><canvas id="sTrend"></canvas></div>
                 </div>
             </div>
 
@@ -1720,6 +1736,21 @@
                     [day ? 'Peak day' : 'Peak month', s.peakLabel ? s.peakLabel + ' · ' + trendRupee(s.peakValue) : '-'],
                 ],
             });
+            const segmentTrend = makeTrendPicker({
+                prefix: 'sTrend', noun: 'segment / type', idParam: 'key',
+                searchUrl: root.dataset.segSearchUrl,
+                trendUrl: root.dataset.segTrendUrl,
+                series: points => [{ label: 'Primary sale (after discount)', values: points.map(p => Number(p.value || 0)), color: '#0891b2' }],
+                tooltip: p => `Units: ${compact(p.qty)} · Invoices: ${compact(p.orders)} · Products: ${compact(p.items)}`,
+                summary: (s, day) => [
+                    ['Primary sale', trendRupee(s.value), 'hl'],
+                    ['Share of primary', Number(s.share || 0).toFixed(1) + '%'],
+                    ['Units', compact(s.qty)],
+                    ['Products sold', compact(s.items)],
+                    ['Distributors', compact(s.distributors)],
+                    [day ? 'Peak day' : 'Peak month', s.peakLabel ? s.peakLabel + ' · ' + trendRupee(s.peakValue) : '-'],
+                ],
+            });
             const distributorTrend = makeTrendPicker({
                 prefix: 'dTrend', noun: 'distributor', idParam: 'dealer_code',
                 searchUrl: root.dataset.distSearchUrl,
@@ -1846,9 +1877,12 @@
                 document.querySelector('[data-pd-src]').textContent = isPrimary ? 'primary sales (SAP billing, value after discount)' : 'secondary orders';
                 document.querySelector('[data-pd-src-sales]').textContent = isPrimary ? 'Primary value after discount across all SKUs' : 'Order value across all SKUs';
                 document.querySelector('[data-pd-src-qty]').textContent = isPrimary ? 'Total billed quantity (Nos)' : 'Total ordered quantity (Nos)';
-                // distributor trend exists only on the Primary Product tab
-                document.getElementById('dTrendCard').style.display = isPrimary ? '' : 'none';
-                if (isPrimary) distributorTrend.refresh(data.topDistributor || null);
+                // segment / type trend exists only on the Primary Product tab; default = top segment
+                document.getElementById('sTrendCard').style.display = isPrimary ? '' : 'none';
+                if (isPrimary) {
+                    const topSeg = (data.charts.segmentWiseSales || []).find(r => r.label !== 'Unassigned' && Number(r.value) > 0);
+                    segmentTrend.refresh(topSeg ? { id: 'segment:' + topSeg.label, label: topSeg.label, code: 'Segment' } : null);
+                }
                 if (modeChanged) {
                     // results of the other source would be misleading: start the search / trend afresh
                     pSearch.value = '';
@@ -1981,6 +2015,8 @@
                 });
             };
             const renderPrimary = (data) => {
+                // distributor trend (Primary Sales tab): keep the chosen one, else the top distributor
+                distributorTrend.refresh(data.topDistributor || null);
                 updateBadges(data.periodLabel);
                 const k = data.kpis || {};
                 const ach = Number(k.primarySalesAchievement || 0);

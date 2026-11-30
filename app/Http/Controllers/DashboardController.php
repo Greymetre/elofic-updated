@@ -1711,24 +1711,9 @@ class DashboardController extends Controller
             ];
         })->values();
 
-        // Primary: top distributor of the period, the default of the distributor trend chart
-        $topDistributor = null;
-        if ($source === 'primary') {
-            $top = $this->eloficPrimarySalesBase($fromdate, $todate, $this->eloficDashboardZoneName($zoneId))
-                ->whereNotNull('dealer_code')->where('dealer_code', '<>', '')
-                ->groupBy('dealer_code')
-                ->selectRaw('dealer_code, MAX(dealer) as dealer, SUM(net_amount) as value')
-                ->orderByDesc('value')
-                ->first();
-            if ($top) {
-                $topDistributor = ['id' => (string) $top->dealer_code, 'label' => $top->dealer ?: (string) $top->dealer_code, 'code' => (string) $top->dealer_code];
-            }
-        }
-
         return [
             'periodLabel' => $periodLabel,
             'mode' => $source,
-            'topDistributor' => $topDistributor,
             'source' => $source === 'primary'
                 ? 'sap_primary_sales.value_after_discount (+ products by item code)'
                 : 'orders + order_details.line_total + products',
@@ -1988,7 +1973,90 @@ class DashboardController extends Controller
         ]);
     }
 
-    /** Distributor picker for the Primary Product trend: SAP Bill to code / name the viewer may see. */
+    /** Segment / type picker (Primary Product): SAP "Material Group 1" (segment) and "Material group desc" (type). */
+    public function eloficSegmentSearch(Request $request)
+    {
+        $term = trim((string) $request->input('q', ''));
+        if (mb_strlen($term) < 1 || !$this->efHasTable('sap_primary_sales')) {
+            return response()->json(['results' => []]);
+        }
+        $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
+        $find = fn (string $column) => $this->eloficApplyPrimaryScope(SapPrimarySale::dashboardQuery())
+            ->whereNotNull($column)->where($column, '<>', '')->where($column, 'like', $like)
+            ->groupBy($column)
+            ->selectRaw("{$column} as label, SUM(net_amount) as value")
+            ->orderByDesc('value')
+            ->limit(8)
+            ->get();
+
+        $results = $find('material_group_1')->map(fn ($r) => ['id' => 'segment:' . $r->label, 'label' => (string) $r->label, 'code' => 'Segment', 'segment' => 'Material Group 1'])
+            ->concat($find('material_group_desc')->map(fn ($r) => ['id' => 'type:' . $r->label, 'label' => (string) $r->label, 'code' => 'Type', 'segment' => 'Material group desc']))
+            ->values();
+
+        return response()->json(['results' => $results]);
+    }
+
+    /** Primary sale trend of one segment ("segment:<Material Group 1>") or type ("type:<Material group desc>"). */
+    public function eloficSegmentTrend(Request $request)
+    {
+        $key = (string) $request->input('key');
+        abort_unless(preg_match('/^(segment|type):(.+)$/s', $key, $m), 404, 'Segment not found');
+        [$kind, $value] = [$m[1], $m[2]];
+        $column = $kind === 'type' ? 'ptype' : 'segment';
+
+        [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
+        $zoneId = $this->eloficDashboardZoneId($request);
+        $from = Carbon::parse($fromdate);
+        $to = Carbon::parse($todate);
+        $daily = $from->diffInDays($to) < 62;
+        $format = $daily ? '%Y-%m-%d' : '%Y-%m';
+
+        $base = fn () => $this->eloficProductLines('primary', $fromdate, $todate, $zoneId)->where($column, $value);
+        $rows = $base()
+            ->groupBy('bucket')
+            ->selectRaw("DATE_FORMAT(sale_date, '{$format}') as bucket, SUM(value) as value, SUM(qty) as qty, COUNT(DISTINCT doc) as orders, COUNT(DISTINCT pid) as items")
+            ->get()->keyBy('bucket');
+        $info = $base()->selectRaw('COUNT(DISTINCT pid) as items, COUNT(DISTINCT buyer) as distributors')->first();
+        $allPrimary = (float) $this->eloficProductLines('primary', $fromdate, $todate, $zoneId)->sum('value');
+
+        $point = function (string $k, string $label) use ($rows) {
+            $r = $rows[$k] ?? null;
+            return ['label' => $label, 'value' => (float) ($r->value ?? 0), 'qty' => (float) ($r->qty ?? 0), 'orders' => (int) ($r->orders ?? 0), 'items' => (int) ($r->items ?? 0)];
+        };
+        $points = collect();
+        if ($daily) {
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $points->push($point($d->format('Y-m-d'), $d->format('d M')));
+            }
+        } else {
+            foreach ($this->eloficMonthlyBuckets($fromdate, $todate) as $b) {
+                $points->push($point(substr($b['from'], 0, 7), $b['label']));
+            }
+        }
+
+        $total = (float) $points->sum('value');
+        $peak = $points->sortByDesc('value')->first();
+
+        return response()->json([
+            'periodLabel' => $periodLabel,
+            'granularity' => $daily ? 'day' : 'month',
+            'item' => ['id' => $key, 'label' => $value, 'code' => $kind === 'type' ? 'Type (Material group desc)' : 'Segment (Material Group 1)'],
+            'points' => $points->values(),
+            'summary' => [
+                'value' => $total,
+                'qty' => (float) $points->sum('qty'),
+                'orders' => (int) $points->sum('orders'),
+                'items' => (int) ($info->items ?? 0),
+                'distributors' => (int) ($info->distributors ?? 0),
+                'share' => $allPrimary > 0 ? round($total / $allPrimary * 100, 2) : 0,
+                'average' => $points->count() ? round($total / $points->count(), 2) : 0,
+                'peakLabel' => $peak && $peak['value'] > 0 ? $peak['label'] : null,
+                'peakValue' => $peak['value'] ?? 0,
+            ],
+        ]);
+    }
+
+    /** Distributor picker for the distributor trend (Primary Sales tab): SAP Bill to code / name the viewer may see. */
     public function eloficDistributorSearch(Request $request)
     {
         $term = trim((string) $request->input('q', ''));
@@ -2236,6 +2304,15 @@ class DashboardController extends Controller
                 ];
             });
 
+        // top distributor of the period = default of the distributor trend chart
+        $top = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
+            ->whereNotNull('dealer_code')->where('dealer_code', '<>', '')
+            ->groupBy('dealer_code')
+            ->selectRaw('dealer_code, MAX(dealer) as dealer, SUM(net_amount) as value')
+            ->orderByDesc('value')
+            ->first();
+        $topDistributor = $top ? ['id' => (string) $top->dealer_code, 'label' => $top->dealer ?: (string) $top->dealer_code, 'code' => (string) $top->dealer_code] : null;
+
         $topDealers = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
             ->selectRaw("COALESCE(NULLIF(dealer, ''), 'Unassigned') as label, COALESCE(MAX(NULLIF(state, '')), '-') as state, COALESCE(MAX(NULLIF(city, '')), '') as city, SUM(net_amount) as value, COUNT(DISTINCT invoiceno) as orders")
             ->groupBy('label')
@@ -2247,6 +2324,7 @@ class DashboardController extends Controller
             'periodLabel' => $periodLabel,
             'source' => 'sap_primary_sales.value_after_discount',
             'filter' => compact('fromdate', 'todate', 'zoneId'),
+            'topDistributor' => $topDistributor,
             'kpis' => [
                 'primarySalesAchievement' => $achievement,
                 'primarySalesTarget' => $target,
