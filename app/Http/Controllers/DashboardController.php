@@ -1735,8 +1735,14 @@ class DashboardController extends Controller
             ->limit(10)
             ->get();
 
-        if ($products->isEmpty()) {
-            return response()->json(['periodLabel' => $periodLabel, 'results' => []]);
+        if ($products->isEmpty() || $request->boolean('lite')) {
+            // lite = only the product list (trend chart picker)
+            return response()->json(['periodLabel' => $periodLabel, 'results' => $products->map(fn ($p) => [
+                'id' => $p->id,
+                'label' => $p->product_name ?: ('Product #' . $p->id),
+                'code' => (string) ($p->product_code ?? ''),
+                'segment' => (string) $p->segment,
+            ])->values()]);
         }
         $ids = $products->pluck('id')->all();
         $base = fn () => $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId);
@@ -1815,6 +1821,62 @@ class DashboardController extends Controller
         })->values();
 
         return response()->json(['periodLabel' => $periodLabel, 'results' => $results]);
+    }
+
+    /**
+     * Value trend of one product for the selected dashboard filter:
+     * day-wise for MTD / short custom ranges (up to 62 days), month-wise for YTD / longer ranges.
+     */
+    public function eloficProductTrend(Request $request)
+    {
+        $productId = (int) $request->input('product_id');
+        $product = DB::table('products')->where('id', $productId)->first(['id', 'product_name', 'product_code']);
+        abort_if(!$product, 404, 'Product not found');
+
+        [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
+        $zoneId = $this->eloficDashboardZoneId($request);
+        $from = Carbon::parse($fromdate);
+        $to = Carbon::parse($todate);
+        $daily = $from->diffInDays($to) < 62;
+
+        $format = $daily ? '%Y-%m-%d' : '%Y-%m';
+        $rows = $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId)
+            ->where('od.product_id', $productId)
+            ->groupBy('bucket')
+            ->selectRaw("DATE_FORMAT(o.order_date, '{$format}') as bucket, SUM(od.line_total) as value, SUM(od.quantity) as qty, COUNT(DISTINCT o.id) as orders")
+            ->get()->keyBy('bucket');
+
+        $points = collect();
+        if ($daily) {
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $r = $rows[$d->format('Y-m-d')] ?? null;
+                $points->push(['label' => $d->format('d M'), 'value' => (float) ($r->value ?? 0), 'qty' => (float) ($r->qty ?? 0), 'orders' => (int) ($r->orders ?? 0)]);
+            }
+        } else {
+            foreach ($this->eloficMonthlyBuckets($fromdate, $todate) as $b) {
+                $r = $rows[substr($b['from'], 0, 7)] ?? null;
+                $points->push(['label' => $b['label'], 'value' => (float) ($r->value ?? 0), 'qty' => (float) ($r->qty ?? 0), 'orders' => (int) ($r->orders ?? 0)]);
+            }
+        }
+
+        $total = (float) $points->sum('value');
+        $peak = $points->sortByDesc('value')->first();
+
+        return response()->json([
+            'periodLabel' => $periodLabel,
+            'granularity' => $daily ? 'day' : 'month',
+            'product' => ['id' => $product->id, 'label' => $product->product_name, 'code' => (string) $product->product_code],
+            'points' => $points->values(),
+            'summary' => [
+                'value' => $total,
+                'qty' => (float) $points->sum('qty'),
+                'orders' => (int) $points->sum('orders'),
+                'average' => $points->count() ? round($total / $points->count(), 2) : 0,
+                'activeBuckets' => $points->where('value', '>', 0)->count(),
+                'peakLabel' => $peak && $peak['value'] > 0 ? $peak['label'] : null,
+                'peakValue' => $peak['value'] ?? 0,
+            ],
+        ]);
     }
 
     public function eloficPrimarySalesDashboard(Request $request)

@@ -245,6 +245,18 @@
         .ef-pdbar i { display: block; width: 100%; max-width: 34px; min-height: 2px; border-radius: 5px 5px 2px 2px; background: linear-gradient(180deg, #a78bfa, #7c3aed); }
         .ef-pdbar.zero i { background: var(--surface3); }
         .ef-pdbar small { font-size: 9px; color: var(--txt3); white-space: nowrap; }
+        .ef-ptcard { margin-bottom: 12px; }
+        .ef-pthead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .ef-ptpick { position: relative; width: 340px; max-width: 100%; }
+        .ef-ptpick .ef-psearch { margin: 0; }
+        .ef-ptdrop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 300px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-h); padding: 4px; }
+        .ef-ptopt { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 9px; border-radius: 7px; cursor: pointer; font-family: inherit; }
+        .ef-ptopt:hover, .ef-ptopt.on { background: var(--surface2); }
+        .ef-ptopt b { display: block; font-size: 12px; font-weight: 600; color: var(--txt1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ef-ptopt small { display: block; font-size: 10px; color: var(--txt3); margin-top: 1px; }
+        .ef-ptsum { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+        .ef-ptsum:empty { display: none; }
+        .ef-ptsum .ef-pdstat { flex: 1 1 120px; }
         @media (max-width: 640px) { .ef-pdgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .ef-lbcode { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; color: var(--txt2); background: var(--surface3); padding: 1px 5px; border-radius: 4px; }
         .ef-kval-text { font-size: 18px !important; line-height: 1.25 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -706,6 +718,23 @@
                         <div class="ef-canvas tall"><canvas id="pSku"></canvas></div>
                         <div class="ef-skufoot" id="pSkuFoot"></div>
                     </div>
+                </div>
+
+                <div class="ef-card ef-chart ef-reveal ef-ptcard" style="--d:.05s">
+                    <div class="ef-chtitle ef-pthead">
+                        <span class="ef-tleft"><span class="ef-chicon" style="background:#f5f3ff;color:#7c3aed;"><i class="ti ti-chart-line"></i></span><span><span id="pTrendTitle">Product trend</span><small id="pTrendSub">Search a product to see its value trend</small></span></span>
+                        <div class="ef-ptpick">
+                            <div class="ef-psearch">
+                                <i class="ti ti-search"></i>
+                                <input type="search" id="pTrendSearch" placeholder="Search product by name or code…" autocomplete="off" aria-label="Search product for trend" role="combobox" aria-expanded="false" aria-controls="pTrendDrop">
+                                <button type="button" id="pTrendClear" title="Clear" hidden><i class="ti ti-x"></i></button>
+                            </div>
+                            <div class="ef-ptdrop" id="pTrendDrop" role="listbox" hidden></div>
+                        </div>
+                    </div>
+                    <div class="ef-ptsum" id="pTrendSum"></div>
+                    <div class="ef-empty" id="pTrendEmpty" style="display:flex">Search a product above – its trend follows the MTD / YTD / date filter</div>
+                    <div class="ef-canvas tall" id="pTrendBox" style="display:none"><canvas id="pTrend"></canvas></div>
                 </div>
             </div>
 
@@ -1511,6 +1540,139 @@
                 if (item) renderProductDetail(pSearchRows[Number(item.dataset.psIndex)]);
                 else if (e.target.closest('[data-ps-back]')) renderSearchList();
             });
+            // ---- Product trend (last card): one product, day-wise for MTD, month-wise for YTD ----
+            const pt = {
+                input: document.getElementById('pTrendSearch'), clear: document.getElementById('pTrendClear'),
+                drop: document.getElementById('pTrendDrop'), sum: document.getElementById('pTrendSum'),
+                empty: document.getElementById('pTrendEmpty'), box: document.getElementById('pTrendBox'),
+                title: document.getElementById('pTrendTitle'), sub: document.getElementById('pTrendSub'),
+                product: null, options: [], active: -1, timer: null, seq: 0, loadSeq: 0, auto: true,
+            };
+            const ptUrl = (name) => root.dataset.productSearchUrl.replace(/\/search$/, '/' + name);
+            const ptShowDrop = (on) => { pt.drop.hidden = !on; pt.input.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+            const ptRenderOptions = () => {
+                if (!pt.options.length) { pt.drop.innerHTML = '<div class="ef-psmsg" style="padding:14px">No product found</div>'; ptShowDrop(true); return; }
+                pt.drop.innerHTML = pt.options.map((o, i) => `<button type="button" role="option" class="ef-ptopt ${i === pt.active ? 'on' : ''}" data-pt-index="${i}"><b>${esc(o.label)}</b><small>${esc([o.code, o.segment].filter(Boolean).join(' · '))}</small></button>`).join('');
+                ptShowDrop(true);
+            };
+            const ptSearch = async () => {
+                const term = pt.input.value.trim();
+                if (term.length < 2) { ptShowDrop(false); return; }
+                const seq = ++pt.seq;
+                try {
+                    const res = await fetch(root.dataset.productSearchUrl + '?lite=1&q=' + encodeURIComponent(term), { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const json = await res.json();
+                    if (seq !== pt.seq) return;
+                    pt.options = json.results || [];
+                    pt.active = pt.options.length ? 0 : -1;
+                    ptRenderOptions();
+                } catch (e) {
+                    if (seq === pt.seq) { pt.drop.innerHTML = '<div class="ef-psmsg" style="padding:14px">Search failed</div>'; ptShowDrop(true); }
+                }
+            };
+            const ptLoad = async () => {
+                if (!pt.product) return;
+                const seq = ++pt.loadSeq;
+                pt.sub.textContent = 'Loading…';
+                try {
+                    const res = await fetch(ptUrl('trend') + '?' + params() + '&product_id=' + encodeURIComponent(pt.product.id), { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const d = await res.json();
+                    if (seq !== pt.loadSeq) return;
+                    ptRender(d);
+                } catch (e) {
+                    if (seq === pt.loadSeq) pt.sub.textContent = 'Could not load the trend, please try again.';
+                }
+            };
+            const ptRender = (d) => {
+                const day = d.granularity === 'day';
+                const points = d.points || [];
+                const s = d.summary || {};
+                pt.title.textContent = d.product.label + ' – trend';
+                pt.sub.textContent = (day ? 'Day-wise' : 'Month-wise') + ' sale value · ' + (d.periodLabel || '') + (d.product.code ? ' · ' + d.product.code : '');
+                const rupee = v => money(v).replace('Rs. ', '₹');
+                pt.sum.innerHTML = [
+                    ['Sale value', rupee(s.value), 'hl'],
+                    ['Units', compact(s.qty)],
+                    ['Orders', compact(s.orders)],
+                    [day ? 'Avg / day' : 'Avg / month', rupee(s.average)],
+                    [day ? 'Peak day' : 'Peak month', s.peakLabel ? s.peakLabel + ' · ' + rupee(s.peakValue) : '-'],
+                ].map(([k, v, c]) => `<div class="ef-pdstat ${c || ''}"><span>${esc(k)}</span><b title="${esc(v)}">${esc(v)}</b></div>`).join('');
+
+                const hasSale = points.some(p => Number(p.value) > 0);
+                pt.empty.style.display = hasSale ? 'none' : 'flex';
+                pt.empty.textContent = 'No sale of this product in ' + (d.periodLabel || 'this period');
+                pt.box.style.display = hasSale ? 'block' : 'none';
+                if (!hasSale) { destroy('pTrend'); return; }
+
+                const sc = moneyScale(Math.max(...points.map(p => Number(p.value || 0)), 0));
+                const scaled = v => Number((Number(v || 0) / sc.div).toFixed(2));
+                const cfg = scaledChartOptions(sc.unit, 'x');
+                cfg.options.interaction = { mode: 'index', intersect: false };
+                cfg.options.plugins.tooltip.callbacks = {
+                    title: items => items[0]?.label || '',
+                    label: ctx => ' Value: ' + scaledMoney(ctx.parsed.y, sc.unit),
+                    afterLabel: ctx => { const p = points[ctx.dataIndex] || {}; return ` Units: ${compact(p.qty)} · Orders: ${compact(p.orders)}`; },
+                };
+                line('pTrend', points.map(p => p.label), [{
+                    label: d.product.label, data: points.map(p => scaled(p.value)),
+                    borderColor: '#7c3aed', borderWidth: 2.5, tension: .35, fill: true,
+                    backgroundColor: (ctx) => {
+                        const area = ctx.chart.chartArea; if (!area) return 'rgba(124,58,237,.12)';
+                        const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                        g.addColorStop(0, 'rgba(124,58,237,.28)'); g.addColorStop(1, 'rgba(124,58,237,0)');
+                        return g;
+                    },
+                    pointRadius: day ? 2 : 3.5, pointHoverRadius: 6, pointBackgroundColor: '#7c3aed', pointBorderWidth: 0,
+                    pointHoverBorderWidth: 2, pointHoverBorderColor: '#fff',
+                }], cfg);
+            };
+            const ptPick = (o) => {
+                if (!o) return;
+                pt.product = o;
+                pt.auto = false;
+                pt.input.value = o.label;
+                pt.clear.hidden = false;
+                ptShowDrop(false);
+                ptLoad();
+            };
+            pt.input.addEventListener('input', () => {
+                pt.clear.hidden = !pt.input.value;
+                clearTimeout(pt.timer);
+                pt.timer = setTimeout(ptSearch, 300);
+            });
+            pt.input.addEventListener('focus', () => { if (pt.product && pt.input.value === pt.product.label) pt.input.select(); });
+            pt.input.addEventListener('keydown', (e) => {
+                const open = !pt.drop.hidden && pt.options.length;
+                if (e.key === 'ArrowDown' && open) { e.preventDefault(); pt.active = (pt.active + 1) % pt.options.length; ptRenderOptions(); }
+                else if (e.key === 'ArrowUp' && open) { e.preventDefault(); pt.active = (pt.active - 1 + pt.options.length) % pt.options.length; ptRenderOptions(); }
+                else if (e.key === 'Enter') { e.preventDefault(); if (open) ptPick(pt.options[Math.max(pt.active, 0)]); else { clearTimeout(pt.timer); ptSearch(); } }
+                else if (e.key === 'Escape') { ptShowDrop(false); }
+            });
+            pt.drop.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus while picking
+            pt.drop.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-pt-index]');
+                if (b) ptPick(pt.options[Number(b.dataset.ptIndex)]);
+            });
+            pt.input.addEventListener('blur', () => setTimeout(() => {
+                ptShowDrop(false);
+                if (pt.product && !pt.input.value.trim()) pt.input.value = pt.product.label;
+            }, 120));
+            pt.clear.addEventListener('click', () => { pt.input.value = ''; pt.clear.hidden = true; ptShowDrop(false); pt.input.focus(); });
+            // called when the product tab (re)loads for a new filter
+            const ptOnProductData = (data) => {
+                if (pt.product && !pt.auto) { ptLoad(); return; } // user's own choice: keep it, new filter
+                // nothing chosen by the user → show the No. 1 product of this period so the chart is not empty
+                const first = ((data.charts || {}).topProducts || [])[0];
+                if (!first) { if (pt.product) ptLoad(); return; }
+                fetch(root.dataset.productSearchUrl + '?lite=1&q=' + encodeURIComponent(first.code || first.label), { headers: { 'Accept': 'application/json' } })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(json => {
+                        const o = (json && json.results || []).find(x => (first.code && x.code === first.code) || x.label === first.label);
+                        if (o && pt.auto) { ptPick(o); pt.auto = true; }
+                    }).catch(() => {});
+            };
             const renderProduct = (data) => {
                 updateBadges(data.periodLabel);
                 const k = data.kpis || {};
@@ -1545,6 +1707,7 @@
                 pdTop = { data, segColor };
                 renderTopProducts();
                 if (pSearch.value.trim().length >= 2) runProductSearch();
+                ptOnProductData(data);
                 renderNpd(data, sales, qty);
                 renderProductList(data.charts.slowMovingProducts || [], 'pSlow', segColor, true);
 
