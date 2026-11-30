@@ -104,7 +104,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
         $endYear = $f_year_array[1];
 
         // $headings = ['Dealer id', 'Employee Name', 'Firm Name', 'City', 'Branch', 'Division', 'Sales Type'];
-        $headings = ['Branch', 'BP Code', 'Firm Name', 'City', 'State', 'Employee Name', 'Dealer Appointment Date'];
+        $headings = ['Customer Code', 'Firm Name', 'City', 'State', 'Employee Name', 'Dealer Appointment Date'];
 
         $quarterNames = ['Q1', 'Q2', 'Q3', 'Q4'];
 
@@ -142,17 +142,8 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
         $headings[] = 'Total';
         $headings[] = '';
         $headings[] = '';
-        $headings[] = 'Pump Ach';
-        $headings[] = 'Motor Ach';
-        $headings[] = 'Return Amt';
-        $headings[] = 'LY Sales Ach';
-        $headings[] = 'GOLY %';
-        $headings[] = 'Dealer ID';
-        $headings[] = 'Division';
-        $headings[] = 'Dealer Type';
-        $headings[] = 'New Dealer Quarter';
 
-        $sub_headings = ['', '', '', '', '', '', '', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%'];
+        $sub_headings = ['', '', '', '', '', '', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%'];
 
         $final_heading = [$headings, $sub_headings];
 
@@ -571,8 +562,8 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
         $response[55] = '=ROUND((AT' . $this->rowIndex . ' + AW' . $this->rowIndex . ' + AZ' . $this->rowIndex . ') / 3,2)';
 
         $response[56] = '=Q' . $this->rowIndex . ' + AC' . $this->rowIndex . ' + AO' . $this->rowIndex . ' + BA' . $this->rowIndex;
-        $response[57] = round((floatval($pump_sales) + floatval($motor_sales)), 2);
-        $response[58] = '=ROUND((S' . $this->rowIndex . ' + AE' . $this->rowIndex . ' + AQ' . $this->rowIndex . ' + BC' . $this->rowIndex . ') / 4,2)';
+        $response[57] = '=R' . $this->rowIndex . ' + AD' . $this->rowIndex . ' + AP' . $this->rowIndex . ' + BB' . $this->rowIndex;
+        $response[58] = '=IF(BD' . $this->rowIndex . '>0, ROUND(BE' . $this->rowIndex . '/BD' . $this->rowIndex . '*100, 2), 0)';
 
         $response[60] = $pump_sales > 0 ? $pump_sales : "0.00";
         $response[61] = $motor_sales > 0 ? $motor_sales : "0.00";
@@ -586,7 +577,26 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
 
         $this->rowIndex++;
 
-        return $response;
+        // Cells are written in insertion order. Drop Branch (first) and the extra columns after Total
+        // (Pump Ach … New Dealer Quarter, keys 60–68); formulas move one column left with Branch.
+        $out = [];
+        foreach ($response as $key => $value) {
+            if ($key === 0 || $key >= 59) {
+                continue;
+            }
+            $out[] = is_string($value) && str_starts_with($value, '=') ? $this->shiftLeft($value) : $value;
+        }
+
+        return $out;
+    }
+
+    /** "=H5 + K5" → "=G5 + J5" (every cell reference one column to the left). */
+    private function shiftLeft(string $formula): string
+    {
+        return preg_replace_callback('/\b([A-Z]{1,3})(\d+)\b/', function ($m) {
+            $index = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($m[1]);
+            return \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(max(1, $index - 1)) . $m[2];
+        }, $formula);
     }
 
     public function styles(Worksheet $sheet) {}
@@ -598,39 +608,16 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $lastRow = $event->sheet->getHighestDataRow() + 2;
                 $lastColumn = $event->sheet->getHighestDataColumn();
 
-                $event->sheet->mergeCells('A1:A2');
-                $event->sheet->mergeCells('B1:B2');
-                $event->sheet->mergeCells('C1:C2');
-                $event->sheet->mergeCells('D1:D2');
-                $event->sheet->mergeCells('E1:E2');
-                $event->sheet->mergeCells('F1:F2');
-                $event->sheet->mergeCells('G1:G2');
-                $event->sheet->mergeCells('H1:J1');
-                $event->sheet->mergeCells('K1:M1');
-                $event->sheet->mergeCells('N1:P1');
-                $event->sheet->mergeCells('Q1:S1');
-                $event->sheet->mergeCells('T1:V1');
-                $event->sheet->mergeCells('W1:Y1');
-                $event->sheet->mergeCells('Z1:AB1');
-                $event->sheet->mergeCells('AC1:AE1');
-                $event->sheet->mergeCells('AF1:AH1');
-                $event->sheet->mergeCells('AI1:AK1');
-                $event->sheet->mergeCells('AL1:AN1');
-                $event->sheet->mergeCells('AO1:AQ1');
-                $event->sheet->mergeCells('AR1:AT1');
-                $event->sheet->mergeCells('AU1:AW1');
-                $event->sheet->mergeCells('AX1:AZ1');
-                $event->sheet->mergeCells('BA1:BC1');
-                $event->sheet->mergeCells('BD1:BF1');
-                $event->sheet->mergeCells('BG1:BG2');
-                $event->sheet->mergeCells('BH1:BH2');
-                $event->sheet->mergeCells('BI1:BI2');
-                $event->sheet->mergeCells('BJ1:BJ2');
-                $event->sheet->mergeCells('BK1:BK2');
-                $event->sheet->mergeCells('BL1:BL2');
-                $event->sheet->mergeCells('BM1:BM2');
-                $event->sheet->mergeCells('BN1:BN2');
-                $event->sheet->mergeCells('BO1:BO2');
+                $col = fn (int $i) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
+                // A–F: Customer Code … Dealer Appointment Date (two header rows merged)
+                for ($i = 1; $i <= 6; $i++) {
+                    $event->sheet->mergeCells($col($i) . '1:' . $col($i) . '2');
+                }
+                // 12 months + 4 quarters + Total, 3 columns each (Tgt / Ach / Ach%)
+                for ($g = 0; $g < 17; $g++) {
+                    $start = 7 + $g * 3;
+                    $event->sheet->mergeCells($col($start) . '1:' . $col($start + 2) . '1');
+                }
 
                 $event->sheet->getStyle('A1:' . $lastColumn . '2')->applyFromArray([
                     'font' => [

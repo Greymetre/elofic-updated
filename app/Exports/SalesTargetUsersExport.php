@@ -131,7 +131,7 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
 
         $endYear = $f_year_array[1];
 
-        $headings = ['Emp Code', 'User Name', 'Date Of Joining', 'Designation', 'Branch Id', 'Branch Name', 'Division', 'Sales Type'];
+        $headings = ['Emp Code', 'User Name', 'Date Of Joining', 'Designation', 'Sales Type'];
 
         $quarterNames = ['Q1', 'Q2', 'Q3', 'Q4'];
 
@@ -162,7 +162,7 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
         $headings[] = '';
         $headings[] = 'User Active';
 
-        $sub_headings = ['', '', '', '', '', '', '', '', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%'];
+        $sub_headings = ['', '', '', '', '', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%', 'Tgt', 'Ach', 'Ach%'];
 
         $final_heading = [$headings, $sub_headings];
 
@@ -565,38 +565,29 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
         $response[59] = $data['user']['active'] ?? '';
 
         $this->rowIndex++;
-        return $response;
+
+        // Branch Id / Branch Name / Division are not exported (columns 4, 5, 6)
+        ksort($response);
+        unset($response[4], $response[5], $response[6]);
+
+        return array_values($response);
     }
 
     public function styles(Worksheet $sheet)
     {
-        $sheet->mergeCells('A1:A2');
-        $sheet->mergeCells('B1:B2');
-        $sheet->mergeCells('C1:C2');
-        $sheet->mergeCells('D1:D2');
-        $sheet->mergeCells('E1:E2');
-        $sheet->mergeCells('F1:F2');
-        $sheet->mergeCells('G1:G2');
-        $sheet->mergeCells('H1:H2');
-        $sheet->mergeCells('I1:K1');
-        $sheet->mergeCells('L1:N1');
-        $sheet->mergeCells('O1:Q1');
-        $sheet->mergeCells('R1:T1');
-        $sheet->mergeCells('U1:W1');
-        $sheet->mergeCells('X1:Z1');
-        $sheet->mergeCells('AA1:AC1');
-        $sheet->mergeCells('AD1:AF1');
-        $sheet->mergeCells('AG1:AI1');
-        $sheet->mergeCells('AJ1:AL1');
-        $sheet->mergeCells('AM1:AO1');
-        $sheet->mergeCells('AP1:AR1');
-        $sheet->mergeCells('AS1:AU1');
-        $sheet->mergeCells('AV1:AX1');
-        $sheet->mergeCells('AY1:BA1');
-        $sheet->mergeCells('BB1:BD1');
-        $sheet->mergeCells('BE1:BG1');
+        $col = fn (int $i) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
+        // A–E: Emp Code, User Name, Date Of Joining, Designation, Sales Type (two header rows merged)
+        for ($i = 1; $i <= 5; $i++) {
+            $sheet->mergeCells($col($i) . '1:' . $col($i) . '2');
+        }
+        // 12 months + 4 quarters + Total, 3 columns each (Tgt / Ach / Ach%)
+        for ($g = 0; $g < 17; $g++) {
+            $start = 6 + $g * 3;
+            $sheet->mergeCells($col($start) . '1:' . $col($start + 2) . '1');
+        }
+        $last = $col(5 + 17 * 3 + 1); // + User Active
 
-        $sheet->getStyle('A1:BH2')->applyFromArray([
+        $sheet->getStyle('A1:' . $last . '2')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'color' => ['rgb' => 'FFFFFF'], // White font color
@@ -618,7 +609,7 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
         ]);
 
 
-        $sheet->getStyle('A3:BH300')->applyFromArray([
+        $sheet->getStyle('A3:' . $last . '300')->applyFromArray([
             'alignment' => [
                 'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT,
                 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
