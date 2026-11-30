@@ -211,12 +211,15 @@ class SalesTargetUsersController extends Controller
     {
 
         abort_if(Gate::denies('sales_target_users_upload'), Response::HTTP_FORBIDDEN, '403 Forbidden');
-        if (ob_get_contents()) ob_end_clean();
-        ob_start();
-        // Excel::import(new SalesTargetUsersImport, request()->file('import_file'));
-        Excel::import(new SalesTargetUsersImport, $request->file('import_file')->store('temp'));
+        $request->validate(['import_file' => ['required', 'file', 'mimes:xlsx,xls,csv']]);
 
-        return back()->with('success', 'Sales Target User Import successfully !!');
+        $import = new SalesTargetUsersImport;
+        Excel::import($import, $request->file('import_file'));
+        if ($import->errors) {
+            return back()->withErrors($import->errors);
+        }
+
+        return back()->with('success', "Targets imported: {$import->saved} month values for {$import->users} users.");
     }
 
     public function target_users_download(Request $request)
