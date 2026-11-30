@@ -82,11 +82,6 @@
                       @endif
                     </div>
 
-                    <div class="p-2" style="display:flex;">
-                      @if(auth()->user()->can(['cy_ly_sales_target_report_download']))
-                      <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.cy_and_ly_sales_target.title') !!}" name="cy_ly_sales_report" value="true"><i class="material-icons">cloud_download</i></button>
-                      @endif
-                    </div>
                   </div>
                 </form>
                 @endif
