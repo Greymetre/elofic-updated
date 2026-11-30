@@ -188,7 +188,7 @@ Route::group(['middleware' => ['auth']], function () {
         return view('dashboard.sales_summary_dashboard', compact('url'));
     });
     Route::get('/employee_expense_report', function () {
-        abort_if(Gate::denies('employee_expense_report_dasboard'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        abort_if(Gate::denies('employee_expense_report_dashboard'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $url = PowerBiSetting::where('key', 'employee_expense')->first()->value;
         return view('dashboard.employee_expense_report', compact('url'));
     });

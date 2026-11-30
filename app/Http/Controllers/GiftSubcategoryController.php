@@ -114,7 +114,7 @@ class GiftSubcategoryController extends Controller
 
     public function upload(Request $request) 
     {
-      //abort_if(Gate::denies('GiftSubcategory_upload'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+      //abort_if(Gate::denies('gift_subcategory_upload'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         if (ob_get_contents()) ob_end_clean();
         ob_start();
         Excel::import(new GiftSubcategoryImport,request()->file('import_file'));
@@ -122,14 +122,14 @@ class GiftSubcategoryController extends Controller
     }
     public function download()
     {
-      //abort_if(Gate::denies('GiftSubcategory_download'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+      //abort_if(Gate::denies('gift_subcategory_download'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         if (ob_get_contents()) ob_end_clean();
         ob_start();
         return Excel::download(new GiftSubcategoryExport, 'giftsubcategories.xlsx');
     }
     public function template()
     {
-      //abort_if(Gate::denies('GiftSubcategory_template'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+      //abort_if(Gate::denies('gift_subcategory_template'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         if (ob_get_contents()) ob_end_clean();
         ob_start();
         return Excel::download(new GiftSubcategoryTemplate, 'giftsubcategories.xlsx');

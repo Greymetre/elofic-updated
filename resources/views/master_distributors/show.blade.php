@@ -387,7 +387,7 @@
                     <div class="col-md-12">
                         <span class="float-right">
                             <div class="btn-group">
-                                @if(auth()->user()->can(['master-distributor_edit']))
+                                @if(auth()->user()->can(['master_distributor_edit']))
                                 <a href="{{ route('master-distributors.edit', encrypt($distributor->id)) }}" class="btn btn-just-icon btn-theme">
                                     <i class="material-icons">edit</i>
                                 </a>

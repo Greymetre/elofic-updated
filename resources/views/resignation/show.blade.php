@@ -70,7 +70,7 @@
               <div class="col-8 text-right">
 
 
-                @if(auth()->user()->can(['resignationt_change_status']))
+                @if(auth()->user()->can(['resignation_change_status']))
 
                 @if($resignation->status=='0')
                 <a href="#" onclick="chnageStatus(1)" type="button" class="btn btn-sm btn-success accept_status"><b>Accept</b></a>

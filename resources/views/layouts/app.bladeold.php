@@ -1791,7 +1791,7 @@
                </a>
             </li>
             @endif
-            @if(auth()->user()->can('fielda_ctivity_report'))
+            @if(auth()->user()->can('field_activity_report'))
             <li class="nav-item " style="display:none;">
                <a class="nav-link" href="{{ url('reports/fieldactivity') }}">
                   <i class="material-icons">store</i>
@@ -1847,7 +1847,7 @@
                </a>
             </li>
             @endif
-            @if(auth()->user()->can('targetvs_sales_report'))
+            @if(auth()->user()->can('target_vs_sales_report'))
             <li class="nav-item " style="display:none;">
                <a class="nav-link" href="{{ url('reports/targetvssales') }}">
                   <i class="material-icons">store</i>
@@ -1896,7 +1896,7 @@
                         </a>
                      </li>
                      @endif
-                     @if(auth()->user()->can('customer_outstanting'))
+                     @if(auth()->user()->can('customer_outstanding'))
                      <li class="nav-item {{ request()->is('reports/customer_outstanting*') ? 'active' : '' }}">
                         <a class="nav-link" href="{{ url('reports/customer_outstanting') }}">
                            <i class="material-icons">store</i>

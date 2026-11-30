@@ -356,7 +356,7 @@
                   <button type="button" data-orderid="{!! encrypt($orders->id) !!}" id="cancleButton" class="btn btn-danger float-right">Cancel</button>
                   @endif
                   @if($orders->dispatched_quantity > 0)
-                  @if(auth()->user()->can('pendding_orders'))
+                  @if(auth()->user()->can('pending_orders'))
                   <button type="button" data-orderid="{!! encrypt($orders->id) !!}" id="penddingButton" class="btn btn-warning float-right">Pending</button>
                   @endif
                   @endif

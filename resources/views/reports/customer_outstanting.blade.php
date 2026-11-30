@@ -90,7 +90,7 @@
                       </select>
                     </div> -->
 
-                    @if(auth()->user()->can(['customer_outstanting_download']))
+                    @if(auth()->user()->can(['customer_outstanding_download']))
                     <div class="p-2" style="width:200px;">
                       <button class="btn btn-just-icon btn-theme" name="download" value="excel" title="{!!  trans('panel.global.download') !!} Customer Outstanding">
                         <i class="material-icons">cloud_download</i>
@@ -109,7 +109,7 @@
                   </div>
                 </form>
                 <div class="row next-btn">
-                  @if(auth()->user()->can(['customer_outstanting_upload']))
+                  @if(auth()->user()->can(['customer_outstanding_upload']))
                   <form action="{{ URL::to('reports/customer_outstanting/upload') }}" class="form-horizontal" method="post" enctype="multipart/form-data">
                     {{ csrf_field() }}
                     <div class="input-group" style="flex-wrap:nowrap;">
@@ -131,7 +131,7 @@
                   </form>
                   @endif
                   <!-- primary sales import -->
-                  @if(auth()->user()->can(['customer_outstanting_template']))
+                  @if(auth()->user()->can(['customer_outstanding_template']))
                   <!-- primary sales template creation -->
                   <a href="{{ URL::to('reports/customer_outstanting_template') }}" class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.template') !!} Customer Outstanding"><i class="material-icons">text_snippet</i></a>
                   @endif

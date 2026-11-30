@@ -4506,7 +4506,7 @@ class ReportController extends Controller
 
     public function customer_outstanting_upload(Request $request)
     {
-        abort_if(Gate::denies('customer_outstanting_upload'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        abort_if(Gate::denies('customer_outstanding_upload'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         if (ob_get_contents()) ob_end_clean();
         ob_start();
         Excel::import(new CutomerOutstantingImport, request()->file('import_file'));
@@ -4516,7 +4516,7 @@ class ReportController extends Controller
 
     public function customer_outstanting_template(Request $request)
     {
-        abort_if(Gate::denies('customer_outstanting_template'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        abort_if(Gate::denies('customer_outstanding_template'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         if (ob_get_contents()) ob_end_clean();
         ob_start();
         return Excel::download(new CutomerOutstantingTemplate, 'customer_outstanding_template.xlsx');
@@ -4612,7 +4612,7 @@ class ReportController extends Controller
             // });
             // return redirect()->back()->with('message_success', 'PDF generation successfully.');
         } else if ($request->download == 'excel') {
-            abort_if(Gate::denies('customer_outstanting_download'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+            abort_if(Gate::denies('customer_outstanding_download'), Response::HTTP_FORBIDDEN, '403 Forbidden');
             if (ob_get_contents()) ob_end_clean();
             ob_start();
             return Excel::download(new CutomerOutstantingExport($request), 'customer_outstanding.xlsx');

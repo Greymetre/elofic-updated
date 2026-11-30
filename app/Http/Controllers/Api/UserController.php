@@ -695,7 +695,7 @@ class UserController extends Controller
 
             // Optional: Add permission check (very recommended!)
             // Example: only allow if current user is admin or viewing own data
-            if ($targetUserId != $request->user()->id && !Gate::allows('view-other-users-data')) {
+            if ($targetUserId != $request->user()->id && !Gate::allows('view_other_users_data')) {
                 return response()->json([
                     'status'  => 'error',
                     'message' => 'Unauthorized to view other user\'s data'
@@ -765,7 +765,7 @@ class UserController extends Controller
                 : $request->user()->id;
 
             // Optional: permission check (recommended)
-            if ($targetUserId != $request->user()->id && !Gate::allows('view-other-users-data')) {
+            if ($targetUserId != $request->user()->id && !Gate::allows('view_other_users_data')) {
                 return response()->json([
                     'status'  => 'error',
                     'message' => 'Unauthorized to view other user\'s data'

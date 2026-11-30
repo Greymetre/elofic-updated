@@ -10,7 +10,7 @@
             <span class="pull-right">
               <div class="btn-group">
                 <a href="{{ url('claim-generation') }}" class="btn btn-just-icon btn-theme" title="{!! trans('panel.product.title_singular') !!}{!! trans('panel.global.list') !!}"><i class="material-icons">next_plan</i></a>
-                @if(auth()->user()->can('claim-pdf-generate'))
+                @if(auth()->user()->can('claim_pdf_generate'))
                     <a href="{{ route('claim-generation.pdf', ['id' => $claimGeneration->id]) }}" 
                        class="btn btn-just-icon btn-theme ml-2" title="Print">
                        <i class="material-icons">print</i>

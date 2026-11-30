@@ -46,14 +46,14 @@ class DepartmentController extends Controller
                 ->addColumn('action', function ($query) {
                     $btn = '';
                     $activebtn = '';
-                    // if(auth()->user()->can(['deparment_edit']))
+                    // if(auth()->user()->can(['department_edit']))
                     // {
                     $btn = $btn . '<a href="' . url("departments/" . encrypt($query->id) . '/edit') . '" class="btn btn-info btn-just-icon btn-sm" title="' . trans('panel.global.edit') . ' ' . trans('panel.customers.title_singular') . '">
                                                 <i class="material-icons">edit</i>
                                             </a>';
                     // }
 
-                    // if(auth()->user()->can(['deparment_delete']))
+                    // if(auth()->user()->can(['department_delete']))
                     // {
                     $btn = $btn . ' <a href="" class="btn btn-danger btn-just-icon btn-sm delete" value="' . $query->id . '" title="' . trans('panel.global.delete') . ' ' . trans('panel.customers.title_singular') . '">
                                             <i class="material-icons">clear</i>

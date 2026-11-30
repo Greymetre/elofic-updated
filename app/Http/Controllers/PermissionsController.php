@@ -54,7 +54,7 @@ class PermissionsController extends Controller
 
     public function store(PermissionRequest $request)
     {
-        $request['guard_name'] = 'App\Models\User';
+        $request['guard_name'] = config('permission_catalog.guard', 'users');
         $permission = Permission::create($request->all());
         return redirect()->route('permissions.index');
     }

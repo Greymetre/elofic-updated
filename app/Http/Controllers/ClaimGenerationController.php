@@ -203,7 +203,7 @@ class ClaimGenerationController extends Controller
     }
 
     public function claimGenerationPdf($id){
-        abort_if(Gate::denies('claim-pdf-generate'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        abort_if(Gate::denies('claim_pdf_generate'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $claimGeneration = ClaimGeneration::with(['claim_generation_details'])->find($id);
         if(!$claimGeneration){
           return redirect()->back()->with('message_danger', 'Record not found');

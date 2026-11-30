@@ -844,7 +844,7 @@
                                     </a>
                                 </li>
                                 @endif
-                                @if(auth()->user()->can(['employee_expense_report_dasboard']))
+                                @if(auth()->user()->can(['employee_expense_report_dashboard']))
                                 <li
                                     class="nav-link-btn {{ request()->is('employee_expense_report*') ? 'active' : '' }}">
                                     <a class="hoveradd2" href="{{ url('employee_expense_report') }}">
@@ -960,7 +960,7 @@
                                     @endif
 
                                     <!-- NEW: Mechanic -->
-                                    @if(auth()->user()->can(['machanic_customer_access']))
+                                    @if(auth()->user()->can(['mechanic_customer_access']))
                                     <li class="nav-link-btn {{ request()->is('mechanics*') ? 'active' : '' }}">
                                         <a class="hoveradd2" href="{{ route('mechanics.index') }}">
                                             <i class="material-icons icon">build_circle</i>
@@ -1740,7 +1740,7 @@
                                 </a>
                             </li>
                             @endif
-                            @if(auth()->user()->can('customer_outstanting'))
+                            @if(auth()->user()->can('customer_outstanding'))
                             <li
                                 class="nav-link-btn {{ request()->is('reports/customer_outstanting*') ? 'active' : '' }}">
                                 <a class="hoveradd2" href="{{ url('reports/customer_outstanting') }}">
@@ -2656,7 +2656,7 @@
                 </a>
             </li>
             @endif
-            @if(auth()->user()->can('fielda_ctivity_report'))
+            @if(auth()->user()->can('field_activity_report'))
             <li class="nav-link-btn  " style="display:none;">
                 <a class="hoveradd2" href="{{ url('reports/fieldactivity') }}">
                     <i class="material-icons icon">store</i>
@@ -2719,7 +2719,7 @@
                 </a>
             </li>
             @endif
-            @if(auth()->user()->can('targetvs_sales_report'))
+            @if(auth()->user()->can('target_vs_sales_report'))
             <li class="nav-link-btn " style="display:none;">
                 <a class="hoveradd2" href="{{ url('reports/targetvssales') }}">
                     <i class="material-icons icon">store</i>
