@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * One invoice line from the SAP primary sales (billing) export.
@@ -95,5 +98,49 @@ class SapPrimarySale extends Model
             return (int) $m[1];
         }
         return null;
+    }
+
+    /**
+     * SAP lines under the old primary_sales column names, for the web and API dashboards:
+     *   invoiceno, invoice_date, net_amount (= value_after_discount), quantity,
+     *   dealer_code, dealer, state, city, branch (= customer state),
+     *   emp_code / sales_person / final_branch = executive (and their branch) of the
+     *   customer whose sap_code = Bill to code.
+     * Use as DB::table-like builder: SapPrimarySale::dashboardQuery()->where(...)->sum('net_amount').
+     */
+    public static function dashboardQuery()
+    {
+        return DB::query()->fromSub(self::dashboardSource(), 'primary_sales');
+    }
+
+    public static function dashboardSource()
+    {
+        $customerColumns = Cache::remember('sap_primary_sales:customer_columns', 3600, fn () => [
+            'sap_code' => Schema::hasColumn('customers', 'sap_code'),
+            'deleted_at' => Schema::hasColumn('customers', 'deleted_at'),
+        ]);
+
+        $query = DB::table('sap_primary_sales as sps')
+            ->selectRaw('sps.id as id, sps.commercial_invoice_no as invoiceno, sps.posting_date as invoice_date,
+                sps.value_after_discount as net_amount, sps.quantity as quantity,
+                sps.bill_to_code as dealer_code, sps.bill_to_name as dealer,
+                sps.customer_state as state, sps.city as city, sps.customer_state as branch');
+
+        if ($customerColumns['sap_code']) {
+            // one row per SAP code, so a duplicate customer never double counts a sale
+            $customers = DB::table('customers')
+                ->selectRaw('TRIM(sap_code) as sap_code, MAX(executive_id) as executive_id')
+                ->whereNotNull('sap_code')->where('sap_code', '<>', '')
+                ->when($customerColumns['deleted_at'], fn ($q) => $q->whereNull('deleted_at'))
+                ->groupByRaw('TRIM(sap_code)');
+            $query->leftJoinSub($customers, 'psc', 'psc.sap_code', '=', 'sps.bill_to_code')
+                ->leftJoin('users as psu', 'psu.id', '=', 'psc.executive_id')
+                ->leftJoin('branches as psb', 'psb.id', '=', DB::raw("CAST(SUBSTRING_INDEX(psu.branch_id, ',', 1) AS UNSIGNED)"))
+                ->addSelect(['psc.executive_id as user_id', 'psu.employee_codes as emp_code', 'psu.name as sales_person', 'psb.id as branch_id', 'psb.branch_name as final_branch']);
+        } else {
+            $query->addSelect([DB::raw('NULL as user_id'), DB::raw('NULL as emp_code'), DB::raw('NULL as sales_person'), DB::raw('NULL as branch_id'), DB::raw('NULL as final_branch')]);
+        }
+
+        return $query;
     }
 }

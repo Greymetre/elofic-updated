@@ -9,6 +9,7 @@ use App\Models\SapPrimarySale;
 use DataTables;
 use Gate;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -73,6 +74,8 @@ class SapPrimarySalesController extends Controller
         if ($import->errors) {
             return back()->withErrors($import->errors);
         }
+        // dashboard caches include this stamp → primary sales charts refresh immediately
+        Cache::forever('elofic_dash:primary_version', now()->timestamp);
 
         $done = array_filter([
             $import->inserted ? "{$import->inserted} lines added" : null,

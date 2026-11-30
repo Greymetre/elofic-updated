@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\DataTables\VisitorDataTable;
 use App\Exports\PrimarySalesExport;
+use App\Models\SapPrimarySale;
 use Illuminate\Http\Request;
 use App\Models\{User, Customers, Order, Branch, Division, CheckIn, BeatSchedule, Sales, SalesTarget, OrderDetails, TourProgramme, Wallet, Product, UserActivity, UserCityAssign, Address, TourDetail, TransactionHistory, EmployeeDetail, SalesTargetUsers, Attendance, DealerPortalSettings, ParentDetail, VisitReport, PrimarySales, Redemption};
 use Symfony\Component\HttpFoundation\Response;
@@ -1755,7 +1756,7 @@ class DashboardController extends Controller
 
         return [
             'periodLabel' => $periodLabel,
-            'source' => 'primary_sales.net_amount',
+            'source' => 'sap_primary_sales.value_after_discount',
             'filter' => compact('fromdate', 'todate', 'zoneId'),
             'kpis' => [
                 'primarySalesAchievement' => $achievement,
@@ -1857,7 +1858,7 @@ class DashboardController extends Controller
 
         return [
             'periodLabel' => $periodLabel,
-            'source' => 'users + attendances + orders/order_details + primary_sales + check_in',
+            'source' => 'users + attendances + orders/order_details + sap_primary_sales + check_in',
             'filter' => compact('fromdate', 'todate', 'zoneId'),
             'kpis' => [
                 'totalEmployees' => $users->count(),
@@ -2170,8 +2171,8 @@ class DashboardController extends Controller
         }
         $codes = $users->pluck('employee_codes')->map(fn ($v) => trim((string) $v))->filter()->unique()->values()->all();
         $names = $users->pluck('name')->map(fn ($v) => trim((string) $v))->filter()->unique()->values()->all();
-        $hasCode = $this->efHasColumn('primary_sales', 'emp_code');
-        $hasPerson = $this->efHasColumn('primary_sales', 'sales_person');
+        $hasCode = true; // always present in eloficPrimarySource()
+        $hasPerson = true;
 
         $query->where(function ($sub) use ($codes, $names, $hasCode, $hasPerson, $prefix) {
             $sub->whereRaw('1 = 0');
@@ -2217,7 +2218,7 @@ class DashboardController extends Controller
 
     private function eloficPrimarySalesBase(string $fromdate, string $todate, ?string $branchName = null)
     {
-        $query = DB::table('primary_sales')
+        $query = SapPrimarySale::dashboardQuery()
             ->whereBetween('invoice_date', [$fromdate, $todate]);
 
         if ($branchName) {
@@ -2442,6 +2443,8 @@ class DashboardController extends Controller
         // Scoped viewers (BM etc.) get their own cache entry; full-access roles share one.
         $scopeIds = $this->eloficScopeUserIds();
         $params['scope'] = $scopeIds === null ? 'all' : 'u' . Auth::id();
+        // bumped by every Primary Sales import so the dashboard shows new data at once
+        $params['pv'] = Cache::get('elofic_dash:primary_version', 0);
         $key = 'elofic_dash:v3:' . $name . ':' . Carbon::today()->toDateString() . ':' . md5(json_encode($params));
         if ($request->boolean('refresh')) {
             Cache::forget($key);
@@ -2537,8 +2540,8 @@ class DashboardController extends Controller
      */
     private function eloficPrimaryAchievementByUser(string $fromdate, string $todate, $users): array
     {
-        $hasCode = $this->efHasColumn('primary_sales', 'emp_code');
-        $hasPerson = $this->efHasColumn('primary_sales', 'sales_person');
+        $hasCode = true; // always present in eloficPrimarySource()
+        $hasPerson = true;
         $norm = fn ($value) => mb_strtolower(trim((string) $value));
         $usesCode = fn ($user) => $hasCode && !empty($user->employee_codes);
 

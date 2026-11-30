@@ -45,6 +45,7 @@ use App\Models\TransactionHistory;
 use Carbon\Carbon;
 use App\Models\FieldKonnectAppSetting;
 use App\Models\PrimarySales;
+use App\Models\SapPrimarySale;
 
 class DashboardController extends Controller
 {
@@ -265,7 +266,7 @@ class DashboardController extends Controller
                 ->whereBetween('created_at', [$fromDate, $toDate])
                 ->count();
 
-            $activePrimaryPartners = DB::table('primary_sales')
+            $activePrimaryPartners = SapPrimarySale::dashboardQuery()
                 ->whereBetween('invoice_date', [$activeFrom->toDateString(), $today->toDateString()])
                 ->whereNotNull('dealer')
                 ->where('dealer', '!=', '')
@@ -1254,7 +1255,7 @@ class DashboardController extends Controller
                     $firstDateFormatted = $firstDate->toDateString();
                     $lastDateFormatted = $lastDate->toDateString();
 
-                    $achievement = PrimarySales::whereIn('emp_code', $all_emp_codes)->where('invoice_date', '>=', $firstDateFormatted)->where('invoice_date', '<=', $lastDateFormatted);
+                    $achievement = SapPrimarySale::dashboardQuery()->whereIn('emp_code', $all_emp_codes)->where('invoice_date', '>=', $firstDateFormatted)->where('invoice_date', '<=', $lastDateFormatted);
 
                     if ($request->branch_id && !empty($request->branch_id)) {
                         $selected_branch = Branch::find($request->branch_id);
@@ -1274,7 +1275,7 @@ class DashboardController extends Controller
 
                     $firstDateFormatted = $firstDate->toDateString();
                     $lastDateFormatted = $lastDate->toDateString();
-                    $achievement = PrimarySales::whereIn('emp_code', $all_emp_codes)->where('invoice_date', '>=', $firstDateFormatted)->where('invoice_date', '<=', $lastDateFormatted);
+                    $achievement = SapPrimarySale::dashboardQuery()->whereIn('emp_code', $all_emp_codes)->where('invoice_date', '>=', $firstDateFormatted)->where('invoice_date', '<=', $lastDateFormatted);
                     if ($request->branch_id && !empty($request->branch_id)) {
                         $selected_branch = Branch::find($request->branch_id);
                         $achievement->where(['final_branch' => $selected_branch->branch_name]);
@@ -1287,12 +1288,12 @@ class DashboardController extends Controller
                         $data['achievement'] = "0";
                     }
                 } else {
-                    $achievement = PrimarySales::where('invoice_date', '>=', date('Y-m') . '-01')
+                    $achievement = SapPrimarySale::dashboardQuery()->where('invoice_date', '>=', date('Y-m') . '-01')
                         ->where('invoice_date', '<=', date('Y-m') . '-31')
                         ->whereIn('emp_code', User::where('sales_type', 'Primary')->pluck('employee_codes'))
                         ->whereIn('emp_code', $all_emp_codes);
 
-                    // PrimarySales::whereIn('emp_code', $all_emp_codes)->whereIn('division', ['PUMP', 'MOTOR'])->where('invoice_date', '>=', date('Y-m') . '-01');
+                    // SapPrimarySale::dashboardQuery()->whereIn('emp_code', $all_emp_codes)->whereIn('division', ['PUMP', 'MOTOR'])->where('invoice_date', '>=', date('Y-m') . '-01');
                     if ($request->branch_id && !empty($request->branch_id)) {
                         $selected_branch = Branch::find($request->branch_id);
                         $achievement->where(['final_branch' => $selected_branch->branch_name]);
