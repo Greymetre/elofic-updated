@@ -104,8 +104,8 @@ class SapPrimarySale extends Model
      * SAP lines under the old primary_sales column names, for the web and API dashboards:
      *   invoiceno, invoice_date, net_amount (= value_after_discount), quantity,
      *   dealer_code, dealer, state, city, branch (= customer state),
-     *   emp_code / sales_person / final_branch = executive (and their branch) of the
-     *   customer whose sap_code = Bill to code.
+     *   emp_code / sales_person / final_branch = executive (and their branch) of the Bill to code:
+     *   master_distributors.distributor_code (first sales executive), else customers.sap_code.
      * Use as DB::table-like builder: SapPrimarySale::dashboardQuery()->where(...)->sum('net_amount').
      */
     public static function dashboardQuery()
@@ -115,9 +115,11 @@ class SapPrimarySale extends Model
 
     public static function dashboardSource()
     {
-        $customerColumns = Cache::remember('sap_primary_sales:customer_columns', 3600, fn () => [
+        $has = Cache::remember('sap_primary_sales:link_columns', 3600, fn () => [
             'sap_code' => Schema::hasColumn('customers', 'sap_code'),
             'deleted_at' => Schema::hasColumn('customers', 'deleted_at'),
+            'distributors' => Schema::hasTable('master_distributors'),
+            'distributors_deleted_at' => Schema::hasTable('master_distributors') && Schema::hasColumn('master_distributors', 'deleted_at'),
         ]);
 
         $query = DB::table('sap_primary_sales as sps')
@@ -128,17 +130,34 @@ class SapPrimarySale extends Model
                 sps.item_code as item_code, sps.item_description as item_description,
                 sps.material_group_1 as material_group_1, sps.material_group_desc as material_group_desc');
 
-        if ($customerColumns['sap_code']) {
+        // executive of the Bill to code: master_distributors (first sales executive), else customers.sap_code
+        $exec = [];
+        if ($has['distributors']) {
+            $distributors = DB::table('master_distributors')
+                ->selectRaw("TRIM(distributor_code) as code, MIN(CAST(JSON_UNQUOTE(JSON_EXTRACT(sales_executive_id, '$[0]')) AS UNSIGNED)) as executive_id")
+                ->whereNotNull('distributor_code')->where('distributor_code', '<>', '')
+                ->whereRaw('JSON_VALID(sales_executive_id)')
+                ->when($has['distributors_deleted_at'], fn ($q) => $q->whereNull('deleted_at'))
+                ->groupByRaw('TRIM(distributor_code)');
+            $query->leftJoinSub($distributors, 'psd', 'psd.code', '=', 'sps.bill_to_code');
+            $exec[] = 'NULLIF(psd.executive_id, 0)';
+        }
+        if ($has['sap_code']) {
             // one row per SAP code, so a duplicate customer never double counts a sale
             $customers = DB::table('customers')
                 ->selectRaw('TRIM(sap_code) as sap_code, MAX(executive_id) as executive_id')
                 ->whereNotNull('sap_code')->where('sap_code', '<>', '')
-                ->when($customerColumns['deleted_at'], fn ($q) => $q->whereNull('deleted_at'))
+                ->when($has['deleted_at'], fn ($q) => $q->whereNull('deleted_at'))
                 ->groupByRaw('TRIM(sap_code)');
-            $query->leftJoinSub($customers, 'psc', 'psc.sap_code', '=', 'sps.bill_to_code')
-                ->leftJoin('users as psu', 'psu.id', '=', 'psc.executive_id')
+            $query->leftJoinSub($customers, 'psc', 'psc.sap_code', '=', 'sps.bill_to_code');
+            $exec[] = 'psc.executive_id';
+        }
+
+        if ($exec) {
+            $execSql = count($exec) > 1 ? 'COALESCE(' . implode(', ', $exec) . ')' : $exec[0];
+            $query->leftJoin('users as psu', 'psu.id', '=', DB::raw($execSql))
                 ->leftJoin('branches as psb', 'psb.id', '=', DB::raw("CAST(SUBSTRING_INDEX(psu.branch_id, ',', 1) AS UNSIGNED)"))
-                ->addSelect(['psc.executive_id as user_id', 'psu.employee_codes as emp_code', 'psu.name as sales_person', 'psb.id as branch_id', 'psb.branch_name as final_branch']);
+                ->addSelect(['psu.id as user_id', 'psu.employee_codes as emp_code', 'psu.name as sales_person', 'psb.id as branch_id', 'psb.branch_name as final_branch']);
         } else {
             $query->addSelect([DB::raw('NULL as user_id'), DB::raw('NULL as emp_code'), DB::raw('NULL as sales_person'), DB::raw('NULL as branch_id'), DB::raw('NULL as final_branch')]);
         }

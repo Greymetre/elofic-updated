@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\SalesTargetUsers;
-use App\Models\SapPrimarySale;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -11,9 +10,8 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Achievement (in lakh) and achievement % of user targets (salestargetusers), by the row's type:
  *   secondary = orders created by the user in that month, less 35 % (same rule as before) / 1,00,000
- *   primary   = SAP primary sales (Value after discount) of the user's customers in that month / 1,00,000;
- *               a sale belongs to the user when the customer's executive is the user
- *               (same matching as the dashboard: Emp Code, else name).
+ *   primary   = SAP primary sales (Value after discount) in that month / 1,00,000 of the distributors
+ *               (Bill to code) handled by the user or the user's team – see primaryByUserMonth().
  * Only rows whose values changed are written. A few grouped queries per financial year.
  */
 class TargetAchievementService
@@ -100,42 +98,94 @@ class TargetAchievementService
         return $out;
     }
 
-    /** [user_id => ['Y-m' => SAP value after discount]] matched by Emp Code, else by name. */
+    /**
+     * [user_id => ['Y-m' => SAP value after discount]].
+     * SAP "Bill to code" = distributor: master_distributors.distributor_code (sales_executive_id = JSON list
+     * of users) or customers.sap_code (executive_id). A user gets the sales of every distributor handled by
+     * the user or by anyone reporting to the user (whole team), each distributor counted once.
+     */
     private function primaryByUserMonth($users, string $from, string $to): array
     {
         if (!Schema::hasTable('sap_primary_sales')) {
             return [];
         }
-        $norm = fn ($v) => mb_strtolower(trim((string) $v));
-        $byCode = $users->filter(fn ($u) => trim((string) $u->employee_codes) !== '');
-        $byName = $users->reject(fn ($u) => trim((string) $u->employee_codes) !== '')->filter(fn ($u) => trim((string) $u->name) !== '');
+        $norm = fn ($code) => ltrim(mb_strtolower(trim((string) $code)), '0');
 
-        $sum = function (string $column, array $values) use ($from, $to, $norm) {
-            $totals = [];
-            if (!$values) {
-                return $totals;
-            }
-            SapPrimarySale::dashboardQuery()
-                ->whereBetween('invoice_date', [$from, $to])
-                ->whereIn($column, $values)
-                ->groupBy($column, 'ym')
-                ->selectRaw("{$column} as k, DATE_FORMAT(invoice_date, '%Y-%m') as ym, SUM(net_amount) as total")
-                ->get()
-                ->each(function ($r) use (&$totals, $norm) {
-                    $totals[$norm($r->k)][$r->ym] = ($totals[$norm($r->k)][$r->ym] ?? 0) + (float) $r->total;
+        // SAP sales per distributor code and month
+        $sales = [];
+        DB::table('sap_primary_sales')
+            ->whereBetween('posting_date', [$from, $to])
+            ->groupBy('bill_to_code', 'ym')
+            ->selectRaw("bill_to_code, DATE_FORMAT(posting_date, '%Y-%m') as ym, SUM(value_after_discount) as total")
+            ->get()
+            ->each(function ($r) use (&$sales, $norm) {
+                $k = $norm($r->bill_to_code);
+                if ($k !== '') {
+                    $sales[$k][$r->ym] = ($sales[$k][$r->ym] ?? 0) + (float) $r->total;
+                }
+            });
+        if (!$sales) {
+            return [];
+        }
+
+        // distributor code => executive user ids
+        $executives = [];
+        if (Schema::hasTable('master_distributors')) {
+            DB::table('master_distributors')
+                ->when(Schema::hasColumn('master_distributors', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+                ->whereNotNull('distributor_code')
+                ->get(['distributor_code', 'sales_executive_id'])
+                ->each(function ($d) use (&$executives, $norm) {
+                    $ids = json_decode((string) $d->sales_executive_id, true);
+                    $ids = is_array($ids) ? $ids : [$d->sales_executive_id];
+                    foreach ($ids as $id) {
+                        if ((int) $id > 0) {
+                            $executives[$norm($d->distributor_code)][(int) $id] = true;
+                        }
+                    }
                 });
+        }
+        if (Schema::hasColumn('customers', 'sap_code')) {
+            DB::table('customers')
+                ->whereNotNull('sap_code')->where('sap_code', '<>', '')->whereNotNull('executive_id')
+                ->when(Schema::hasColumn('customers', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+                ->get(['sap_code', 'executive_id'])
+                ->each(function ($c) use (&$executives, $norm) {
+                    $executives[$norm($c->sap_code)][(int) $c->executive_id] = true;
+                });
+        }
 
-            return $totals;
+        // team of each target user = the user + everyone reporting below (any depth)
+        $children = [];
+        DB::table('users')->whereNotNull('reportingid')->get(['id', 'reportingid'])
+            ->each(function ($u) use (&$children) {
+                $children[(int) $u->reportingid][] = (int) $u->id;
+            });
+        $team = function (int $userId) use ($children) {
+            $seen = [$userId => true];
+            $queue = [$userId];
+            while ($queue) {
+                foreach ($children[array_shift($queue)] ?? [] as $child) {
+                    if (!isset($seen[$child])) {
+                        $seen[$child] = true;
+                        $queue[] = $child;
+                    }
+                }
+            }
+            return $seen;
         };
-        $codeTotals = $sum('emp_code', $byCode->pluck('employee_codes')->map(fn ($v) => trim($v))->unique()->values()->all());
-        $nameTotals = $sum('sales_person', $byName->pluck('name')->map(fn ($v) => trim($v))->unique()->values()->all());
 
         $out = [];
-        foreach ($byCode as $u) {
-            $out[$u->id] = $codeTotals[$norm($u->employee_codes)] ?? [];
-        }
-        foreach ($byName as $u) {
-            $out[$u->id] = $nameTotals[$norm($u->name)] ?? [];
+        foreach ($users as $u) {
+            $members = $team((int) $u->id);
+            foreach ($executives as $code => $execIds) {
+                if (!isset($sales[$code]) || !array_intersect_key($execIds, $members)) {
+                    continue;
+                }
+                foreach ($sales[$code] as $ym => $value) {
+                    $out[$u->id][$ym] = ($out[$u->id][$ym] ?? 0) + $value;
+                }
+            }
         }
 
         return $out;
