@@ -117,36 +117,6 @@
                   <a href="{{ URL::to('sales-target-users-template') }}" class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.template') !!} {!! trans('panel.sales_target_user.title') !!}"><i class="material-icons">text_snippet</i></a>
                   @endif
 
-                  <!-- sales achievemnts download-->
-                  @if(auth()->user()->can(['sales_achievement_download']))
-                  <button class="btn btn-just-icon btn-theme mr-2" title="{!!  trans('panel.global.download') !!} {!! trans('panel.sales_achievement.title') !!}"><i class="material-icons">cloud_download</i></button>
-                  @endif
-                  <!-- sales achievemnts upload-->
-                  @if(auth()->user()->can(['sales_achievement_upload']))
-                  <form action="{{ URL::to('sales/achievement/upload') }}" class="form-horizontal" method="post" enctype="multipart/form-data">
-                    {{ csrf_field() }}
-                    <div class="input-group" style="flex-wrap:nowrap;">
-                      <div class="fileinput fileinput-new text-center" data-provides="fileinput">
-                        <span class="btn btn-just-icon btn-theme btn-file">
-                          <span class="fileinput-new"><i class="material-icons">attach_file</i></span>
-                          <span class="fileinput-exists">Change</span>
-                          <input type="hidden">
-                          <input type="file" title="Select File" name="import_file" style="flex-wrap: nowrap;" required accept=".xls,.xlsx" />
-                        </span>
-                      </div>
-                      <div class="input-group-append">
-                        <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.upload') !!} {!! trans('panel.sales_achievement.title') !!}">
-                          <i class="material-icons">cloud_upload</i>
-                          <div class="ripple-container"></div>
-                        </button>
-                      </div>
-                    </div>
-                  </form>
-                  @endif
-                  <!-- sales achievemnts template creation-->
-                  @if(auth()->user()->can(['sales_achievement_template']))
-                  <a href="{{ URL::to('sales-achievement-template') }}" class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.template') !!} {!! trans('panel.sales_achievement.title') !!}"><i class="material-icons">text_snippet</i></a>
-                  @endif
 
                 </div>
               </div>
