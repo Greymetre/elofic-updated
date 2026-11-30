@@ -31,7 +31,7 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
         $this->financial_year = $request->input('financial_year');
         $this->target = $request->input('target');
         $this->branch_id = $request->input('branch_id');
-        $this->user_id = $request->input('user_id');
+        $this->user_id = $request->input('user') ?: $request->input('user_id');
         $this->division = $request->input('division');
         $this->type = $request->input('type');
     }
@@ -64,11 +64,11 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $all_ids_array = User::pluck('id')->toArray();
         }
         $data = SalesTargetUsers::with(['user', 'user.getdesignation', 'user.getdivision', 'branch'])->whereIn('user_id', $all_ids_array)->select([
-            DB::raw('GROUP_CONCAT(target) as targets'),
-            DB::raw('GROUP_CONCAT(achievement) as achievements'),
+            DB::raw('GROUP_CONCAT(COALESCE(target, 0)) as targets'),
+            DB::raw('GROUP_CONCAT(COALESCE(achievement, 0)) as achievements'),
             DB::raw('GROUP_CONCAT(month) as months'),
             DB::raw('GROUP_CONCAT(year) as years'),
-            DB::raw('GROUP_CONCAT(achievement_percent) as achievement_percents'),
+            DB::raw('GROUP_CONCAT(COALESCE(achievement_percent, 0)) as achievement_percents'),
             DB::raw('user_id'),
             DB::raw('branch_id'),
             DB::raw('type'),
@@ -117,7 +117,7 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $data->where('type', $this->type);
         }
         // dd($data->toSql(), $f_year_array,  $this->type);
-        $data = $data->groupBy('user_id', 'branch_id')->orderBy('month')->get();
+        $data = $data->groupBy('user_id', 'branch_id', 'type')->orderBy('user_id')->orderBy('type')->get();
 
         return $data;
     }
@@ -193,15 +193,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
 
             if ($month == 'Apr' && $f_year_array[0] == $year[$key]) {
                 $response[8] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[9] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[9] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[9] = $data['achievements'][$key] ?? '';
                 if (isset($response[8]) && isset($response[9]) && !empty($response[9]) && !empty($response[8])) {
                     $achievementPercent = number_format(($response[8] == 0) ? 0 : ($response[9] * 100 / $response[8]), 2, '.', '');
                 } else {
@@ -225,15 +218,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'May' && $f_year_array[0] == $year[$key]) {
                 $response[11] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[12] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[12] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[12] = $data['achievements'][$key] ?? '';
                 if (isset($response[11]) && isset($response[12]) && !empty($response[12]) && !empty($response[11])) {
                     $achievementPercent = number_format(($response[11] == 0) ? 0 : ($response[12] * 100 / $response[11]), 2, '.', '');
                 } else {
@@ -257,15 +243,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'Jun' && $f_year_array[0] == $year[$key]) {
                 $response[14] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[15] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[15] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[15] = $data['achievements'][$key] ?? '';
                 if (isset($response[14]) && $response[14] > 0 && isset($response[15]) && !empty($response[15]) && !empty($response[14])) {
                     $achievementPercent = number_format(($response[15] == 0) ? 0 : ($response[15] * 100 / $response[14]), 2, '.', '');
                 } else {
@@ -304,15 +283,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'Jul' && $f_year_array[0] == $year[$key]) {
                 $response[20] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[21] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[21] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[21] = $data['achievements'][$key] ?? '';
                 if (isset($response[20]) && isset($response[21]) && !empty($response[21]) && !empty($response[20])) {
                     $achievementPercent = number_format(($response[20] == 0) ? 0 : ($response[21] * 100 / $response[20]), 2, '.', '');
                 } else {
@@ -336,15 +308,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'Aug' && $f_year_array[0] == $year[$key]) {
                 $response[23] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[24] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[24] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[24] = $data['achievements'][$key] ?? '';
                 if (isset($response[23]) && isset($response[24]) && !empty($response[24]) && !empty($response[23])) {
                     $achievementPercent = number_format(($response[23] == 0) ? 0 : ($response[24] * 100 / $response[23]), 2, '.', '');
                 } else {
@@ -368,15 +333,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'Sep' && $f_year_array[0] == $year[$key]) {
                 $response[26] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[27] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[27] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[27] = $data['achievements'][$key] ?? '';
                 if (isset($response[26]) && isset($response[27]) && !empty($response[27]) && !empty($response[26])) {
                     $achievementPercent = number_format(($response[26] == 0) ? 0 : ($response[27] * 100 / $response[26]), 2, '.', '');
                 } else {
@@ -415,15 +373,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'Oct' && $f_year_array[0] == $year[$key]) {
                 $response[32] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[33] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[33] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[33] = $data['achievements'][$key] ?? '';
                 if (isset($response[32]) && isset($response[33]) && !empty($response[33]) && !empty($response[32])) {
                     $achievementPercent = number_format(($response[32] == 0) ? 0 : ($response[33] * 100 / $response[32]), 2, '.', '');
                 } else {
@@ -447,14 +398,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'Nov' && $f_year_array[0] == $year[$key]) {
                 $response[35] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-                    $response[36] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[36] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[36] = $data['achievements'][$key] ?? '';
                 if (isset($response[35]) && isset($response[36]) && !empty($response[36]) && !empty($response[35])) {
                     $achievementPercent = number_format(($response[35] == 0) ? 0 : ($response[36] * 100 / $response[35]), 2, '.', '');
                 } else {
@@ -478,15 +423,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'Dec' && $f_year_array[0] == $year[$key]) {
                 $response[38] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[39] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[39] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[39] = $data['achievements'][$key] ?? '';
                 if (isset($response[38]) && isset($response[39]) && !empty($response[39]) && !empty($response[38])) {
                     $achievementPercent = number_format(($response[38] == 0) ? 0 : ($response[39] * 100 / $response[38]), 2, '.', '');
                 } else {
@@ -524,15 +462,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'Jan' && $f_year_array[1] == $year[$key]) {
                 $response[44] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[45] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[45] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[45] = $data['achievements'][$key] ?? '';
                 if (isset($response[44]) && isset($response[45]) && !empty($response[45]) && !empty($response[44])) {
                     $achievementPercent = number_format(($response[44] == 0) ? 0 : ($response[45] * 100 / $response[44]), 2, '.', '');
                 } else {
@@ -556,15 +487,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'Feb' && $f_year_array[1] == $year[$key]) {
                 $response[47] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[48] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[48] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[48] = $data['achievements'][$key] ?? '';
                 if (isset($response[47]) && isset($response[48]) && !empty($response[48]) && !empty($response[47])) {
                     $achievementPercent = number_format(($response[47] == 0) ? 0 : ($response[48] * 100 / $response[47]), 2, '.', '');
                 } else {
@@ -588,15 +512,8 @@ class SalesTargetUsersExport implements FromCollection, WithHeadings, ShouldAuto
             $year = explode(',', $data['years']);
             if ($month == 'Mar' && $f_year_array[1] == $year[$key]) {
                 $response[50] = $data['targets'][$key];
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $month")->month;
-                    $firstDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($year[$key], $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $response[51] = number_format(($data->user->primarySales->where('branch_id', $data['branch_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                } else {
-                    $response[51] = $data['achievements'][$key] ?? '';
-                }
+                // achievement kept up to date by TargetAchievementService (by row type)
+                $response[51] = $data['achievements'][$key] ?? '';
                 if (isset($response[50]) && isset($response[51]) && !empty($response[51]) && !empty($response[50])) {
                     $achievementPercent = number_format(($response[51] == 0) ? 0 : ($response[51] * 100 / $response[50]), 2, '.', '');
                 } else {

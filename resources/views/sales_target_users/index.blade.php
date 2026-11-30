@@ -10,7 +10,7 @@
             <span class="">
               <div class="btn-group header-frm-btn">
                 @if(auth()->user()->can(['sales_target_users_download']))
-                <form method="post" action="{{ URL::to('sales_users/target_users_download/download') }}" class="form-horizontal">
+                <form method="post" action="{{ URL::to('sales_users/target_users_download/download') }}" class="form-horizontal" id="targetDownloadForm">
                   @csrf
                   <div class="d-flex flex-wrap flex-row">
 
@@ -73,7 +73,7 @@
                     </div>
                     <div class="p-2" style="display:flex;">
                       @if(auth()->user()->can(['sales_target_users_download']))
-                      <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.sales_target_user.title') !!}" name="export_user" value="true"><i class="material-icons">cloud_download</i></button>
+                      <button type="button" id="targetDownloadBtn" class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.sales_target_user.title') !!}"><i class="material-icons">cloud_download</i></button>
                       @endif
                     </div>
 
@@ -292,6 +292,51 @@
   </div>
   <script src="{{ url('/').'/'.asset('assets/js/validation_sales.js') }}"></script>
   <script src="{{ url('/').'/'.asset('assets/js/jquery.custom.js') }}"></script>
+  <!-- download: ask the target type -->
+  <div class="modal fade" id="targetTypeModal" tabindex="-1" role="dialog" aria-labelledby="targetTypeTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm" role="document">
+      <div class="modal-content" style="border-radius:14px;">
+        <div class="modal-header" style="border:0;padding-bottom:0;">
+          <h5 class="modal-title" id="targetTypeTitle" style="font-weight:600;">Download targets</h5>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+        </div>
+        <div class="modal-body" style="padding-top:8px;">
+          <p style="color:#6b7385;font-size:13px;margin-bottom:14px;">Which sales type do you want to download?</p>
+          <div style="display:grid;gap:8px;">
+            <button type="button" class="btn btn-theme" data-target-type="primary" style="margin:0;">Primary</button>
+            <button type="button" class="btn btn-theme" data-target-type="secondary" style="margin:0;">Secondary</button>
+            <button type="button" class="btn btn-outline-secondary" data-target-type="all" style="margin:0;">Both</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="text/javascript">
+    // Download: the sales type is required – use the filter, else ask in a popup
+    $(function () {
+      const form = $('#targetDownloadForm');
+      const submitWith = (type) => {
+        form.find('input[name="export_user"], input[name="type"][data-asked]').remove();
+        form.append('<input type="hidden" name="export_user" value="true">');
+        if (type) {
+          $('#type').prop('disabled', true); // the hidden field wins over the (empty) filter
+          form.append($('<input type="hidden" name="type" data-asked>').val(type));
+        }
+        form.trigger('submit');
+        $('#type').prop('disabled', false);
+      };
+      $('#targetDownloadBtn').on('click', function () {
+        if (!$('#financial_year').val()) { alert('Select the financial year first.'); return; }
+        const chosen = $('#type').val();
+        if (chosen) { submitWith(null); return; }
+        $('#targetTypeModal').modal('show');
+      });
+      $('[data-target-type]').on('click', function () {
+        $('#targetTypeModal').modal('hide');
+        submitWith($(this).data('targetType'));
+      });
+    });
+  </script>
   <script type="text/javascript">
     $(function() {
       $.ajaxSetup({

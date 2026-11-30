@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TargetAchievementService;
+
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use App\Http\Requests\SalesTargetUsersRequest;
@@ -53,26 +55,7 @@ class SalesTargetUsersController extends Controller
 
     public function __construct()
     {
-        $all_targets = SalesTargetUsers::all();
-        foreach ($all_targets as $key => $value) {
-            if ($value->type == 'secondary') {
-                $monthNumber = Carbon::parse("1 $value->month")->month;
-                $firstDay = Carbon::create($value->year, $monthNumber, 1);
-                $lastDay = $firstDay->copy()->endOfMonth();
-                $firstDayFormatted = $firstDay->format('Y-m-d');
-                $lastDayFormatted = $lastDay->format('Y-m-d');
-                $orders_total = Order::whereBetween('order_date', [$firstDayFormatted, $lastDayFormatted])->where('created_by', $value->user_id)->sum('sub_total');
-                if ($orders_total > 1) {
-                    $achiv = ($orders_total - (($orders_total * 35) / 100)) / 100000;
-                    // target 0 / blank → no percentage (avoids Division by zero)
-                    $achiv_per = (float) $value->target > 0 ? round((100 * $achiv) / (float) $value->target, 2) : 0.00;
-                } else {
-                    $achiv = 0.00;
-                    $achiv_per = 0.00;
-                }
-                SalesTargetUsers::where('id', $value->id)->update(['achievement' => $achiv, 'achievement_percent' => $achiv_per]);
-            }
-        }
+        // achievements are recalculated by TargetAchievementService (list / download), not on every request
         $this->middleware('auth');
         $this->subcategories = new SalesTargetUsers();
         $this->path = 'salestargetusers';
@@ -80,6 +63,8 @@ class SalesTargetUsersController extends Controller
 
     public function sales_target_users_list(Request $request)
     {
+        // achievement of the shown financial year from orders (secondary) / SAP primary sales (primary)
+        (new TargetAchievementService)->refresh($request->year ?: null);
         $userid = auth()->user()->id;
         $all_users = User::whereDoesntHave('roles', function ($query) {
             $query->where('id', 29);
@@ -149,17 +134,7 @@ class SalesTargetUsersController extends Controller
 
         return Datatables::of($query)
             ->addIndexColumn()
-            ->addColumn('achievement', function ($data) {
-                // dd($data);
-                if ($data->user->sales_type == 'Primary') {
-                    $monthNumber = Carbon::parse("1 $data->month")->month;
-                    $firstDate = Carbon::createFromDate($data->year, $monthNumber, 1)->startOfMonth()->toDateString();
-                    $lastDate = Carbon::createFromDate($data->year, $monthNumber, 1)->endOfMonth()->toDateString();
-
-                    $data->achievement = number_format(($data->user->primarySales->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
-                }
-                return $data->achievement;
-            })
+            ->addColumn('achievement', fn ($data) => $data->achievement !== null ? number_format((float) $data->achievement, 2, '.', '') : '')
             ->addColumn('achievement_percent', function ($data) {
                 if (isset($data['achievement']) && isset($data['target']) && !empty($data['achievement']) && !empty($data['target'])) {
                     $achievementPercent = ($data['target'] == 0) ? 0 : ($data['achievement'] * 100 / $data['target']);
@@ -244,7 +219,8 @@ class SalesTargetUsersController extends Controller
         } elseif ($request->export_user) {
             $validator = Validator::make($request->all(), [
                 'financial_year' => 'required',
-            ]);
+                'type' => 'required|in:primary,secondary,all',
+            ], ['type.required' => 'Select the Sales Type (Primary / Secondary) to download.']);
 
             if ($validator->fails()) {
                 return redirect()->back()
@@ -256,7 +232,12 @@ class SalesTargetUsersController extends Controller
             if (ob_get_contents()) ob_end_clean();
             ob_start();
 
-            return Excel::download(new SalesTargetUsersExport($request), 'sales_target_users.xlsx');
+            (new TargetAchievementService)->refresh($request->financial_year);
+            if ($request->type === 'all') {
+                $request->merge(['type' => null]);
+            }
+
+            return Excel::download(new SalesTargetUsersExport($request), 'sales_target_users_' . ($request->type ?: 'all') . '.xlsx');
         } elseif ($request->cy_ly_sales_report) {
             $validator = Validator::make($request->all(), [
                 'financial_year' => 'required',
