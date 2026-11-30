@@ -1562,7 +1562,9 @@ class DashboardController extends Controller
 
     /**
      * One row per sold line, same columns for both sources, so every product chart is one query shape:
-     *   pid, name, code, segment, value, qty, sale_date, doc (order / invoice), buyer, npd (0/1), launch_date
+     *   pid, name, code, segment, ptype, value, qty, sale_date, doc (order / invoice), buyer, npd (0/1), launch_date
+     * primary: segment = SAP "Material Group 1", ptype = SAP "Material group desc" (product category as fallback);
+     * secondary: segment = product category / group, ptype = ''.
      * secondary: order_details × orders × products (value = line_total)
      * primary:   SAP lines; product master matched on product_code (else sap_code) = SAP Item code,
      *            items not in the master still count (pid "sap:<item code>", SAP description / material group).
@@ -1581,7 +1583,7 @@ class DashboardController extends Controller
                 ->selectRaw("od.product_id as pid,
                     COALESCE(NULLIF(p.product_name, ''), CONCAT('Product #', od.product_id)) as name,
                     COALESCE(NULLIF(p.product_code, ''), '') as code,
-                    COALESCE(NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), '') as segment,
+                    COALESCE(NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), '') as segment, '' as ptype,
                     od.line_total as value, od.quantity as qty, o.order_date as sale_date,
                     o.id as doc, o.buyer_id as buyer, {$npdSql} as npd, {$launchSql} as launch_date", $npdBindings);
 
@@ -1607,7 +1609,8 @@ class DashboardController extends Controller
             ->selectRaw("COALESCE(CAST(p.id AS CHAR), CONCAT('sap:', ps.item_code)) as pid,
                 COALESCE(NULLIF(p.product_name, ''), NULLIF(ps.item_description, ''), ps.item_code) as name,
                 COALESCE(NULLIF(p.product_code, ''), ps.item_code, '') as code,
-                COALESCE(NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), NULLIF(ps.material_group_desc, ''), '') as segment,
+                COALESCE(NULLIF(ps.material_group_1, ''), NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), '') as segment,
+                COALESCE(NULLIF(ps.material_group_desc, ''), '') as ptype,
                 ps.net_amount as value, ps.quantity as qty, ps.invoice_date as sale_date,
                 ps.invoiceno as doc, ps.dealer_code as buyer, {$npdSql} as npd, {$launchSql} as launch_date", $npdBindings);
 
@@ -1655,6 +1658,15 @@ class DashboardController extends Controller
             ->groupBy('label')
             ->orderByDesc('value')
             ->get();
+
+        // Primary: second view of the segment card = SAP "Material group desc" (type)
+        $typeWise = $source === 'primary'
+            ? $base()
+                ->selectRaw("COALESCE(NULLIF(ptype, ''), 'Unassigned') as label, SUM(value) as value, SUM(qty) as qty, COUNT(DISTINCT pid) as skus")
+                ->groupBy('label')
+                ->orderByDesc('value')
+                ->get()
+            : collect();
 
         $topSkuIds = $topProducts->take(10)->pluck('label')->values();
 
@@ -1742,6 +1754,7 @@ class DashboardController extends Controller
                 'bottomNpdByQty' => $bottomNpdByQty,
                 'slowMovingProducts' => $slowMoving,
                 'segmentWiseSales' => $segmentWise,
+                'typeWiseSales' => $typeWise,
                 'topSkuTrend' => $topSkuTrend,
                 'topSkuLabels' => $topSkuIds,
             ],
@@ -1807,7 +1820,7 @@ class DashboardController extends Controller
                 ->when($this->efHasColumn('products', 'sap_code'), fn ($q) => $q->whereNotIn('item_code',
                     DB::table('products')->whereNull('deleted_at')->whereNotNull('sap_code')->select('sap_code')))
                 ->groupBy('item_code')
-                ->selectRaw('item_code, MAX(item_description) as name, MAX(material_group_desc) as segment')
+                ->selectRaw("item_code, MAX(item_description) as name, COALESCE(MAX(NULLIF(material_group_1, '')), MAX(material_group_desc)) as segment")
                 ->orderBy('item_code')
                 ->limit(10 - $items->count())
                 ->get();

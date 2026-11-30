@@ -704,7 +704,7 @@
                 </div>
                 <div class="ef-g2">
                     <div class="ef-card ef-chart ef-seg-card ef-reveal" style="--d:.05s">
-                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-chart-donut-3"></i></span><span>Segment-wise sales<small>Category share of order value, units &amp; SKUs</small></span></span><span class="ef-badge purple" data-badge></span></div>
+                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-chart-donut-3"></i></span><span><span id="pSegTitle">Segment-wise sales</span><small id="pSegSub">Category share of order value, units &amp; SKUs</small></span></span><span class="ef-sortbar" id="pSegKinds" style="display:none"><button type="button" class="ef-chip active" data-seg-kind="segment"><i class="ti ti-category"></i> Segment wise</button><button type="button" class="ef-chip" data-seg-kind="type"><i class="ti ti-tags"></i> Type wise</button></span><span class="ef-badge purple" data-badge id="pSegBadge"></span></div>
                         <div class="ef-empty" data-empty="pSegment">No segment sales found</div>
                         <div class="ef-cat-wrap" id="pSegmentWrap">
                             <div class="ef-donut"><canvas id="pSegment"></canvas><div class="ef-donut-c"><b data-pd-kpi="segTotal">-</b><span>Total</span></div></div>
@@ -1755,6 +1755,86 @@
                 ],
             });
             const ptOnProductData = (data) => productTrend.refresh(((data.charts || {}).topProducts || [])[0]);
+            // Segment card: secondary = category; primary = "Segment wise" (Material Group 1) / "Type wise" (Material group desc)
+            let pdSeg = { segment: [], type: [], sales: 0, qty: 0, primary: false };
+            let pdSegKind = 'segment';
+            const renderSegCard = () => {
+                const q = key => document.querySelector(`[data-pd-kpi="${key}"]`);
+                const isType = pdSeg.primary && pdSegKind === 'type';
+                const seg = isType ? pdSeg.type : pdSeg.segment;
+                const segTotal = seg.reduce((sum, row) => sum + Number(row.value || 0), 0);
+                const sales = pdSeg.sales;
+                const qty = pdSeg.qty;
+                const noun = isType ? 'type' : 'segment';
+                document.getElementById('pSegKinds').style.display = pdSeg.primary ? '' : 'none';
+                document.getElementById('pSegBadge').style.display = pdSeg.primary ? 'none' : '';
+                document.getElementById('pSegTitle').textContent = isType ? 'Type-wise sales' : 'Segment-wise sales';
+                document.getElementById('pSegSub').textContent = !pdSeg.primary
+                    ? 'Category share of order value, units & SKUs'
+                    : (isType ? 'SAP Material group desc' : 'SAP Material Group 1') + ' · share of primary value, units & SKUs';
+                document.querySelector('[data-empty="pSegment"]').textContent = `No ${noun} sales found`;
+                const legend = document.getElementById('pSegmentLegend');
+                const wrap = document.getElementById('pSegmentWrap');
+                if (!hasValues(seg)) {
+                    setVisible(document.querySelector('[data-empty="pSegment"]'), true);
+                    wrap.style.display = 'none';
+                    destroy('pSegment');
+                    legend.innerHTML = '';
+                    document.getElementById('pSegInsights').innerHTML = '';
+                } else {
+                    setVisible(document.querySelector('[data-empty="pSegment"]'), false);
+                    wrap.style.display = 'flex';
+                    q('segTotal').textContent = money(segTotal).replace('Rs. ', '₹');
+                    const segMax = Math.max(...seg.map(r => Number(r.value || 0)), 1);
+                    const rupee = v => money(v).replace('Rs. ', '₹');
+                    legend.innerHTML = seg.map((row, i) => {
+                        const c = colors[i % colors.length];
+                        const v = Number(row.value || 0);
+                        const share = segTotal ? (v / segTotal * 100).toFixed(1) : '0';
+                        const unassigned = row.label === 'Unassigned';
+                        const meta = [`<span><b>${share}%</b> share</span>`];
+                        if (row.qty !== undefined) meta.push(`<span><b>${compact(row.qty)}</b> units</span>`);
+                        if (row.skus !== undefined) meta.push(`<span><b>${compact(row.skus)}</b> SKU${Number(row.skus) === 1 ? '' : 's'}</span>`);
+                        if (unassigned) meta.push(`<span class="warn" title="${pdSeg.primary ? 'SAP lines without ' + (isType ? 'Material group desc' : 'Material Group 1') : 'Products sold without a category / group mapped'}"><i class="ti ti-alert-triangle"></i> ${pdSeg.primary ? 'blank in SAP file' : 'no category mapped'}</span>`);
+                        return `<div class="ef-segrow" data-seg="${i}" style="--i:${Math.min(i, 12)};">
+                            <div class="ef-segtop"><span class="ef-segname"><span class="ef-legsq" style="background:${c};"></span><span title="${esc(row.label)}">${esc(row.label)}</span></span><span class="ef-segval">${esc(rupee(v))}</span></div>
+                            <div class="ef-segbar"><div style="width:${Math.max(v / segMax * 100, 1).toFixed(1)}%;background:${c};"></div></div>
+                            <div class="ef-segmeta">${meta.join('')}</div>
+                        </div>`;
+                    }).join('');
+                    const top = seg[0];
+                    const unassignedRow = seg.find(r => r.label === 'Unassigned');
+                    const tiles = [
+                        `<div class="ef-seginsight"><span>Top ${noun}</span><b title="${esc(top.label)}">${esc(top.label)}</b><small>${segTotal ? (Number(top.value) / segTotal * 100).toFixed(1) : 0}% of sales</small></div>`,
+                        `<div class="ef-seginsight"><span>Avg per unit</span><b>${qty ? esc(rupee(sales / qty)) : '-'}</b><small>${compact(qty)} units sold</small></div>`,
+                        unassignedRow
+                            ? `<div class="ef-seginsight warn" title="Map a category / group to these products to see their real segment"><span>Unassigned</span><b>${esc(rupee(unassignedRow.value))}</b><small>${unassignedRow.skus !== undefined ? compact(unassignedRow.skus) + ' SKUs without category' : 'without category'}</small></div>`
+                            : `<div class="ef-seginsight"><span>${isType ? 'Types' : 'Segments'}</span><b>${compact(seg.length)}</b><small>with sales this period</small></div>`
+                    ];
+                    document.getElementById('pSegInsights').innerHTML = tiles.join('');
+                    const highlight = (idx) => legend.querySelectorAll('.ef-segrow').forEach(el => el.classList.toggle('hl', Number(el.dataset.seg) === idx));
+                    doughnut('pSegment', seg, highlight);
+                    legend.querySelectorAll('.ef-segrow').forEach(el => {
+                        el.addEventListener('mouseenter', () => {
+                            const chart = charts.pSegment; if (!chart) return;
+                            const idx = Number(el.dataset.seg);
+                            chart.setActiveElements([{ datasetIndex: 0, index: idx }]);
+                            chart.tooltip.setActiveElements([{ datasetIndex: 0, index: idx }], { x: chart.width / 2, y: chart.height / 2 });
+                            chart.update();
+                        });
+                        el.addEventListener('mouseleave', () => {
+                            const chart = charts.pSegment; if (!chart) return;
+                            chart.setActiveElements([]); chart.tooltip.setActiveElements([], { x: 0, y: 0 }); chart.update();
+                        });
+                    });
+                }
+
+            };
+            document.querySelectorAll('[data-seg-kind]').forEach(btn => btn.addEventListener('click', () => {
+                document.querySelectorAll('[data-seg-kind]').forEach(b => b.classList.toggle('active', b === btn));
+                pdSegKind = btn.dataset.segKind;
+                renderSegCard();
+            }));
             let pdMode = 'secondary';
             const pdSrc = () => '&source=' + pdMode;
             const renderProduct = (data) => {
@@ -1812,61 +1892,8 @@
                 renderNpd(data, sales, qty);
                 renderProductList(data.charts.slowMovingProducts || [], 'pSlow', segColor, true);
 
-                const legend = document.getElementById('pSegmentLegend');
-                const wrap = document.getElementById('pSegmentWrap');
-                if (!hasValues(seg)) {
-                    setVisible(document.querySelector('[data-empty="pSegment"]'), true);
-                    wrap.style.display = 'none';
-                    destroy('pSegment');
-                    legend.innerHTML = '';
-                    document.getElementById('pSegInsights').innerHTML = '';
-                } else {
-                    setVisible(document.querySelector('[data-empty="pSegment"]'), false);
-                    wrap.style.display = 'flex';
-                    q('segTotal').textContent = money(segTotal).replace('Rs. ', '₹');
-                    const segMax = Math.max(...seg.map(r => Number(r.value || 0)), 1);
-                    const rupee = v => money(v).replace('Rs. ', '₹');
-                    legend.innerHTML = seg.map((row, i) => {
-                        const c = colors[i % colors.length];
-                        const v = Number(row.value || 0);
-                        const share = segTotal ? (v / segTotal * 100).toFixed(1) : '0';
-                        const unassigned = row.label === 'Unassigned';
-                        const meta = [`<span><b>${share}%</b> share</span>`];
-                        if (row.qty !== undefined) meta.push(`<span><b>${compact(row.qty)}</b> units</span>`);
-                        if (row.skus !== undefined) meta.push(`<span><b>${compact(row.skus)}</b> SKU${Number(row.skus) === 1 ? '' : 's'}</span>`);
-                        if (unassigned) meta.push(`<span class="warn" title="Products sold without a category / group mapped"><i class="ti ti-alert-triangle"></i> no category mapped</span>`);
-                        return `<div class="ef-segrow" data-seg="${i}" style="--i:${Math.min(i, 12)};">
-                            <div class="ef-segtop"><span class="ef-segname"><span class="ef-legsq" style="background:${c};"></span><span title="${esc(row.label)}">${esc(row.label)}</span></span><span class="ef-segval">${esc(rupee(v))}</span></div>
-                            <div class="ef-segbar"><div style="width:${Math.max(v / segMax * 100, 1).toFixed(1)}%;background:${c};"></div></div>
-                            <div class="ef-segmeta">${meta.join('')}</div>
-                        </div>`;
-                    }).join('');
-                    const top = seg[0];
-                    const unassignedRow = seg.find(r => r.label === 'Unassigned');
-                    const tiles = [
-                        `<div class="ef-seginsight"><span>Top segment</span><b title="${esc(top.label)}">${esc(top.label)}</b><small>${segTotal ? (Number(top.value) / segTotal * 100).toFixed(1) : 0}% of sales</small></div>`,
-                        `<div class="ef-seginsight"><span>Avg per unit</span><b>${qty ? esc(rupee(sales / qty)) : '-'}</b><small>${compact(qty)} units sold</small></div>`,
-                        unassignedRow
-                            ? `<div class="ef-seginsight warn" title="Map a category / group to these products to see their real segment"><span>Unassigned</span><b>${esc(rupee(unassignedRow.value))}</b><small>${unassignedRow.skus !== undefined ? compact(unassignedRow.skus) + ' SKUs without category' : 'without category'}</small></div>`
-                            : `<div class="ef-seginsight"><span>Segments</span><b>${compact(seg.length)}</b><small>with sales this period</small></div>`
-                    ];
-                    document.getElementById('pSegInsights').innerHTML = tiles.join('');
-                    const highlight = (idx) => legend.querySelectorAll('.ef-segrow').forEach(el => el.classList.toggle('hl', Number(el.dataset.seg) === idx));
-                    doughnut('pSegment', seg, highlight);
-                    legend.querySelectorAll('.ef-segrow').forEach(el => {
-                        el.addEventListener('mouseenter', () => {
-                            const chart = charts.pSegment; if (!chart) return;
-                            const idx = Number(el.dataset.seg);
-                            chart.setActiveElements([{ datasetIndex: 0, index: idx }]);
-                            chart.tooltip.setActiveElements([{ datasetIndex: 0, index: idx }], { x: chart.width / 2, y: chart.height / 2 });
-                            chart.update();
-                        });
-                        el.addEventListener('mouseleave', () => {
-                            const chart = charts.pSegment; if (!chart) return;
-                            chart.setActiveElements([]); chart.tooltip.setActiveElements([], { x: 0, y: 0 }); chart.update();
-                        });
-                    });
-                }
+                pdSeg = { segment: seg, type: data.charts.typeWiseSales || [], sales, qty, primary: data.mode === 'primary' };
+                renderSegCard();
 
                 renderSkuChart(data.charts.topSkuTrend || [], sales);
             };
