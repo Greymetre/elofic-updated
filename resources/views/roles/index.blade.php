@@ -25,7 +25,7 @@
   .rp-role-list{display:flex;flex-direction:column;gap:4px;max-height:calc(100vh - 300px);overflow:auto;margin:0 -4px;padding:0 4px}
   .rp-role{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:12px;padding:12px 14px;cursor:pointer;color:var(--rp-ink);transition:background .15s}
   .rp-role:hover{background:var(--rp-soft)}
-  .rp-role.active{background:var(--rp-brand-dark);color:#fff}
+  .rp-role.active{background:#111318;color:#fff}
   .rp-role-name{font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px}
   .rp-role-name .material-icons{font-size:15px;opacity:.7}
   .rp-role-meta{font-size:12.5px;color:var(--rp-muted);margin-top:3px}
@@ -42,18 +42,15 @@
   select.rp-input{padding:0 8px}
 
   .rp-editor{padding:20px;min-width:0}
-  .rp-toolbar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px}
-  .rp-field{flex:1 1 240px;min-width:200px}
+  .rp-toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px}
+  .rp-field{flex:1 1 260px;min-width:200px}
   .rp-field label{font-size:13px;color:var(--rp-muted);margin:0 0 6px;display:block}
-  .rp-search{position:relative;flex:1 1 220px;min-width:180px}
+  .rp-field .rp-input:disabled{background:#fff;color:var(--rp-ink)}
+  .rp-search{position:relative;flex:0 1 260px;min-width:180px}
+  .rp-foot{margin-top:12px;font-size:13px;color:var(--rp-muted)}
   .rp-search .material-icons{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:20px;color:var(--rp-muted)}
   .rp-search .rp-input{padding-left:38px}
   .rp-tools{display:flex;gap:8px;flex-wrap:wrap}
-  .rp-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
-  .rp-chip{border:1px solid var(--rp-line);background:#fff;border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--rp-ink);cursor:pointer;transition:background .15s}
-  .rp-chip:hover{background:var(--rp-soft)}
-  .rp-chip.active{background:var(--rp-ink);border-color:var(--rp-ink);color:#fff}
-  .rp-chip small{opacity:.65;margin-left:4px}
   .rp-banner{display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:#fff6e5;color:#8a5300;font-size:13px}
   .rp-banner.on{display:block}
 
@@ -74,13 +71,13 @@
   .rp-sec-note{font-weight:400;color:var(--rp-muted);font-size:12px}
   .rp-table tbody tr.rp-modrow:hover td{background:#fafbfd}
   .rp-dash{color:#c3c8d2}
-  .rp-cb{width:18px;height:18px;accent-color:var(--rp-brand-dark);cursor:pointer;margin:0;vertical-align:middle;position:static;opacity:1;pointer-events:auto}
+  .rp-cb{width:18px;height:18px;accent-color:#111318;cursor:pointer;margin:0;vertical-align:middle;position:static;opacity:1;pointer-events:auto}
   .rp-cb:disabled{cursor:not-allowed;opacity:.35}
   .rp-others{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;padding:8px 0}
   .rp-other{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rp-line);border-radius:8px;padding:4px 8px;font-size:12.5px;cursor:pointer;margin:0;white-space:nowrap;color:var(--rp-ink);background:#fff}
   .rp-other:has(input:checked){border-color:#b9c7e2;background:#f0f4fb}
   .rp-other .rp-cb{width:15px;height:15px}
-  .rp-table td.rp-othercell{text-align:left;min-width:220px}
+  .rp-table td.rp-othercell{text-align:left;min-width:320px}
   .rp-empty{padding:40px;text-align:center;color:var(--rp-muted);display:none}
 
   .rp-toast{position:fixed;right:24px;bottom:24px;z-index:9999;background:var(--rp-ink);color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);opacity:0;transform:translateY(10px);transition:all .2s;pointer-events:none}
@@ -142,7 +139,7 @@
         </div>
         <div class="rp-search">
           <i class="material-icons">search</i>
-          <input class="rp-input" id="rpSearch" placeholder="Search module or permission">
+          <input class="rp-input" id="rpSearch" placeholder="Search module">
         </div>
         <div class="rp-tools">
           <button type="button" class="rp-btn" id="rpSelectAll">Select all</button>
@@ -153,14 +150,22 @@
         </div>
       </div>
 
-      <div class="rp-chips" id="rpChips">
-        <button type="button" class="rp-chip active" data-sec="">All</button>
-        @foreach($matrix as $section)
-          <button type="button" class="rp-chip" data-sec="{{ $section['key'] }}">{{ $section['label'] }}<small data-chipcount="{{ $section['key'] }}"></small></button>
-        @endforeach
-      </div>
-
       <div class="rp-banner" id="rpBanner"></div>
+
+      @php
+        // Flat A–Z module list (like the reference design); DB-only leftovers go last under one header.
+        $flat = []; $unlisted = null;
+        foreach ($matrix as $section) {
+            if ($section['key'] === 'unlisted') { $unlisted = $section; continue; }
+            foreach ($section['modules'] as $m) { $m['section'] = $section['label']; $flat[] = $m; }
+        }
+        usort($flat, fn ($a, $b) => strnatcasecmp($a['label'], $b['label']));
+        $groups = [['key' => 'main', 'label' => null, 'modules' => $flat]];
+        if ($unlisted) {
+            foreach ($unlisted['modules'] as &$m) { $m['section'] = $unlisted['label']; } unset($m);
+            $groups[] = $unlisted;
+        }
+      @endphp
 
       <div class="rp-table-wrap">
         <table class="rp-table" id="rpTable">
@@ -175,24 +180,24 @@
             </tr>
           </thead>
           <tbody>
-          @foreach($matrix as $section)
+          @foreach($groups as $section)
+            @if($section['label'])
             <tr class="rp-sec" data-sec="{{ $section['key'] }}">
               <td colspan="{{ count($columns) + 3 }}">
                 <div class="rp-sec-inner">
-                  <input type="checkbox" class="rp-cb" data-secall="{{ $section['key'] }}" title="Select whole section">
                   <span>{{ $section['label'] }}</span>
-                  <span class="rp-sec-count" data-seccount="{{ $section['key'] }}"></span>
                   @if(!empty($section['note']))<span class="rp-sec-note">— {{ $section['note'] }}</span>@endif
                 </div>
               </td>
             </tr>
+            @endif
             @foreach($section['modules'] as $module)
               @php
                 $allNames = collect($module['cells'])->pluck('names')->flatten()
                     ->merge(collect($module['others'])->pluck('names')->flatten())->unique()->implode(' ');
               @endphp
-              <tr class="rp-modrow" data-sec="{{ $section['key'] }}" data-search="{{ strtolower($module['label'].' '.$section['label'].' '.$allNames.' '.collect($module['others'])->pluck('label')->implode(' ')) }}">
-                <td class="rp-mod" title="{{ $allNames }}">{{ $module['label'] }}</td>
+              <tr class="rp-modrow" data-sec="{{ $section['key'] }}" data-search="{{ strtolower($module['label'].' '.$module['section'].' '.$allNames.' '.collect($module['others'])->pluck('label')->implode(' ')) }}">
+                <td class="rp-mod" title="{{ $module['section'] }} · {{ $allNames }}">{{ $module['label'] }}</td>
                 <td><input type="checkbox" class="rp-cb" data-rowall></td>
                 @foreach($columns as $key => $label)
                   <td>
@@ -227,6 +232,7 @@
         </table>
         <div class="rp-empty" id="rpEmpty">No module matches your search.</div>
       </div>
+      <div class="rp-foot" id="rpFoot"></div>
     </section>
   </div>
 
@@ -247,6 +253,7 @@
   const grantable = GRANTABLE ? new Set(GRANTABLE) : null;
   const boxes = $$('.rp-p').map(el => ({ el, ids: el.dataset.ids.split(',').map(Number) }));
   boxes.forEach(b => b.el._ids = b.ids);
+  const ALL_IDS = new Set(boxes.map(b => b.ids).flat());
   const rows = $$('.rp-modrow');
 
   let current = null;     // role object
@@ -317,6 +324,8 @@
       const chip = $(`[data-chipcount="${key}"]`);
       if (chip) chip.textContent = on ? on : '';
     });
+    // footer: "X of Y permissions selected"
+    $('#rpFoot').textContent = `${working.size} of ${ALL_IDS.size} permissions selected`;
     // dirty state
     const n = diffCount();
     const dirty = isDirty();
@@ -414,13 +423,6 @@
   });
 
   $('#rpSearch').addEventListener('input', applyFilter);
-  $('#rpChips').addEventListener('click', e => {
-    const chip = e.target.closest('.rp-chip');
-    if (!chip) return;
-    section = chip.dataset.sec;
-    $$('.rp-chip').forEach(c => c.classList.toggle('active', c === chip));
-    applyFilter();
-  });
 
   $('#rpSelectAll').addEventListener('click', () => { setIds(visibleBoxes().map(b => b.ids).flat(), true); syncAll(); });
   $('#rpClearAll').addEventListener('click', () => { setIds(visibleBoxes().map(b => b.ids).flat(), false); syncAll(); });

@@ -367,7 +367,7 @@ return [
         'reports' => ['Reports', [
             'reports'      => ['Reports Menu', ['reports' => 'view', 'reports_sale' => 'Sales Reports Menu']],
             'user_monthly_analysis' => ['User Monthly Analysis', ['user_monthly_analysis_report' => 'view']],
-            'visit_report_r'   => ['Visit Report', ['visit_report' => 'view']],
+            'visit_report_r'   => ['Visit Report (Reports Menu)', ['visit_report' => 'view']],
             'user_working'     => ['User Working Report', ['user_working_report' => 'view']],
             'fos_rating'       => ['FOS Rating', ['fos_rating_report' => 'view']],
             'asm_rating'       => ['ASM Rating', ['asm_rating_report' => 'view', 'asm_rating_download', 'asm_rating_detailed_download' => 'Detailed Download']],
