@@ -754,21 +754,21 @@
                     <div class="ef-canvas tall" id="pTrendBox" style="display:none"><canvas id="pTrend"></canvas></div>
                 </div>
 
-                <div class="ef-card ef-chart ef-reveal ef-ptcard" id="sTrendCard" style="--d:.05s;display:none">
+                <div class="ef-card ef-chart ef-reveal ef-ptcard" id="segTrendCard" style="--d:.05s;display:none">
                     <div class="ef-chtitle ef-pthead">
-                        <span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-chart-line"></i></span><span><span id="sTrendTitle">Segment / type trend</span><small id="sTrendSub">Search a segment (Material Group 1) or type (Material group desc)</small></span></span>
+                        <span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-chart-line"></i></span><span><span id="segTrendTitle">Segment / type trend</span><small id="segTrendSub">Search a segment (Material Group 1) or type (Material group desc)</small></span></span>
                         <div class="ef-ptpick">
                             <div class="ef-psearch">
                                 <i class="ti ti-search"></i>
-                                <input type="search" id="sTrendSearch" placeholder="Search segment or type…" autocomplete="off" aria-label="Search segment or type for trend" role="combobox" aria-expanded="false" aria-controls="sTrendDrop">
-                                <button type="button" id="sTrendClear" title="Clear" hidden><i class="ti ti-x"></i></button>
+                                <input type="search" id="segTrendSearch" placeholder="Search segment or type…" autocomplete="off" aria-label="Search segment or type for trend" role="combobox" aria-expanded="false" aria-controls="segTrendDrop">
+                                <button type="button" id="segTrendClear" title="Clear" hidden><i class="ti ti-x"></i></button>
                             </div>
-                            <div class="ef-ptdrop" id="sTrendDrop" role="listbox" hidden></div>
+                            <div class="ef-ptdrop" id="segTrendDrop" role="listbox" hidden></div>
                         </div>
                     </div>
-                    <div class="ef-ptsum" id="sTrendSum"></div>
-                    <div class="ef-empty" id="sTrendEmpty" style="display:flex">Search a segment or type above – the trend follows the MTD / YTD / date filter</div>
-                    <div class="ef-canvas tall" id="sTrendBox" style="display:none"><canvas id="sTrend"></canvas></div>
+                    <div class="ef-ptsum" id="segTrendSum"></div>
+                    <div class="ef-empty" id="segTrendEmpty" style="display:flex">Search a segment or type above – the trend follows the MTD / YTD / date filter</div>
+                    <div class="ef-canvas tall" id="segTrendBox" style="display:none"><canvas id="segTrend"></canvas></div>
                 </div>
             </div>
 
@@ -1737,7 +1737,7 @@
                 ],
             });
             const segmentTrend = makeTrendPicker({
-                prefix: 'sTrend', noun: 'segment / type', idParam: 'key',
+                prefix: 'segTrend', noun: 'segment / type', idParam: 'key',
                 searchUrl: root.dataset.segSearchUrl,
                 trendUrl: root.dataset.segTrendUrl,
                 series: points => [{ label: 'Primary sale (after discount)', values: points.map(p => Number(p.value || 0)), color: '#0891b2' }],
@@ -1878,7 +1878,7 @@
                 document.querySelector('[data-pd-src-sales]').textContent = isPrimary ? 'Primary value after discount across all SKUs' : 'Order value across all SKUs';
                 document.querySelector('[data-pd-src-qty]').textContent = isPrimary ? 'Total billed quantity (Nos)' : 'Total ordered quantity (Nos)';
                 // segment / type trend exists only on the Primary Product tab; default = top segment
-                document.getElementById('sTrendCard').style.display = isPrimary ? '' : 'none';
+                document.getElementById('segTrendCard').style.display = isPrimary ? '' : 'none';
                 if (isPrimary) {
                     const topSeg = (data.charts.segmentWiseSales || []).find(r => r.label !== 'Unassigned' && Number(r.value) > 0);
                     segmentTrend.refresh(topSeg ? { id: 'segment:' + topSeg.label, label: topSeg.label, code: 'Segment' } : null);
