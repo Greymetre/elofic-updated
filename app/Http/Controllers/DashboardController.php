@@ -1699,9 +1699,24 @@ class DashboardController extends Controller
             ];
         })->values();
 
+        // Primary: top distributor of the period, the default of the distributor trend chart
+        $topDistributor = null;
+        if ($source === 'primary') {
+            $top = $this->eloficPrimarySalesBase($fromdate, $todate, $this->eloficDashboardZoneName($zoneId))
+                ->whereNotNull('dealer_code')->where('dealer_code', '<>', '')
+                ->groupBy('dealer_code')
+                ->selectRaw('dealer_code, MAX(dealer) as dealer, SUM(net_amount) as value')
+                ->orderByDesc('value')
+                ->first();
+            if ($top) {
+                $topDistributor = ['id' => (string) $top->dealer_code, 'label' => $top->dealer ?: (string) $top->dealer_code, 'code' => (string) $top->dealer_code];
+            }
+        }
+
         return [
             'periodLabel' => $periodLabel,
             'mode' => $source,
+            'topDistributor' => $topDistributor,
             'source' => $source === 'primary'
                 ? 'sap_primary_sales.value_after_discount (+ products by item code)'
                 : 'orders + order_details.line_total + products',
@@ -1954,6 +1969,93 @@ class DashboardController extends Controller
                 'orders' => (int) $points->sum('orders'),
                 'average' => $points->count() ? round($total / $points->count(), 2) : 0,
                 'activeBuckets' => $points->where('value', '>', 0)->count(),
+                'peakLabel' => $peak && $peak['value'] > 0 ? $peak['label'] : null,
+                'peakValue' => $peak['value'] ?? 0,
+            ],
+        ]);
+    }
+
+    /** Distributor picker for the Primary Product trend: SAP Bill to code / name the viewer may see. */
+    public function eloficDistributorSearch(Request $request)
+    {
+        $term = trim((string) $request->input('q', ''));
+        if (mb_strlen($term) < 2 || !$this->efHasTable('sap_primary_sales')) {
+            return response()->json(['results' => []]);
+        }
+        $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
+
+        $rows = $this->eloficApplyPrimaryScope(SapPrimarySale::dashboardQuery())
+            ->whereNotNull('dealer_code')->where('dealer_code', '<>', '')
+            ->where(fn ($q) => $q->where('dealer_code', 'like', $like)->orWhere('dealer', 'like', $like))
+            ->groupBy('dealer_code')
+            ->selectRaw("dealer_code, MAX(dealer) as dealer, MAX(NULLIF(city, '')) as city, MAX(NULLIF(state, '')) as state")
+            ->orderByRaw('CASE WHEN dealer_code = ? THEN 0 WHEN MAX(dealer) LIKE ? THEN 1 ELSE 2 END', [$term, $term . '%'])
+            ->orderByRaw('MAX(dealer)')
+            ->limit(10)
+            ->get();
+
+        return response()->json(['results' => $rows->map(fn ($r) => [
+            'id' => (string) $r->dealer_code,
+            'label' => $r->dealer ?: (string) $r->dealer_code,
+            'code' => (string) $r->dealer_code,
+            'segment' => implode(', ', array_filter([$r->city, $r->state])),
+        ])->values()]);
+    }
+
+    /** Primary (SAP) sale trend of one distributor (Bill to code): day-wise up to 62 days, else month-wise. */
+    public function eloficDistributorTrend(Request $request)
+    {
+        $code = trim((string) $request->input('dealer_code'));
+        abort_if($code === '', 404, 'Distributor not found');
+        $name = DB::table('sap_primary_sales')->where('bill_to_code', $code)->value('bill_to_name');
+        abort_if($name === null && !DB::table('sap_primary_sales')->where('bill_to_code', $code)->exists(), 404, 'Distributor not found');
+
+        [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
+        $zoneName = $this->eloficDashboardZoneName($this->eloficDashboardZoneId($request));
+        $from = Carbon::parse($fromdate);
+        $to = Carbon::parse($todate);
+        $daily = $from->diffInDays($to) < 62;
+        $format = $daily ? '%Y-%m-%d' : '%Y-%m';
+
+        // scope (BM / ASM team) and zone are applied by eloficPrimarySalesBase
+        $base = fn () => $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)->where('dealer_code', $code);
+        $rows = $base()
+            ->groupBy('bucket')
+            ->selectRaw("DATE_FORMAT(invoice_date, '{$format}') as bucket, SUM(net_amount) as value, SUM(quantity) as qty, COUNT(DISTINCT invoiceno) as orders, COUNT(DISTINCT item_code) as items")
+            ->get()->keyBy('bucket');
+        $info = $base()->selectRaw("COUNT(DISTINCT item_code) as items, MAX(NULLIF(city, '')) as city, MAX(NULLIF(state, '')) as state, MAX(invoice_date) as last_invoice")->first();
+
+        $point = function (string $key, string $label) use ($rows) {
+            $r = $rows[$key] ?? null;
+            return ['label' => $label, 'value' => (float) ($r->value ?? 0), 'qty' => (float) ($r->qty ?? 0), 'orders' => (int) ($r->orders ?? 0), 'items' => (int) ($r->items ?? 0)];
+        };
+        $points = collect();
+        if ($daily) {
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $points->push($point($d->format('Y-m-d'), $d->format('d M')));
+            }
+        } else {
+            foreach ($this->eloficMonthlyBuckets($fromdate, $todate) as $b) {
+                $points->push($point(substr($b['from'], 0, 7), $b['label']));
+            }
+        }
+
+        $total = (float) $points->sum('value');
+        $peak = $points->sortByDesc('value')->first();
+
+        return response()->json([
+            'periodLabel' => $periodLabel,
+            'granularity' => $daily ? 'day' : 'month',
+            'item' => ['id' => $code, 'label' => $name ?: $code, 'code' => $code],
+            'points' => $points->values(),
+            'summary' => [
+                'value' => $total,
+                'qty' => (float) $points->sum('qty'),
+                'orders' => (int) $points->sum('orders'),
+                'items' => (int) ($info->items ?? 0),
+                'place' => implode(', ', array_filter([$info->city ?? null, $info->state ?? null])),
+                'lastInvoice' => !empty($info->last_invoice) ? Carbon::parse($info->last_invoice)->format('d M Y') : null,
+                'average' => $points->count() ? round($total / $points->count(), 2) : 0,
                 'peakLabel' => $peak && $peak['value'] > 0 ? $peak['label'] : null,
                 'peakValue' => $peak['value'] ?? 0,
             ],
