@@ -350,8 +350,8 @@
             "defaultContent": ''
           },
           {
-            data: 'customer.name',
-            name: 'customer.name',
+            data: 'firm_display',
+            name: 'firm_display',
             orderable: false,
             searchable: false,
             "defaultContent": ''

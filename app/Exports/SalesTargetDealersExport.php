@@ -42,12 +42,15 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
 
 
         $data = SalesTargetCustomers::with(['customer', 'customer.userdetails', 'customer.createdbyname'])->select([
-            DB::raw('GROUP_CONCAT(target) as targets'),
-            DB::raw('GROUP_CONCAT(achievement) as achievements'),
+            DB::raw('GROUP_CONCAT(COALESCE(target, 0)) as targets'),
+            DB::raw('GROUP_CONCAT(COALESCE(achievement, 0)) as achievements'),
             DB::raw('GROUP_CONCAT(month) as months'),
             DB::raw('GROUP_CONCAT(year) as years'),
-            DB::raw('GROUP_CONCAT(achievement_percent) as achievement_percents'),
+            DB::raw('GROUP_CONCAT(COALESCE(achievement_percent, 0)) as achievement_percents'),
             DB::raw('customer_id'),
+            DB::raw('MAX(customer_code) as customer_code'),
+            DB::raw('MAX(dealer) as dealer'),
+            DB::raw('MAX(branch_id) as branch_id'),
             DB::raw('type'),
         ]);
 
@@ -83,7 +86,8 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
             }
         }
 
-        $data = $data->groupBy('customer_id')->orderBy('month')->get();
+        // code-based targets (distributors not in customers) have no customer_id: group them by code
+        $data = $data->groupBy(DB::raw("COALESCE(customer_code, CONCAT('id:', customer_id))"), 'customer_id', 'type')->orderBy('customer_id')->get();
 
         // dd($data);
 
@@ -161,14 +165,20 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
         $response = array();
 
         $employee_name = PrimarySales::where('customer_id', $data['customer_id'])->orderBy('id', 'desc')->first();
+        $sap = $data['customer_code']
+            ? DB::table('sap_primary_sales')->where('bill_to_code', $data['customer_code'])->orderByDesc('posting_date')->first(['bill_to_name', 'city', 'customer_state'])
+            : null;
+        $sapPerson = $data['customer_code']
+            ? \App\Models\SapPrimarySale::dashboardQuery()->where('dealer_code', $data['customer_code'])->whereNotNull('sales_person')->value('sales_person')
+            : null;
 
-        $response[0] = $data['customer']['userdetails']['getbranch']['branch_name'] ?? '-';
-        $response[1] = $data['customer']['sap_code'] ?? '-';
-        $response[2] = $data['customer']['name'];
-        $response[3] = $data['customer']['customeraddress']['cityname']['city_name'] ?? '-';
-        $response[4] = $data['customer']['customeraddress']['statename']['state_name'] ?? '-';
-        $response[5] = $employee_name ? $employee_name->sales_person : '-';
-        $response[6] = $data['customer']['creation_date'] ? date('d-M-Y', strtotime($data['customer']['creation_date'])) : '-';
+        $response[0] = $data['customer']['userdetails']['getbranch']['branch_name'] ?? (\App\Models\Branch::find($data['branch_id'])->branch_name ?? '-');
+        $response[1] = $data['customer']['sap_code'] ?? ($data['customer_code'] ?: '-');
+        $response[2] = $data['customer']['name'] ?? ($data['dealer'] ?: ($sap->bill_to_name ?? '-'));
+        $response[3] = $data['customer']['customeraddress']['cityname']['city_name'] ?? ($sap->city ?? '-');
+        $response[4] = $data['customer']['customeraddress']['statename']['state_name'] ?? ($sap->customer_state ?? '-');
+        $response[5] = $sapPerson ?: ($employee_name ? $employee_name->sales_person : '-');
+        $response[6] = !empty($data['customer']['creation_date']) ? date('d-M-Y', strtotime($data['customer']['creation_date'])) : '-';
 
         $f_year_array = explode('-', $this->financial_year);
 
@@ -180,7 +190,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
         $cy_start_date = Carbon::createFromFormat('Y-m-d', "$startYear-04-01")->toDateString();
         $cy_end_date = Carbon::createFromFormat('Y-m-d', "$endYear-03-31")->toDateString();
 
-        $customerCreationDate = isset($data['customer']['creation_date']) ? $data['customer']['creation_date'] : null;
+        $customerCreationDate = $data['customer']['creation_date'] ?? null;
         $financialYearStartDate = "01-04-" . trim($f_year_array[0]);
         $financialYearStartTimestamp = strtotime($financialYearStartDate);
 
@@ -208,7 +218,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
             $DType = "-";
         }
 
-        $ly_sales = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $ly_start_date)->where('invoice_date', '<=', $ly_end_date)->sum('net_amount')) / 100000, 2, '.', '');
+        $ly_sales = number_format($this->sale($data, $ly_start_date, $ly_end_date) / 100000, 2, '.', '');
         $pump_sales = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('division', 'LIKE', '%PUMP%')->where('invoice_date', '>=', $cy_start_date)->where('invoice_date', '<=', $cy_end_date)->sum('net_amount')) / 100000, 2, '.', '');
         $motor_sales = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('division', 'LIKE', '%MOTOR%')->where('invoice_date', '>=', $cy_start_date)->where('invoice_date', '<=', $cy_end_date)->sum('net_amount')) / 100000, 2, '.', '');
 
@@ -225,7 +235,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $response[7] = $data['targets'][$key];
                 $firstDate = Carbon::createFromDate($year[$key], 4, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 4, 1)->endOfMonth()->toDateString();
-                $response[8] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[8] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[8] = $data['achievements'][$key]??'';
                 if (isset($response[7]) && isset($response[8]) && !empty($response[8]) && !empty($response[7])) {
                     $achievementPercent = ($response[7] == 0) ? 0 : number_format(($response[8] * 100 / $response[7]), 2, '.', '');
@@ -252,7 +262,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 5, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 5, 1)->endOfMonth()->toDateString();
                 $response[10] = $data['targets'][$key];
-                $response[11] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[11] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[11] = $data['achievements'][$key]??'';
                 if (isset($response[10]) && isset($response[11]) && !empty($response[11]) && !empty($response[10])) {
                     $achievementPercent = ($response[10] == 0) ? 0 : number_format(($response[11] * 100 / $response[10]), 2, '.', '');
@@ -279,7 +289,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 6, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 6, 1)->endOfMonth()->toDateString();
                 $response[13] = $data['targets'][$key];
-                $response[14] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[14] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[14] = $data['achievements'][$key]??'';
                 if (isset($response[13]) && isset($response[14]) && !empty($response[14]) && !empty($response[13])) {
                     $achievementPercent = ($response[13] == 0) ? 0 : number_format(($response[14] * 100 / $response[13]), 2, '.', '');
@@ -310,7 +320,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 7, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 7, 1)->endOfMonth()->toDateString();
                 $response[20] = $data['targets'][$key];
-                $response[21] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[21] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[21] = $data['achievements'][$key]??'';
                 if (isset($response[20]) && isset($response[21]) && !empty($response[21]) && !empty($response[20])) {
                     $achievementPercent = ($response[20] == 0) ? 0 : number_format(($response[21] * 100 / $response[20]), 2, '.', '');
@@ -337,7 +347,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 8, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 8, 1)->endOfMonth()->toDateString();
                 $response[23] = $data['targets'][$key];
-                $response[24] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[24] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[24] = $data['achievements'][$key]??'';
                 if (isset($response[23]) && isset($response[24]) && !empty($response[24]) && !empty($response[23])) {
                     $achievementPercent = ($response[23] == 0) ? 0 : number_format(($response[24] * 100 / $response[23]), 2, '.', '');
@@ -364,7 +374,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 9, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 9, 1)->endOfMonth()->toDateString();
                 $response[26] = $data['targets'][$key];
-                $response[27] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[27] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[27] = $data['achievements'][$key]??'';
                 if (isset($response[26]) && isset($response[27]) && !empty($response[27]) && !empty($response[26])) {
                     $achievementPercent = ($response[26] == 0) ? 0 : number_format(($response[27] * 100 / $response[26]), 2, '.', '');
@@ -396,7 +406,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 10, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 10, 1)->endOfMonth()->toDateString();
                 $response[32] = $data['targets'][$key];
-                $response[33] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[33] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[33] = $data['achievements'][$key]??'';
                 if (isset($response[32]) && isset($response[33]) && !empty($response[33]) && !empty($response[32])) {
                     $achievementPercent = ($response[32] == 0) ? 0 : number_format(($response[33] * 100 / $response[32]), 2, '.', '');
@@ -423,7 +433,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 11, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 11, 1)->endOfMonth()->toDateString();
                 $response[35] = $data['targets'][$key];
-                $response[36] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[36] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[36] = $data['achievements'][$key]??'';
                 if (isset($response[35]) && isset($response[36]) && !empty($response[36]) && !empty($response[35])) {
                     $achievementPercent = ($response[35] == 0) ? 0 : number_format(($response[36] * 100 / $response[35]), 2, '.', '');
@@ -450,7 +460,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 12, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 12, 1)->endOfMonth()->toDateString();
                 $response[38] = $data['targets'][$key];
-                $response[39] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[39] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[39] = $data['achievements'][$key]??'';
                 if (isset($response[38]) && isset($response[39]) && !empty($response[39]) && !empty($response[38])) {
                     $achievementPercent = ($response[38] == 0) ? 0 : number_format(($response[39] * 100 / $response[38]), 2, '.', '');
@@ -481,7 +491,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 1, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 1, 1)->endOfMonth()->toDateString();
                 $response[44] = $data['targets'][$key];
-                $response[45] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[45] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[45] = $data['achievements'][$key]??'';
                 if (isset($response[44]) && isset($response[45]) && !empty($response[45]) && !empty($response[44])) {
                     $achievementPercent = ($response[44] == 0) ? 0 : number_format(($response[45] * 100 / $response[44]), 2, '.', '');
@@ -508,7 +518,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 2, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 2, 1)->endOfMonth()->toDateString();
                 $response[47] = $data['targets'][$key];
-                $response[48] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[48] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[48] = $data['achievements'][$key]??'';
                 if (isset($response[47]) && isset($response[48]) && !empty($response[48]) && !empty($response[47])) {
                     $achievementPercent = ($response[47] == 0) ? 0 : number_format(($response[48] * 100 / $response[47]), 2, '.', '');
@@ -535,7 +545,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $firstDate = Carbon::createFromDate($year[$key], 3, 1)->startOfMonth()->toDateString();
                 $lastDate = Carbon::createFromDate($year[$key], 3, 1)->endOfMonth()->toDateString();
                 $response[50] = $data['targets'][$key];
-                $response[51] = number_format((PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+                $response[51] = number_format($this->sale($data, $firstDate, $lastDate) / 100000, 2, '.', '');
                 // $response[51] = $data['achievements'][$key]??'';
                 if (isset($response[50]) && isset($response[51]) && !empty($response[51]) && !empty($response[50])) {
                     $achievementPercent = ($response[50] == 0) ? 0 : number_format(($response[51] * 100 / $response[50]), 2, '.', '');
@@ -656,5 +666,16 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 ]);
             },
         ];
+    }
+
+    /** Sale of the target's dealer in a date range: SAP (Value after discount) by code, else old primary_sales by customer. */
+    private function sale($data, string $from, string $to): float
+    {
+        if (!empty($data['customer_code'])) {
+            return (float) DB::table('sap_primary_sales')->where('bill_to_code', $data['customer_code'])
+                ->whereBetween('posting_date', [$from, $to])->sum('value_after_discount');
+        }
+
+        return (float) PrimarySales::where('customer_id', $data['customer_id'])->where('invoice_date', '>=', $from)->where('invoice_date', '<=', $to)->sum('net_amount');
     }
 }

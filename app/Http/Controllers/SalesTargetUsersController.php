@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\TargetAchievementService;
+use App\Models\SapPrimarySale;
 
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -328,7 +329,7 @@ class SalesTargetUsersController extends Controller
     public function sales_dealers_target_achievement(Request $request)
     {
 
-        $query = SalesTargetCustomers::with(['customer', 'customer.createdbyname'])->where(function ($query) use ($request) {
+        $query = SalesTargetCustomers::with(['customer', 'customer.createdbyname', 'branch'])->where(function ($query) use ($request) {
 
             if (auth()->user()->hasRole('Customer Dealer')) {
                 $query->where('customer_id', auth()->user()->customerid);
@@ -393,25 +394,41 @@ class SalesTargetUsersController extends Controller
 
         // $data = SalesTargetUsers::with(['user','user.getbranch'])->get();
 
+        // SAP (primary) figures of the code-based rows on this page, per code + month
+        $sapMonth = function ($data) {
+            $monthNumber = Carbon::parse("1 $data->month")->month;
+            $from = Carbon::createFromDate($data->year, $monthNumber, 1)->startOfMonth()->toDateString();
+            $to = Carbon::createFromDate($data->year, $monthNumber, 1)->endOfMonth()->toDateString();
+            return [$from, $to];
+        };
+
         return Datatables::of($query)
             ->addIndexColumn()
-            ->addColumn('employee_name', function ($data) {
-
-                $monthNumber = Carbon::parse("1 $data->month")->month;
-                $firstDate = Carbon::createFromDate($data->year, $monthNumber, 1)->startOfMonth()->toDateString();
-                $lastDate = Carbon::createFromDate($data->year, $monthNumber, 1)->endOfMonth()->toDateString();
-
+            ->addColumn('employee_name', function ($data) use ($sapMonth) {
+                [$firstDate, $lastDate] = $sapMonth($data);
+                if ($data->customer_code) {
+                    // executive of the distributor (master distributor / customer) from the SAP link
+                    $person = SapPrimarySale::dashboardQuery()->where('dealer_code', $data->customer_code)
+                        ->whereNotNull('sales_person')->orderByDesc('invoice_date')->value('sales_person');
+                    if ($person) {
+                        return $person;
+                    }
+                }
                 $employee_name = PrimarySales::where('customer_id', $data->customer_id)->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->orderBy('id', 'desc')->first();
 
-                return $employee_name?$employee_name->sales_person:'-';
+                return $employee_name ? $employee_name->sales_person : '-';
             })
-            ->addColumn('achievement', function ($data) {
-
-                $monthNumber = Carbon::parse("1 $data->month")->month;
-                $firstDate = Carbon::createFromDate($data->year, $monthNumber, 1)->startOfMonth()->toDateString();
-                $lastDate = Carbon::createFromDate($data->year, $monthNumber, 1)->endOfMonth()->toDateString();
-
-                $data->achievement = number_format((PrimarySales::where('customer_id', $data->customer_id)->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount')) / 100000, 2, '.', '');
+            ->addColumn('firm_display', fn ($data) => $data->customer->name ?? ($data->dealer ?: ($data->customer_code ?: '-')))
+            ->addColumn('achievement', function ($data) use ($sapMonth) {
+                [$firstDate, $lastDate] = $sapMonth($data);
+                if ($data->customer_code && strtolower((string) $data->type) === 'primary') {
+                    // SAP primary sales of this Bill to code (Value after discount), in lakh
+                    $value = DB::table('sap_primary_sales')->where('bill_to_code', $data->customer_code)
+                        ->whereBetween('posting_date', [$firstDate, $lastDate])->sum('value_after_discount');
+                } else {
+                    $value = PrimarySales::where('customer_id', $data->customer_id)->where('invoice_date', '>=', $firstDate)->where('invoice_date', '<=', $lastDate)->sum('net_amount');
+                }
+                $data->achievement = number_format($value / 100000, 2, '.', '');
 
                 return $data->achievement;
             })
@@ -433,11 +450,14 @@ class SalesTargetUsersController extends Controller
             ->addColumn('city_name', function ($data) {
 
                 $city_name = !empty($data['customer']['customeraddress']['cityname']['city_name']) ? $data['customer']['customeraddress']['cityname']['city_name'] : '';
+                if ($city_name === '' && $data->customer_code) {
+                    $city_name = (string) DB::table('sap_primary_sales')->where('bill_to_code', $data->customer_code)->whereNotNull('city')->value('city');
+                }
                 return $city_name;
             })
             ->addColumn('branch_name', function ($data) {
                 $branch_name = !empty($data['customer']['userdetails']['getbranch']['branch_name']) ? $data['customer']['userdetails']['getbranch']['branch_name'] : '';
-                return $branch_name;
+                return $branch_name !== '' ? $branch_name : ($data->branch->branch_name ?? '');
             })
             ->addColumn('firm_name', function ($data) {
                 $branch_name = !empty($data['customer']['userdetails']['getbranch']['branch_name']) ? $data['customer']['userdetails']['getbranch']['branch_name'] : '';
