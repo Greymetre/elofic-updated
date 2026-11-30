@@ -2,25 +2,34 @@
 
 namespace App\Exports;
 
-use App\Models\SalesTargetCustomers;
-use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Concerns\WithEvents;
-use Maatwebsite\Excel\Events\AfterSheet;
-use Maatwebsite\Excel\Concerns\WithMapping;
-use Illuminate\Support\Facades\Auth;
+use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithStyles;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class SalesTargetDealersTemplate implements FromCollection,WithHeadings,ShouldAutoSize
+/**
+ * Dealer / distributor target template: Customer Code, Name, Type + the 12 months (MM/YY) of the
+ * current financial year. Same format is read back by SalesTargetDealersImport.
+ */
+class SalesTargetDealersTemplate implements FromArray, WithHeadings, ShouldAutoSize, WithStyles
 {
-    public function collection()
+    public function array(): array
     {
-        return SalesTargetCustomers::select('customer_id', 'month', 'year', 'target')->limit(0)->get();   
+        // hint row – rows with an empty Customer Code are ignored by the import, so it can stay
+        return [['', '', 'primary / secondary', 'Fill the target of each month (blank = not changed)']];
     }
 
     public function headings(): array
     {
-        return [['Branch Id','Customer Id','Div Id','Type','Dealer','04/25','05/25','06/25','07/25','08/25','09/25','10/25','11/25','12/25','01/26','02/26','03/26'],['','','','Add primary or secondary value only.please remove this row before upload.']];
+        return array_merge(['Customer Code', 'Name', 'Type'], SalesTargetUsersTemplate::financialMonths());
     }
 
+    public function styles(Worksheet $sheet)
+    {
+        return [
+            1 => ['font' => ['bold' => true]],
+            2 => ['font' => ['italic' => true, 'color' => ['rgb' => '808080']]],
+        ];
+    }
 }

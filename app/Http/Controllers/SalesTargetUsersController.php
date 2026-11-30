@@ -572,11 +572,15 @@ class SalesTargetUsersController extends Controller
     public function sales_target_dealers_upload(Request $request)
     {
         abort_if(Gate::denies('sales_target_dealers_upload'), Response::HTTP_FORBIDDEN, '403 Forbidden');
-        if (ob_get_contents()) ob_end_clean();
-        ob_start();
-        Excel::import(new SalesTargetDealersImport, $request->file('import_file')->store('temp'));
+        $request->validate(['import_file' => ['required', 'file', 'mimes:xlsx,xls,csv']]);
 
-        return back()->with('success', 'Sales Target Dealers Import successfully !!');
+        $import = new SalesTargetDealersImport;
+        Excel::import($import, $request->file('import_file'));
+        if ($import->errors) {
+            return back()->withErrors($import->errors);
+        }
+
+        return back()->with('success', "Dealer targets imported: {$import->saved} month values for {$import->customers} dealers / distributors.");
     }
 
     public function sales_dealers_achievement_upload(Request $request)

@@ -91,7 +91,7 @@
                           <span class="fileinput-new"><i class="material-icons">attach_file</i></span>
                           <span class="fileinput-exists">Change</span>
                           <input type="hidden">
-                          <input type="file" title="Select File" name="import_file" style="flex-wrap: nowrap; gap: 5px;" required accept=".xls,.xlsx" />
+                          <input type="file" title="Select File" name="import_file" style="flex-wrap: nowrap; gap: 5px;" required accept=".xls,.xlsx,.csv" />
                         </span>
                       </div>
                       <div class="input-group-append" style="flex-wrap: nowrap;">
