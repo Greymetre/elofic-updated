@@ -77,18 +77,6 @@
                       <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.sales_dealer_distributor.dealer_distributor') !!}" name="export_dealer_target" value="true"><i class="material-icons">cloud_download</i></button>
                       @endif
                     </div>
-                    <div class="p-2" style="display:flex;">
-                      @if(auth()->user()->can(['sales_dealers_branch_report_download']))
-                      <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.sales_dealer_distributor_branch.title_singular') !!}" name="export_branch" value="true"><i class="material-icons">cloud_download</i></button>
-                      @endif
-                    </div>
-
-                    <!-- current and last year sales target -->
-                    <div class="p-2" style="display:flex;">
-                      @if(auth()->user()->can(['cy_ly_sales_dealers_report_download']))
-                      <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.cy_and_ly_dealers_target.title') !!}" name="cy_ly_sales_report" value="true"><i class="material-icons">cloud_download</i></button>
-                      @endif
-                    </div>
                   </div>
                 </form>
                 <!-- @endif -->
@@ -120,10 +108,6 @@
                   <!-- sales target user template creation -->
                   @if(auth()->user()->can(['sales_target_dealers_template']))
                   <a href="{{ URL::to('sales-target-dealers-template') }}" class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.template') !!} {!! trans('panel.sales_dealer_distributor.dealer_distributor') !!}"><i class="material-icons">text_snippet</i></a>
-                  @endif
-                  <!-- sales achievemnts download-->
-                  @if(auth()->user()->can(['sales_dealers_achievement_download']))
-                  <button class="btn btn-just-icon btn-theme  mr-2" title="{!!  trans('panel.global.download') !!} {!! trans('panel.sales_dealers_achievement.title') !!}"><i class="material-icons">cloud_download</i></button>
                   @endif
                 </div>
               </div>
