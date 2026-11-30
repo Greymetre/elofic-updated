@@ -215,6 +215,37 @@
         .ef-lb.orange .ef-lbval { color: #c2410c; }
         .ef-lb.orange .ef-rank { background: #fff7ed; color: #c2410c; }
         .ef-lb.scroll { max-height: 470px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        .ef-psearch { position: relative; margin: -2px 0 12px; }
+        .ef-psearch > i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--txt3); font-size: 15px; pointer-events: none; }
+        .ef-psearch input { width: 100%; height: 36px; border: 1px solid var(--border); border-radius: 9px; padding: 0 34px; font: 500 12px 'Inter', sans-serif; color: var(--txt1); background: var(--surface2); outline: none; transition: border-color .2s, background .2s, box-shadow .2s; }
+        .ef-psearch input::-webkit-search-cancel-button { display: none; }
+        .ef-psearch input:focus { border-color: #a78bfa; background: var(--surface); box-shadow: 0 0 0 3px #ede9fe; }
+        .ef-psearch button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--txt3); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .ef-psearch button:hover { background: var(--surface3); color: var(--txt1); }
+        .ef-psres { max-height: 470px; overflow-y: auto; scrollbar-width: thin; }
+        .ef-psmsg { padding: 26px 10px; text-align: center; font-size: 12px; color: var(--txt3); }
+        .ef-psitem { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer; font-family: inherit; transition: background .2s; }
+        .ef-psitem:hover, .ef-psitem:focus-visible { background: var(--surface2); outline: none; }
+        .ef-psitem .ef-lbmain { flex: 1; min-width: 0; }
+        .ef-psitem .ef-lbmeta { margin-bottom: 0; }
+        .ef-psitem > .ti-chevron-right { color: var(--txt3); }
+        .ef-pdback { display: inline-flex; align-items: center; gap: 4px; border: 0; background: var(--surface3); color: var(--txt2); font: 600 11px 'Inter', sans-serif; padding: 5px 10px; border-radius: 7px; cursor: pointer; margin-bottom: 10px; }
+        .ef-pdback:hover { color: var(--txt1); }
+        .ef-pdname { font-size: 15px; font-weight: 700; color: var(--txt1); line-height: 1.3; }
+        .ef-pdhead .ef-lbmeta { margin: 6px 0 14px; }
+        .ef-pdgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+        .ef-pdstat { border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; min-width: 0; }
+        .ef-pdstat span { display: block; font-size: 9.5px; font-weight: 700; color: var(--txt3); text-transform: uppercase; letter-spacing: .05em; }
+        .ef-pdstat b { display: block; font-size: 14px; font-weight: 700; color: var(--txt1); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+        .ef-pdstat.hl { background: #f5f3ff; border-color: #ddd6fe; }
+        .ef-pdstat.hl b { color: #6d28d9; }
+        .ef-pdsec { font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase; letter-spacing: .06em; margin: 16px 0 8px; }
+        .ef-pdbars { display: flex; align-items: flex-end; gap: 6px; height: 110px; padding: 0 2px; }
+        .ef-pdbar { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+        .ef-pdbar i { display: block; width: 100%; max-width: 34px; min-height: 2px; border-radius: 5px 5px 2px 2px; background: linear-gradient(180deg, #a78bfa, #7c3aed); }
+        .ef-pdbar.zero i { background: var(--surface3); }
+        .ef-pdbar small { font-size: 9px; color: var(--txt3); white-space: nowrap; }
+        @media (max-width: 640px) { .ef-pdgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .ef-lbcode { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; color: var(--txt2); background: var(--surface3); padding: 1px 5px; border-radius: 4px; }
         .ef-kval-text { font-size: 18px !important; line-height: 1.25 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .ef-donut { position: relative; width: 190px; height: 190px; flex-shrink: 0; }
@@ -325,7 +356,7 @@
         @media (prefers-reduced-motion: reduce) { .ef-dashboard *, .ef-dashboard *::before, .ef-dashboard *::after { animation: none !important; transition: none !important; } }
     </style>
 
-    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}">
+    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}">
         <div class="ef-loadbar"></div>
         <div class="ef-fbar">
             <span class="ef-label">Period</span>
@@ -641,8 +672,16 @@
                 <div class="ef-g2">
                     <div class="ef-card ef-chart ef-reveal" style="--d:.05s">
                         <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#f5f3ff;color:#7c3aed;"><i class="ti ti-rocket"></i></span><span>Top products<small data-pd-topsub>Top 23 by order value, with segment &amp; units</small></span></span><span class="ef-sortbar"><button type="button" class="ef-chip active" data-pd-metric="value"><i class="ti ti-currency-rupee"></i> Value</button><button type="button" class="ef-chip" data-pd-metric="qty"><i class="ti ti-packages"></i> Quantity</button></span></div>
+                        <div class="ef-psearch">
+                            <i class="ti ti-search"></i>
+                            <input type="search" id="pTopSearch" placeholder="Search any product by name, code or part no…" autocomplete="off" aria-label="Search product">
+                            <button type="button" id="pTopSearchClear" title="Clear search" hidden><i class="ti ti-x"></i></button>
+                        </div>
+                        <div class="ef-psres" id="pTopResults" hidden></div>
+                        <div id="pTopWrap">
                         <div class="ef-empty" data-empty="pTop">No product sales found for this period</div>
                         <div class="ef-lb purple scroll" id="pTop"></div>
+                        </div>
                     </div>
                     <div class="ef-card ef-chart ef-reveal" style="--d:.12s">
                         <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#fff7ed;color:#ea580c;"><i class="ti ti-hourglass-low"></i></span><span>Slow moving products<small>Lowest order value among SKUs that sold</small></span></span><span class="ef-badge orange" data-badge></span></div>
@@ -1365,6 +1404,113 @@
                 pdMetric = btn.dataset.pdMetric;
                 renderTopProducts();
             }));
+            // ---- Top products: search any product and show its details ----
+            const pSearch = document.getElementById('pTopSearch');
+            const pSearchClear = document.getElementById('pTopSearchClear');
+            const pResults = document.getElementById('pTopResults');
+            const pTopWrap = document.getElementById('pTopWrap');
+            const pSearchUrl = root.dataset.productSearchUrl;
+            let pSearchTimer = null;
+            let pSearchSeq = 0;
+            let pSearchRows = [];
+            const pRupee = v => money(v).replace('Rs. ', '₹');
+            const pSegChip = (seg) => {
+                if (!seg) return '';
+                const t = pdTop ? pdTop.segColor(seg) : '#64748b';
+                return `<span class="ef-st" style="--st-bg:${t}1a;--st-fg:${t};"><i class="ti ti-category"></i>${esc(seg)}</span>`;
+            };
+            const pMeta = (r) => `${Number(r.is_npd) === 1 ? '<span class="ef-npd" title="New product (launched in last 12 months)"><i class="ti ti-sparkles"></i>NPD</span>' : ''}
+                ${r.code ? `<span class="ef-lbcode">${esc(r.code)}</span>` : ''}
+                ${r.partNo && r.partNo !== r.code ? `<span class="ef-lbcode" title="Part no">${esc(r.partNo)}</span>` : ''}
+                ${pSegChip(r.segment)}`;
+            const showSearch = (on) => {
+                pResults.hidden = !on;
+                pTopWrap.hidden = on;
+                pSearchClear.hidden = !pSearch.value;
+            };
+            const renderSearchList = () => {
+                if (!pSearchRows.length) {
+                    pResults.innerHTML = `<div class="ef-psmsg"><i class="ti ti-mood-empty"></i> No product found for “${esc(pSearch.value.trim())}”</div>`;
+                    return;
+                }
+                pResults.innerHTML = pSearchRows.map((r, i) => `<button type="button" class="ef-psitem" data-ps-index="${i}">
+                        <span class="ef-rank">${r.rank ? '#' + r.rank : '–'}</span>
+                        <span class="ef-lbmain">
+                            <span class="ef-lbhead"><span class="ef-lbname">${esc(r.label)}</span><span class="ef-lbval">${r.value ? esc(pRupee(r.value)) : 'No sale'}</span></span>
+                            <span class="ef-lbmeta">${pMeta(r)}${r.qty ? `<span>${compact(r.qty)} units</span>` : ''}</span>
+                        </span>
+                        <i class="ti ti-chevron-right"></i>
+                    </button>`).join('');
+            };
+            const renderProductDetail = (r) => {
+                const trend = r.trend || [];
+                const maxT = Math.max(...trend.map(t => Number(t.value || 0)), 1);
+                const p = r.primary || {};
+                pResults.innerHTML = `
+                    ${pSearchRows.length > 1 ? '<button type="button" class="ef-pdback" data-ps-back><i class="ti ti-arrow-left"></i> All results</button>' : ''}
+                    <div class="ef-pdhead">
+                        <div class="ef-pdname">${esc(r.label)}</div>
+                        <div class="ef-lbmeta">${pMeta(r)}</div>
+                    </div>
+                    <div class="ef-pdgrid">
+                        <div class="ef-pdstat hl"><span>Sale value</span><b>${esc(pRupee(r.value))}</b></div>
+                        <div class="ef-pdstat"><span>Units sold</span><b>${compact(r.qty)}</b></div>
+                        <div class="ef-pdstat"><span>Orders</span><b>${compact(r.orders)}</b></div>
+                        <div class="ef-pdstat"><span>Customers</span><b>${compact(r.customers)}</b></div>
+                        <div class="ef-pdstat"><span>Avg rate / unit</span><b>${r.avgRate ? esc(pRupee(r.avgRate)) : '-'}</b></div>
+                        <div class="ef-pdstat"><span>Rank by value</span><b>${r.rank ? '#' + r.rank + ' <small style="font-weight:500;color:var(--txt3)">of ' + compact(r.rankOf) + '</small>' : 'Not sold'}</b></div>
+                        <div class="ef-pdstat"><span>Share of sales</span><b>${Number(r.share || 0).toFixed(2)}%</b></div>
+                        <div class="ef-pdstat"><span>Last order</span><b>${esc(r.lastOrder || '-')}</b></div>
+                    </div>
+                    <div class="ef-pdsec">Primary sales (SAP) · item code ${esc(r.code || '-')}</div>
+                    <div class="ef-pdgrid">
+                        <div class="ef-pdstat"><span>Value after discount</span><b>${esc(pRupee(p.value || 0))}</b></div>
+                        <div class="ef-pdstat"><span>Quantity</span><b>${compact(p.qty || 0)}</b></div>
+                        <div class="ef-pdstat"><span>Invoices</span><b>${compact(p.invoices || 0)}</b></div>
+                    </div>
+                    ${trend.length > 1 ? `<div class="ef-pdsec">Month-wise sale value</div>
+                    <div class="ef-pdbars">${trend.map(t => {
+                        const v = Number(t.value || 0);
+                        return `<div class="ef-pdbar ${v ? '' : 'zero'}" title="${esc(t.label)}: ${esc(pRupee(v))} · ${compact(t.qty)} units"><i style="height:${Math.max(v / maxT * 100, 2).toFixed(1)}%"></i><small>${esc(t.label)}</small></div>`;
+                    }).join('')}</div>` : ''}`;
+                pResults.scrollTop = 0;
+            };
+            const runProductSearch = async () => {
+                const term = pSearch.value.trim();
+                if (term.length < 2) {
+                    pSearchRows = [];
+                    showSearch(false);
+                    return;
+                }
+                const seq = ++pSearchSeq;
+                showSearch(true);
+                pResults.innerHTML = '<div class="ef-psmsg"><i class="ti ti-loader-2"></i> Searching…</div>';
+                try {
+                    const res = await fetch(pSearchUrl + '?' + params() + '&q=' + encodeURIComponent(term), { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const json = await res.json();
+                    if (seq !== pSearchSeq) return; // a newer search is running
+                    pSearchRows = json.results || [];
+                    pSearchRows.length === 1 ? renderProductDetail(pSearchRows[0]) : renderSearchList();
+                } catch (e) {
+                    if (seq === pSearchSeq) pResults.innerHTML = '<div class="ef-psmsg">Search failed, please try again.</div>';
+                }
+            };
+            pSearch.addEventListener('input', () => {
+                pSearchClear.hidden = !pSearch.value;
+                clearTimeout(pSearchTimer);
+                pSearchTimer = setTimeout(runProductSearch, 350);
+            });
+            pSearch.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { clearTimeout(pSearchTimer); runProductSearch(); }
+                if (e.key === 'Escape') { pSearch.value = ''; runProductSearch(); }
+            });
+            pSearchClear.addEventListener('click', () => { pSearch.value = ''; runProductSearch(); pSearch.focus(); });
+            pResults.addEventListener('click', (e) => {
+                const item = e.target.closest('[data-ps-index]');
+                if (item) renderProductDetail(pSearchRows[Number(item.dataset.psIndex)]);
+                else if (e.target.closest('[data-ps-back]')) renderSearchList();
+            });
             const renderProduct = (data) => {
                 updateBadges(data.periodLabel);
                 const k = data.kpis || {};
@@ -1398,6 +1544,7 @@
                 const segColor = (name) => segIndex[name] !== undefined ? colors[segIndex[name] % colors.length] : '#64748b';
                 pdTop = { data, segColor };
                 renderTopProducts();
+                if (pSearch.value.trim().length >= 2) runProductSearch();
                 renderNpd(data, sales, qty);
                 renderProductList(data.charts.slowMovingProducts || [], 'pSlow', segColor, true);
 
