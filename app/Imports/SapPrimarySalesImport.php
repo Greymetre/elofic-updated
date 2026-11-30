@@ -10,16 +10,20 @@ use Maatwebsite\Excel\Concerns\ToCollection;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 /**
- * Imports the SAP primary sales (billing) export as-is.
+ * Imports the SAP primary sales (billing) export, or our own export file.
  *
  * - Columns are matched by heading (order/spacing/case don't matter).
  * - SAP subtotal rows (only "Net Value" filled, no Item code) are skipped.
- * - Re-uploading is safe: every invoice in the file replaces the lines
- *   already stored for that invoice number.
+ * - "System ID" filled  => that line is updated, or deleted when "Delete (Y/N)" = Y.
+ * - "System ID" blank   => new line. If none of an invoice's rows in the file
+ *   carry a System ID (fresh SAP file), the invoice's old lines are replaced,
+ *   so uploading the same SAP file twice never duplicates.
  */
 class SapPrimarySalesImport implements ToCollection
 {
     public int $inserted = 0;
+    public int $updated = 0;
+    public int $deleted = 0;
     public int $invoices = 0;
     public int $skipped = 0;
     /** @var string[] */
@@ -42,16 +46,48 @@ class SapPrimarySalesImport implements ToCollection
         }
 
         $now = now();
-        $lines = [];
+        $new = [];        // rows without System ID
+        $updates = [];    // id => data
+        $deleteIds = [];
+        $invoicesWithIds = [];
+
         foreach ($rows->slice(1) as $i => $row) {
+            $excelRow = $i + 1;
             $data = [];
             foreach ($map as $index => $column) {
                 $data[$column] = $row[$index] ?? null;
             }
 
+            $rawId = $data['_id'] ?? null;
+            $id = SapPrimarySale::parseLineId($rawId);
+            $delete = in_array(strtoupper(trim((string) ($data['_delete'] ?? ''))), ['Y', 'YES', '1', 'TRUE'], true);
+            unset($data['_id'], $data['_delete']);
+
+            if (!blank($rawId) && !$id) {
+                $this->errors[] = "Row {$excelRow}: invalid System ID \"{$rawId}\".";
+                continue;
+            }
+            if ($id && (isset($updates[$id]) || isset($deleteIds[$id]))) {
+                $this->errors[] = "Row {$excelRow}: System ID " . SapPrimarySale::formatLineId($id) . ' appears more than once.';
+                continue;
+            }
+
+            if ($delete) {
+                if ($id) {
+                    $deleteIds[$id] = $excelRow;
+                } else {
+                    $this->skipped++; // Delete = Y on a line that was never imported
+                }
+                continue;
+            }
+
             // Subtotal / grand total / blank rows from SAP have no item code.
             if (blank($data['commercial_invoice_no']) || blank($data['item_code'])) {
-                $this->skipped++;
+                if ($id) {
+                    $this->errors[] = "Row {$excelRow}: Commercial invoice No and Item code are required.";
+                } else {
+                    $this->skipped++;
+                }
                 continue;
             }
 
@@ -72,31 +108,72 @@ class SapPrimarySalesImport implements ToCollection
                 $data['trade_dis_manual'] ?? 0
             );
             $data['uploaded_by'] = $this->userId;
-            $data['created_at'] = $now;
             $data['updated_at'] = $now;
 
-            // keep every row with the same keys for bulk insert
-            $lines[] = array_merge(array_fill_keys(array_values(SapPrimarySale::COLUMNS), null), $data);
+            if ($id) {
+                $updates[$id] = $data;
+                $invoicesWithIds[$data['commercial_invoice_no']] = true;
+            } else {
+                $data['created_at'] = $now;
+                // keep every row with the same keys for bulk insert
+                $new[] = array_merge(array_fill_keys(array_values(SapPrimarySale::COLUMNS), null), $data);
+            }
         }
 
-        if (!$lines) {
+        // Every System ID in the file must exist.
+        $ids = array_merge(array_keys($updates), array_keys($deleteIds));
+        if ($ids) {
+            $found = [];
+            foreach (array_chunk($ids, 1000) as $chunk) {
+                $found = array_merge($found, SapPrimarySale::whereIn('id', $chunk)->pluck('id')->all());
+            }
+            foreach (array_diff($ids, $found) as $missingId) {
+                $this->errors[] = 'System ID ' . SapPrimarySale::formatLineId($missingId) . ' not found (already deleted?).';
+            }
+            // Invoices of lines being deleted also count as "has System IDs".
+            foreach (array_chunk(array_keys($deleteIds), 1000) as $chunk) {
+                foreach (SapPrimarySale::whereIn('id', $chunk)->pluck('commercial_invoice_no') as $no) {
+                    $invoicesWithIds[$no] = true;
+                }
+            }
+        }
+
+        if ($this->errors) {
+            $this->errors[] = 'Nothing was imported. Fix the rows above and upload again.';
+            return;
+        }
+        if (!$new && !$updates && !$deleteIds) {
             $this->errors[] = 'No invoice lines found in the file.';
             return;
         }
 
-        $invoiceNos = array_values(array_unique(array_column($lines, 'commercial_invoice_no')));
+        // Fresh SAP invoices (no System ID anywhere in the file) replace their old lines.
+        $replaceInvoices = array_values(array_diff(
+            array_unique(array_column($new, 'commercial_invoice_no')),
+            array_keys($invoicesWithIds)
+        ));
 
-        DB::transaction(function () use ($lines, $invoiceNos) {
-            foreach (array_chunk($invoiceNos, 500) as $chunk) {
+        DB::transaction(function () use ($new, $updates, $deleteIds, $replaceInvoices) {
+            foreach (array_chunk(array_keys($deleteIds), 1000) as $chunk) {
+                $this->deleted += SapPrimarySale::whereIn('id', $chunk)->delete();
+            }
+            foreach ($updates as $id => $data) {
+                SapPrimarySale::whereKey($id)->update($data);
+            }
+            $this->updated = count($updates);
+            foreach (array_chunk($replaceInvoices, 500) as $chunk) {
                 SapPrimarySale::whereIn('commercial_invoice_no', $chunk)->delete();
             }
-            foreach (array_chunk($lines, 500) as $chunk) {
+            foreach (array_chunk($new, 500) as $chunk) {
                 SapPrimarySale::insert($chunk);
             }
         });
 
-        $this->inserted = count($lines);
-        $this->invoices = count($invoiceNos);
+        $this->inserted = count($new);
+        $this->invoices = count(array_unique(array_merge(
+            array_column($new, 'commercial_invoice_no'),
+            array_column($updates, 'commercial_invoice_no')
+        )));
     }
 
     /** column index => DB column, by comparing normalised headings. */
@@ -106,6 +183,13 @@ class SapPrimarySalesImport implements ToCollection
         $known = [];
         foreach (SapPrimarySale::COLUMNS as $heading => $column) {
             $known[$norm($heading)] = $column;
+        }
+        // extra columns of our own export ("Value after discount" is recalculated, so ignored)
+        foreach ([SapPrimarySale::ID_HEADING, 'System Id No', 'Line ID'] as $h) {
+            $known[$norm($h)] = '_id';
+        }
+        foreach ([SapPrimarySale::DELETE_HEADING, 'Delete', 'Delete Y/N'] as $h) {
+            $known[$norm($h)] = '_delete';
         }
 
         $map = [];

@@ -60,7 +60,7 @@
         </div>
         @endif
 
-        <p class="ps-hint">Import the SAP billing file as it is (same columns as the template). Re-uploading an invoice replaces its old lines. <b>Value after discount</b> = Basic Value − Trade Dis value − Trade Dis Manual.</p>
+        <p class="ps-hint">Import the SAP billing file as it is (same columns as the template). Every line gets a <b>System ID</b>. To delete or correct lines: Export, put <b>Y</b> in the last column <b>Delete (Y/N)</b> (or change values), and import that file back. A fresh SAP file replaces the old lines of its invoices. <b>Value after discount</b> = Basic Value − Trade Dis value − Trade Dis Manual.</p>
 
         <div class="ps-filters">
           <div class="ps-f"><label for="psFrom">From date</label><input type="date" id="psFrom" class="form-control"></div>
@@ -87,6 +87,7 @@
           <table id="primarySalesTable" class="table table-striped table-bordered table-hover no-wrap" style="width:100%">
             <thead class="text-primary">
               <tr>
+                <th>System ID</th>
                 <th>Invoice No</th>
                 <th>Posting Date</th>
                 <th>Bill to Code</th>
@@ -124,12 +125,13 @@ $(function () {
     processing: true,
     serverSide: true,
     searching: false,
-    order: [[1, 'desc']],
+    order: [[2, 'desc']],
     ajax: {
       url: "{{ route('primary-sales.index') }}",
       data: d => Object.assign(d, filters()),
     },
     columns: [
+      { data: 'line_id', name: 'line_id' },
       { data: 'commercial_invoice_no', name: 'commercial_invoice_no' },
       { data: 'posting_date', name: 'posting_date' },
       { data: 'bill_to_code', name: 'bill_to_code', defaultContent: '' },

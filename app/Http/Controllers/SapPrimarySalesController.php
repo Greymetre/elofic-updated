@@ -41,6 +41,8 @@ class SapPrimarySalesController extends Controller
             ];
 
             return Datatables::of($query)
+                ->addColumn('line_id', fn ($r) => $r->line_id)
+                ->orderColumn('line_id', 'id $1')
                 ->editColumn('posting_date', fn ($r) => optional($r->posting_date)->format('d-m-Y'))
                 ->editColumn('quantity', fn ($r) => rtrim(rtrim(number_format((float) $r->quantity, 3, '.', ''), '0'), '.'))
                 ->editColumn('basic_value', fn ($r) => number_format((float) $r->basic_value, 2))
@@ -72,7 +74,13 @@ class SapPrimarySalesController extends Controller
             return back()->withErrors($import->errors);
         }
 
-        return back()->with('success', "Imported {$import->inserted} lines from {$import->invoices} invoices"
+        $done = array_filter([
+            $import->inserted ? "{$import->inserted} lines added" : null,
+            $import->updated ? "{$import->updated} lines updated" : null,
+            $import->deleted ? "{$import->deleted} lines deleted" : null,
+        ]);
+
+        return back()->with('success', 'Import done: ' . implode(', ', $done ?: ['no changes'])
             . ($import->skipped ? " ({$import->skipped} subtotal/blank rows skipped)." : '.'));
     }
 
@@ -109,8 +117,13 @@ class SapPrimarySalesController extends Controller
         }
         if ($request->filled('keyword')) {
             $k = '%' . trim($request->input('keyword')) . '%';
-            $query->where(function ($q) use ($k) {
-                $q->where('commercial_invoice_no', 'like', $k)
+            $lineId = preg_match('/^ps\d+$/i', trim($request->input('keyword')))
+                ? SapPrimarySale::parseLineId($request->input('keyword')) : null;
+            $query->where(function ($q) use ($k, $lineId) {
+                if ($lineId) {
+                    $q->orWhere('id', $lineId);
+                }
+                $q->orWhere('commercial_invoice_no', 'like', $k)
                     ->orWhere('gst_invoice_no', 'like', $k)
                     ->orWhere('bill_to_code', 'like', $k)
                     ->orWhere('bill_to_name', 'like', $k)

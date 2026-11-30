@@ -45,6 +45,10 @@ class SapPrimarySale extends Model
         'Inco Terms'            => 'inco_terms',
     ];
 
+    /** Extra columns in the export / re-import file. */
+    public const ID_HEADING = 'System ID';
+    public const DELETE_HEADING = 'Delete (Y/N)';
+
     public const DATE_COLUMNS = ['posting_date', 'due_date', 'customer_po_date'];
 
     public const NUMBER_COLUMNS = [
@@ -53,6 +57,8 @@ class SapPrimarySale extends Model
     ];
 
     protected $guarded = ['id'];
+
+    protected $appends = ['line_id'];
 
     protected $casts = [
         'posting_date' => 'date',
@@ -68,5 +74,26 @@ class SapPrimarySale extends Model
     public static function valueAfterDiscount($basic, $tradeDis, $tradeManual): float
     {
         return round((float) $basic - abs((float) $tradeDis) - abs((float) $tradeManual), 2);
+    }
+
+    /** System generated line id shown to users, e.g. PS0000123. */
+    public function getLineIdAttribute(): ?string
+    {
+        return $this->id ? self::formatLineId($this->id) : null;
+    }
+
+    public static function formatLineId(int $id): string
+    {
+        return 'PS' . str_pad((string) $id, 7, '0', STR_PAD_LEFT);
+    }
+
+    /** "PS0000123" / "123" => 123, anything else => null. */
+    public static function parseLineId($value): ?int
+    {
+        $value = strtoupper(trim((string) $value));
+        if (preg_match('/^(?:PS)?0*(\d+)$/', $value, $m) && (int) $m[1] > 0) {
+            return (int) $m[1];
+        }
+        return null;
     }
 }
