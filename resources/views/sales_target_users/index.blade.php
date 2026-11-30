@@ -76,11 +76,6 @@
                       <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.sales_target_user.title') !!}" name="export_user" value="true"><i class="material-icons">cloud_download</i></button>
                       @endif
                     </div>
-                    <div class="p-2" style="display:flex;">
-                      @if(auth()->user()->can(['sales_branch_report_download']))
-                      <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.sales_target_branch.title_singular') !!}" name="export_branch" value="true"><i class="material-icons">cloud_download</i></button>
-                      @endif
-                    </div>
 
                   </div>
                 </form>
