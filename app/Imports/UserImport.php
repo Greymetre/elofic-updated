@@ -109,7 +109,7 @@ class UserImport implements ToCollection, WithValidation, WithHeadingRow, WithBa
 
                 
 
-                User::where('id', '=', $row['id'])->update([
+                $updateData = [
                     'name' => !empty($name) ? ucfirst(strtolower($name)) : '',
                     'first_name' => !empty($first_name) ? ucfirst(strtolower($first_name)) : '',
                     'last_name' => !empty($last_name) ? ucfirst(strtolower($last_name)) : '',
@@ -120,7 +120,6 @@ class UserImport implements ToCollection, WithValidation, WithHeadingRow, WithBa
                     'grade' => !empty($row['grade']) ? $row['grade'] : NULL,
                     'blood_group' => !empty($row['designation_code']) ? $row['designation_code'] : NULL,
                     'personal_number' => !empty($row['employee_super_code']) ? $row['employee_super_code'] : NULL,
-                    'password' => !empty($row['password'])? Hash::make($row['password']) :'',
                     'gender' => !empty($row['gender']) ? $row['gender'] : '',
                     //'profile_image' => !empty($row['profile_image'])? $row['profile_image']:'',
                     'user_code' => !empty($row['user_code']) ? $row['user_code'] : '',
@@ -136,12 +135,16 @@ class UserImport implements ToCollection, WithValidation, WithHeadingRow, WithBa
                     'reportingid' => !empty($row['reporting_id']) ? $row['reporting_id'] : '',
                     'sales_type' => !empty($row['sales_type']) ? $row['sales_type'] : '',
                     'show_attandance_report' => !empty($row['attandance_summary_report']) ? (int)$row['attandance_summary_report'] : '',
-                    'password' => !empty($row['password']) ? Hash::make($row['password']) : '',
                     'latitude'  => $latitude,
                     'longitude' => $longitude,
                     //'created_at' => getcurentDateTime(),
                     //'updated_at' => getcurentDateTime()
-                ]);
+                ];
+                // Update password only if a new one is provided in the file; otherwise keep the existing password
+                if (!empty($row['password'])) {
+                    $updateData['password'] = Hash::make($row['password']);
+                }
+                User::where('id', '=', $row['id'])->update($updateData);
                 $user = User::find($row['id']);
                 $user->roles()->sync(explode(',', $row['role_ids']));
 
