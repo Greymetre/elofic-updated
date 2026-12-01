@@ -2446,7 +2446,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * Active employee users. Same rule as User Management: users holding a customer role
+     * Active Sales & Marketing employee users. Same rule as User Management: users holding a customer role
      * (distributors created as users) are not employees.
      */
     private function eloficEmployeeUsers(?int $zoneId)
@@ -2460,6 +2460,13 @@ class DashboardController extends Controller
                     ->where('model_type', (new \App\Models\User)->getMorphClass())
                     ->whereIn('role_id', $customerRoleIds);
             }))
+            // Employees dashboard covers only the Sales and Marketing department
+            ->whereIn('department_id', function ($sub) {
+                $sub->select('id')
+                    ->from('departments')
+                    ->whereRaw('LOWER(name) LIKE ?', ['%sales%'])
+                    ->whereRaw('LOWER(name) LIKE ?', ['%marketing%']);
+            })
             ->when($zoneId, fn ($query) => $query->where('branch_id', $zoneId))
             ->when($this->eloficScopeUserIds() !== null, fn ($query) => $query->whereIn('id', $this->eloficScopeUserIds()))
             ->select('id', 'name', 'employee_codes')
