@@ -104,7 +104,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
         $endYear = $f_year_array[1];
 
         // $headings = ['Dealer id', 'Employee Name', 'Firm Name', 'City', 'Branch', 'Division', 'Sales Type'];
-        $headings = ['Customer Code', 'Firm Name', 'City', 'State', 'Employee Name', 'Dealer Appointment Date'];
+        $headings = ['Customer Code', 'Firm Name', 'City', 'State', 'Employee Name', 'Category'];
 
         $quarterNames = ['Q1', 'Q2', 'Q3', 'Q4'];
 
@@ -166,10 +166,10 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
         $response[0] = $data['customer']['userdetails']['getbranch']['branch_name'] ?? (\App\Models\Branch::find($data['branch_id'])->branch_name ?? '-');
         $response[1] = $data['customer']['sap_code'] ?? ($data['customer_code'] ?: '-');
         $response[2] = $data['customer']['name'] ?? ($data['dealer'] ?: ($sap->bill_to_name ?? '-'));
-        $response[3] = $data['customer']['customeraddress']['cityname']['city_name'] ?? ($sap->city ?? '-');
+        $response[3] = $this->cityName($data, $sap);
         $response[4] = $data['customer']['customeraddress']['statename']['state_name'] ?? ($sap->customer_state ?? '-');
         $response[5] = $sapPerson ?: ($employee_name ? $employee_name->sales_person : '-');
-        $response[6] = !empty($data['customer']['creation_date']) ? date('d-M-Y', strtotime($data['customer']['creation_date'])) : '-';
+        $response[6] = $this->masterDistributor($data)->category ?? '-';
 
         $f_year_array = explode('-', $this->financial_year);
 
@@ -609,7 +609,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 $lastColumn = $event->sheet->getHighestDataColumn();
 
                 $col = fn (int $i) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
-                // A–F: Customer Code … Dealer Appointment Date (two header rows merged)
+                // A–F: Customer Code … Category (two header rows merged)
                 for ($i = 1; $i <= 6; $i++) {
                     $event->sheet->mergeCells($col($i) . '1:' . $col($i) . '2');
                 }
@@ -653,6 +653,59 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
                 ]);
             },
         ];
+    }
+
+    private array $masterDistributors = [];
+
+    /** Distributor codes of the target row: target code, then the customer's SAP / customer code. */
+    private function codes($data): array
+    {
+        return array_values(array_unique(array_filter(array_map(fn ($c) => trim((string) $c), [
+            $data['customer_code'],
+            $data['customer']['sap_code'] ?? null,
+            $data['customer']['customer_code'] ?? null,
+        ]))));
+    }
+
+    /** Master distributor of the target row (matched on distributor code), cached per code. */
+    private function masterDistributor($data): ?\App\Models\MasterDistributor
+    {
+        $codes = $this->codes($data);
+        if (empty($codes)) {
+            return null;
+        }
+        $key = implode('|', $codes);
+        if (!array_key_exists($key, $this->masterDistributors)) {
+            $found = \App\Models\MasterDistributor::whereIn('distributor_code', $codes)->get()->keyBy('distributor_code');
+            $this->masterDistributors[$key] = collect($codes)->map(fn ($c) => $found[$c] ?? null)->filter()->first();
+        }
+
+        return $this->masterDistributors[$key];
+    }
+
+    /**
+     * City of the target row, first one that is filled: customer address, master distributor
+     * billing / shipping city, any SAP invoice of the code that has a city.
+     */
+    private function cityName($data, $sap): string
+    {
+        $md = $this->masterDistributor($data);
+        $candidates = [
+            fn () => $data['customer']['customeraddress']['cityname']['city_name'] ?? null,
+            fn () => $md ? $md->billing_city_export_name : null,
+            fn () => $md && $md->shipping_city ? (is_numeric($md->shipping_city) ? \App\Models\City::find($md->shipping_city)?->city_name : $md->shipping_city) : null,
+            fn () => $sap->city ?? null,
+            fn () => empty($this->codes($data)) ? null : DB::table('sap_primary_sales')->whereIn('bill_to_code', $this->codes($data))
+                ->whereNotNull('city')->where('city', '!=', '')->orderByDesc('posting_date')->value('city'),
+        ];
+        foreach ($candidates as $candidate) {
+            $city = trim((string) $candidate());
+            if ($city !== '') {
+                return $city;
+            }
+        }
+
+        return '-';
     }
 
     /** Sale of the target's dealer in a date range: SAP (Value after discount) by code, else old primary_sales by customer. */

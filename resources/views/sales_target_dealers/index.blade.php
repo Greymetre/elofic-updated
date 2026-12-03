@@ -11,6 +11,7 @@
     .tsum-seg { display: inline-flex; background: #f1f5f9; border-radius: 10px; padding: 4px; gap: 2px; }
     .tsum-seg .tsum-opt { border: 0 !important; background: transparent !important; color: #475569 !important; font-size: 13px !important; font-weight: 500 !important; padding: 7px 16px !important; border-radius: 7px !important; cursor: pointer; text-transform: none !important; box-shadow: none !important; line-height: 1.2; margin: 0 !important; }
     .tsum-seg .tsum-opt:hover { color: #1e293b !important; }
+    .tsum-seg .tsum-opt:focus { outline: none !important; }
     .tsum-seg .tsum-opt.active { background: #fff !important; color: #3b5ba9 !important; font-weight: 600 !important; box-shadow: 0 1px 4px rgba(30, 41, 59, .15) !important; }
     .tsum-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
     @media (max-width: 991px) { .tsum-grid { grid-template-columns: 1fr; } }
@@ -36,7 +37,7 @@
         </div>
       </div>
       <div class="tsum-seg" role="group" aria-label="Summary period">
-        <button type="button" class="tsum-opt active" data-period="current_month">Current Month</button>
+        <button type="button" class="tsum-opt active" data-period="today">Today</button>
         <button type="button" class="tsum-opt" data-period="mtd">MTD</button>
         <button type="button" class="tsum-opt" data-period="ytd">YTD</button>
       </div>
@@ -70,77 +71,11 @@
           <h4 class="card-title ">{!! trans('panel.dealer_distributor_user.title') !!} {!! trans('panel.global.list') !!}
             <span class="">
               <div class="btn-group header-frm-btn">
-                <!-- @if(auth()->user()->can(['sales_target_users_download'])) -->
-                <form method="post" action="{{ URL::to('sales_dealer/target_dealers/download') }}" class="form-horizontal">
-                  @csrf
-                  <div class="d-flex flex-wrap flex-row">
-                    <div class="p-2" style="width:160px;">
-                      <select class="select2" name="branch_id" id="branch_id" data-style="select-with-transition" title="panel.sales_users.branch">
-                        <option value="" disabled selected>{!! trans('panel.sales_users.branch') !!}</option>
-                        @if(@isset($branches ))
-                        @foreach($branches as $branch)
-                        <option value="{!! $branch->id !!}">{!! $branch->branch_name !!}</option>
-                        @endforeach
-                        @endif
-                      </select>
-                    </div>
-                    <div class="p-2" style="width:160px;">
-                      <select class="select2" name="customer" id="customer" data-style="select-with-transition" title="{!! trans('panel.sales_dealer_distributor.dealer_distributor') !!}">
-                        <option value="" disabled selected>{!! trans('panel.sales_dealer_distributor.dealer_distributor') !!}</option>
-                        @if(@isset($users ))
-                        @foreach($users as $user)
-                        <option value="{!! $user->id !!}">{!! $user->name !!}</option>
-                        @endforeach
-                        @endif
-                      </select>
-                    </div>
-                    <div class="p-2" style="width:160px;">
-                      <select class="select2" name="division" id="division" data-style="select-with-transition" title="{!! trans('panel.sales_users.select-divisions') !!}">
-                        <option value="" disabled selected>{!! trans('panel.sales_users.select-divisions') !!}</option>
-                        @if(@isset($divisions ))
-                        @foreach($divisions as $division)
-                        <option value="{!! $division->id !!}">{!! $division->division_name !!}</option>
-                        @endforeach
-                        @endif
-                      </select>
-                    </div>
-                    <div class="p-2" style="width:160px;">
-                      <select class="select2" name="type" id="type" data-style="select-with-transition" title="{!! trans('panel.sales_dealer_distributor.type') !!}">
-                        <option value="" disabled selected>{!! trans('panel.sales_dealer_distributor.type') !!}</option>
-                        <option value="primary">Primary</option>
-                        <option value="secondary">Secondary</option>
-                      </select>
-                    </div>
-                    <div class="p-2" style="width:160px;">
-                      <select class="selectpicker" name="month" id="month" data-style="select-with-transition" title="Month">
-                        <option value="" disabled selected>{!! trans('panel.sales_users.month') !!}</option>
-                        @for ($month = 1; $month <= 12; $month++) <option value="{!! date('M', mktime(0, 0, 0, $month, 1)) !!}">{!! date('M', mktime(0, 0, 0, $month, 1)) !!}</option>
-                          @endfor
-                      </select>
-                    </div>
-                    <div class="p-2" style="width:160px;">
-                      <select class="selectpicker" name="financial_year" id="financial_year" required data-style="select-with-transition" title="Year">
-                        <option value="" disabled selected>{!! trans('panel.sales_users.year') !!}</option>
-                        @foreach($years as $year)
-                        @php
-                        $startYear = $year - 1;
-                        $endYear = $year;
-                        @endphp
-                        <option value="{!!$startYear!!}-{!!$endYear!!}">{!! $startYear!!} - {!! $endYear !!}</option>
-                        @endforeach
-                      </select>
-                    </div>
-
-
-
-                    <div class="p-2" style="display:flex;">
-                      @if(auth()->user()->can(['sales_target_dealers_download']))
-                      <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.sales_dealer_distributor.dealer_distributor') !!}" name="export_dealer_target" value="true"><i class="material-icons">cloud_download</i></button>
-                      @endif
-                    </div>
-                  </div>
-                </form>
-                <!-- @endif -->
+                @if(auth()->user()->can(['sales_target_users_download']))
+                <button type="button" class="btn btn-theme fdr-toggle" id="fdrOpen" title="Filters">
+                  <i class="material-icons">filter_list</i> Filters <span class="fdr-count" id="fdrCount" style="display:none;"></span>
+                </button>
+                @endif
                 <div class="next-btn">
                   @if(auth()->user()->can(['sales_target_dealers_upload']))
 
@@ -237,6 +172,113 @@
       </div>
     </div>
   </div>
+  <!-- Filter drawer -->
+  @if(auth()->user()->can(['sales_target_users_download']))
+  <style>
+    .fdr-toggle { display: inline-flex !important; align-items: center; gap: 6px; text-transform: none !important; font-size: 13px !important; padding: 9px 16px !important; margin-right: 8px !important; border-radius: 22px !important; }
+    .fdr-toggle .material-icons { font-size: 18px; }
+    .fdr-count { background: #fff; color: #3b5ba9; border-radius: 10px; font-size: 11px; font-weight: 700; padding: 1px 7px; line-height: 16px; }
+    .fdr-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); z-index: 1048; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+    .fdr { position: fixed; top: 0; right: 0; height: 100vh; width: 360px; max-width: 92vw; background: #fff; z-index: 1049; box-shadow: -8px 0 30px rgba(15, 23, 42, .18); transform: translateX(105%); transition: transform .28s ease; display: flex; flex-direction: column; }
+    .fdr-open .fdr { transform: translateX(0); }
+    .fdr-open .fdr-backdrop { opacity: 1; visibility: visible; }
+    .fdr-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid #e2e8f0; }
+    .fdr-head h5 { margin: 0; font-size: 17px !important; font-weight: 600 !important; color: #1e293b !important; display: flex; align-items: center; gap: 8px; }
+    .fdr-close { border: 0; background: #f1f5f9; width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #475569; }
+    .fdr-close:hover { background: #e2e8f0; }
+    .fdr-body { flex: 1; overflow-y: auto; padding: 18px 20px; }
+    .fdr-field { margin-bottom: 16px; }
+    .fdr-label { display: block; font-size: 12px !important; font-weight: 600 !important; letter-spacing: .04em; text-transform: uppercase; color: #64748b !important; margin-bottom: 6px; }
+    .fdr-foot { display: flex; gap: 10px; padding: 14px 20px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+    .fdr-foot .btn { flex: 1; margin: 0 !important; text-transform: none !important; font-size: 13px !important; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .fdr-foot .btn.btn-just-icon { flex: 0 0 auto; }
+    .fdr-reset { background: #fff !important; color: #475569 !important; border: 1px solid #cbd5e1 !important; box-shadow: none !important; }
+  </style>
+  <div class="fdr-wrap" id="fdrWrap">
+    <div class="fdr-backdrop" id="fdrBackdrop"></div>
+    <aside class="fdr" aria-label="Filters">
+      <form method="post" action="{{ URL::to('sales_dealer/target_dealers/download') }}" style="display:flex;flex-direction:column;height:100%;">
+        @csrf
+        <div class="fdr-head">
+          <h5><i class="material-icons">filter_list</i> Filters</h5>
+          <button type="button" class="fdr-close" id="fdrClose" aria-label="Close filters"><i class="material-icons">close</i></button>
+        </div>
+        <div class="fdr-body">
+              <div class="fdr-field">
+                <label class="fdr-label">Branch</label>
+                      <select class="select2" style="width:100%" name="branch_id" id="branch_id" data-style="select-with-transition" title="panel.sales_users.branch">
+                        <option value="" disabled selected>{!! trans('panel.sales_users.branch') !!}</option>
+                        @if(@isset($branches ))
+                        @foreach($branches as $branch)
+                        <option value="{!! $branch->id !!}">{!! $branch->branch_name !!}</option>
+                        @endforeach
+                        @endif
+                      </select>
+                    </div>
+              <div class="fdr-field">
+                <label class="fdr-label">Sales Dealer / Distributor</label>
+                      <select class="select2" style="width:100%" name="customer" id="customer" data-style="select-with-transition" title="{!! trans('panel.sales_dealer_distributor.dealer_distributor') !!}">
+                        <option value="" disabled selected>{!! trans('panel.sales_dealer_distributor.dealer_distributor') !!}</option>
+                        @if(@isset($users ))
+                        @foreach($users as $user)
+                        <option value="{!! $user->id !!}">{!! $user->name !!}</option>
+                        @endforeach
+                        @endif
+                      </select>
+                    </div>
+              <div class="fdr-field">
+                <label class="fdr-label">Division</label>
+                      <select class="select2" style="width:100%" name="division" id="division" data-style="select-with-transition" title="{!! trans('panel.sales_users.select-divisions') !!}">
+                        <option value="" disabled selected>{!! trans('panel.sales_users.select-divisions') !!}</option>
+                        @if(@isset($divisions ))
+                        @foreach($divisions as $division)
+                        <option value="{!! $division->id !!}">{!! $division->division_name !!}</option>
+                        @endforeach
+                        @endif
+                      </select>
+                    </div>
+              <div class="fdr-field">
+                <label class="fdr-label">Sales Type</label>
+                      <select class="select2" style="width:100%" name="type" id="type" data-style="select-with-transition" title="{!! trans('panel.sales_dealer_distributor.type') !!}">
+                        <option value="" disabled selected>{!! trans('panel.sales_dealer_distributor.type') !!}</option>
+                        <option value="primary">Primary</option>
+                        <option value="secondary">Secondary</option>
+                      </select>
+                    </div>
+              <div class="fdr-field">
+                <label class="fdr-label">Month</label>
+                      <select class="selectpicker" data-width="100%" name="month" id="month" data-style="select-with-transition" title="Month">
+                        <option value="" disabled selected>{!! trans('panel.sales_users.month') !!}</option>
+                        @for ($month = 1; $month <= 12; $month++) <option value="{!! date('M', mktime(0, 0, 0, $month, 1)) !!}">{!! date('M', mktime(0, 0, 0, $month, 1)) !!}</option>
+                          @endfor
+                      </select>
+                    </div>
+              <div class="fdr-field">
+                <label class="fdr-label">Financial Year</label>
+                      <select class="selectpicker" data-width="100%" name="financial_year" id="financial_year" required data-style="select-with-transition" title="Year">
+                        <option value="" disabled selected>{!! trans('panel.sales_users.year') !!}</option>
+                        @foreach($years as $year)
+                        @php
+                        $startYear = $year - 1;
+                        $endYear = $year;
+                        @endphp
+                        <option value="{!!$startYear!!}-{!!$endYear!!}">{!! $startYear!!} - {!! $endYear !!}</option>
+                        @endforeach
+                      </select>
+                    </div>
+        </div>
+        <div class="fdr-foot">
+          <button type="button" class="btn fdr-reset" id="fdrReset"><i class="material-icons" style="font-size:18px;">restart_alt</i> Reset</button>
+          <button type="button" class="btn btn-theme" id="fdrApply"><i class="material-icons" style="font-size:18px;">check</i> Apply</button>
+          @if(auth()->user()->can(['sales_target_dealers_download']))
+          <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.sales_dealer_distributor.dealer_distributor') !!}" name="export_dealer_target" value="true"><i class="material-icons">cloud_download</i></button>
+          @endif
+        </div>
+      </form>
+    </aside>
+  </div>
+  @endif
+
   <!-- Modal -->
   <div class="modal fade bd-example-modal-lg" id="editSalesTargetDealer" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
@@ -501,7 +543,7 @@
       });
 
       // Total target & achievement card (follows branch / dealer / division / type filters)
-      var summaryPeriod = 'current_month';
+      var summaryPeriod = 'today';
       var summaryXhr = null;
       var fmtLakh = function(v) {
         return 'Rs. ' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' L';
@@ -559,6 +601,29 @@
         table.draw();
       });
       loadSummary();
+
+      // Filter drawer
+      var filterSel = '#branch_id, #customer, #division, #type, #month, #financial_year';
+      function openFilters() { $('#fdrWrap').addClass('fdr-open'); }
+      function closeFilters() { $('#fdrWrap').removeClass('fdr-open'); }
+      function updateFilterCount() {
+        var n = $(filterSel).filter(function() { return !!$(this).val(); }).length;
+        $('#fdrCount').text(n).toggle(n > 0);
+      }
+      $('#fdrOpen').on('click', openFilters);
+      $('#fdrClose, #fdrBackdrop, #fdrApply').on('click', closeFilters);
+      $(document).on('keydown', function(e) { if (e.key === 'Escape') closeFilters(); });
+      $(filterSel).on('change', updateFilterCount);
+      $('#fdrReset').on('click', function() {
+        // clear silently, then reload list and card once
+        $('#branch_id, #customer, #division, #type').val(null).trigger('change.select2');
+        $('#month, #financial_year').val('');
+        if ($.fn.selectpicker) $('#month, #financial_year').selectpicker('refresh');
+        updateFilterCount();
+        table.draw();
+        loadSummary();
+      });
+      updateFilterCount();
 
       // edit sales target user
       $(document).on('click', '.edit', function() {

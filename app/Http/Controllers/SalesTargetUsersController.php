@@ -489,14 +489,14 @@ class SalesTargetUsersController extends Controller
 
     /**
      * Total target & achievement card on the dealer target screen (values in lakh).
-     * period: current_month = whole current month, mtd = 1st of month till today,
-     * ytd = 1 Apr of the running financial year till today.
+     * period: today = today only (target = monthly target / days in month),
+     * mtd = 1st of month till today, ytd = 1 Apr of the running financial year till today.
      * MTD / YTD targets are pro-rated for the running month (target x days passed / days in month).
      * Branch, dealer, division and type filters of the list are applied; month/year are replaced by the period.
      */
     public function sales_dealers_target_summary(Request $request)
     {
-        $period = in_array($request->period, ['current_month', 'mtd', 'ytd'], true) ? $request->period : 'current_month';
+        $period = in_array($request->period, ['today', 'mtd', 'ytd'], true) ? $request->period : 'today';
         $today = Carbon::today();
 
         // months covered by the period: [month name, year, from, to, target factor]
@@ -508,9 +508,9 @@ class SalesTargetUsersController extends Controller
                 $cursor->addMonth();
             }
         }
-        $runningFactor = $period === 'current_month' ? 1 : $today->day / $today->daysInMonth;
-        $runningTo = $period === 'current_month' ? $today->copy()->endOfMonth() : $today->copy();
-        $months[] = [$today->format('M'), $today->year, $today->copy()->startOfMonth(), $runningTo, $runningFactor];
+        $runningFactor = ($period === 'today' ? 1 : $today->day) / $today->daysInMonth;
+        $runningFrom = $period === 'today' ? $today->copy() : $today->copy()->startOfMonth();
+        $months[] = [$today->format('M'), $today->year, $runningFrom, $today->copy(), $runningFactor];
 
         $totalTarget = 0.0;
         $totalAchievement = 0.0;
@@ -562,7 +562,7 @@ class SalesTargetUsersController extends Controller
 
         return response()->json([
             'period' => $period,
-            'label' => $first->format('d M Y') . ' - ' . $last->format('d M Y'),
+            'label' => $first->isSameDay($last) ? $first->format('d M Y') : $first->format('d M Y') . ' - ' . $last->format('d M Y'),
             'target' => round($totalTarget, 2),
             'achievement' => round($totalAchievement, 2),
             'achievement_percent' => $totalTarget > 0 ? round($totalAchievement * 100 / $totalTarget, 2) : 0,
