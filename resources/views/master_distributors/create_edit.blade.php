@@ -493,7 +493,7 @@
                                             {!! Form::select(
                                             'category',
                                             ['' => 'Select Category', 'Diamond'=>'Diamond', 'Platinum'=>'Platinum',
-                                            'Gold'=>'Gold', 'Silver'=>'Silver', 'Bronze'=>'Bronze'],
+                                            'Gold'=>'Gold', 'Silver'=>'Silver', 'Bronze'=>'Bronze', 'No Band'=>'No Band'],
                                             old('category', $distributor->category ?? null),
                                             ['class' => 'form-control select2 fillable-field mandatory-field', 'required' => true]
                                             ) !!}

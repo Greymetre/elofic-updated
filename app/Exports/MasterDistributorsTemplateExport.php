@@ -12,7 +12,7 @@ class MasterDistributorsTemplateExport implements FromCollection, WithHeadings
         return collect([
             array_map(fn ($heading) => match ($heading) {
                 'ID' => '',
-                'Category' => 'Diamond/Platinum/Gold/Silver/Bronze',
+                'Category' => 'Diamond/Platinum/Gold/Silver/Bronze/No Band',
                 'Business Status' => 'Active/Inactive/On Hold',
                 'Business Start Date' => '2026-01-01',
                 'Mobile', 'Alternate Mobile' => '0000000000',
