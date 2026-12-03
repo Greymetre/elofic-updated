@@ -167,8 +167,8 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
         $response[1] = $data['customer']['sap_code'] ?? ($data['customer_code'] ?: '-');
         $response[2] = $data['customer']['name'] ?? ($data['dealer'] ?: ($sap->bill_to_name ?? '-'));
         $response[3] = $this->cityName($data, $sap);
-        $response[4] = $data['customer']['customeraddress']['statename']['state_name'] ?? ($sap->customer_state ?? '-');
-        $response[5] = $sapPerson ?: ($employee_name ? $employee_name->sales_person : '-');
+        $response[4] = $this->stateName($data, $sap);
+        $response[5] = $this->employeeName($data, $sapPerson, $employee_name->sales_person ?? null);
         $response[6] = $this->masterDistributor($data)->category ?? '-';
 
         $f_year_array = explode('-', $this->financial_year);
@@ -706,6 +706,59 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
         }
 
         return '-';
+    }
+
+    /** First filled value of the candidates (closures are called lazily), else '-'. */
+    private function firstFilled(array $candidates): string
+    {
+        foreach ($candidates as $candidate) {
+            $value = trim((string) $candidate());
+            if ($value !== '' && $value !== '-') {
+                return $value;
+            }
+        }
+
+        return '-';
+    }
+
+    /**
+     * State of the target row: customer address, master distributor billing / shipping state,
+     * latest SAP invoice, any SAP invoice of the code that has a state.
+     */
+    private function stateName($data, $sap): string
+    {
+        $md = $this->masterDistributor($data);
+        $codes = $this->codes($data);
+
+        return $this->firstFilled([
+            fn () => $data['customer']['customeraddress']['statename']['state_name'] ?? null,
+            fn () => $md ? $md->billing_state_export_name : null,
+            fn () => $md && $md->shipping_state ? (is_numeric($md->shipping_state) ? \App\Models\State::find($md->shipping_state)?->state_name : $md->shipping_state) : null,
+            fn () => $sap->customer_state ?? null,
+            fn () => empty($codes) ? null : DB::table('sap_primary_sales')->whereIn('bill_to_code', $codes)
+                ->whereNotNull('customer_state')->where('customer_state', '!=', '')->orderByDesc('posting_date')->value('customer_state'),
+        ]);
+    }
+
+    /**
+     * Employee of the target row: SAP sales person by dealer code, latest primary sale of the customer,
+     * SAP sales person by any code of the dealer, customer's executive, sales executives of the
+     * master distributor, customer's creator.
+     */
+    private function employeeName($data, $sapPerson, $primaryPerson): string
+    {
+        $codes = $this->codes($data);
+        $md = $this->masterDistributor($data);
+
+        return $this->firstFilled([
+            fn () => $sapPerson,
+            fn () => $primaryPerson,
+            fn () => empty($codes) ? null : \App\Models\SapPrimarySale::dashboardQuery()->whereIn('dealer_code', $codes)
+                ->whereNotNull('sales_person')->where('sales_person', '!=', '')->orderByDesc('invoice_date')->value('sales_person'),
+            fn () => !empty($data['customer']['executive_id']) ? User::whereKey($data['customer']['executive_id'])->value('name') : null,
+            fn () => $md ? $md->salesExecutives()->pluck('name')->filter()->implode(', ') : null,
+            fn () => $data['customer']['createdbyname']['name'] ?? null,
+        ]);
     }
 
     /** Sale of the target's dealer in a date range: SAP (Value after discount) by code, else old primary_sales by customer. */

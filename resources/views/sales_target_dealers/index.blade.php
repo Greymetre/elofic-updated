@@ -71,12 +71,13 @@
           <h4 class="card-title ">{!! trans('panel.dealer_distributor_user.title') !!} {!! trans('panel.global.list') !!}
             <span class="">
               <div class="btn-group header-frm-btn">
-                @if(auth()->user()->can(['sales_target_users_download']))
-                <button type="button" class="btn btn-theme fdr-toggle" id="fdrOpen" title="Filters">
-                  <i class="material-icons">filter_list</i> Filters <span class="fdr-count" id="fdrCount" style="display:none;"></span>
-                </button>
-                @endif
                 <div class="next-btn">
+                  @if(auth()->user()->can(['sales_target_users_download']))
+                  <button type="button" class="btn btn-just-icon btn-theme fdr-toggle" id="fdrOpen" title="Filters" aria-label="Filters">
+                    <i class="material-icons">filter_list</i>
+                    <span class="fdr-count" id="fdrCount" style="display:none;"></span>
+                  </button>
+                  @endif
                   @if(auth()->user()->can(['sales_target_dealers_upload']))
 
                   <form action="{{ URL::to('sales_dealers/target/upload') }}" class="form-horizontal" method="post" enctype="multipart/form-data">
@@ -175,9 +176,8 @@
   <!-- Filter drawer -->
   @if(auth()->user()->can(['sales_target_users_download']))
   <style>
-    .fdr-toggle { display: inline-flex !important; align-items: center; gap: 6px; text-transform: none !important; font-size: 13px !important; padding: 9px 16px !important; margin-right: 8px !important; border-radius: 22px !important; }
-    .fdr-toggle .material-icons { font-size: 18px; }
-    .fdr-count { background: #fff; color: #3b5ba9; border-radius: 10px; font-size: 11px; font-weight: 700; padding: 1px 7px; line-height: 16px; }
+    .fdr-toggle { position: relative; overflow: visible !important; margin-right: 10px !important; }
+    .fdr-count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #fff; }
     .fdr-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); z-index: 1048; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
     .fdr { position: fixed; top: 0; right: 0; height: 100vh; width: 360px; max-width: 92vw; background: #fff; z-index: 1049; box-shadow: -8px 0 30px rgba(15, 23, 42, .18); transform: translateX(105%); transition: transform .28s ease; display: flex; flex-direction: column; }
     .fdr-open .fdr { transform: translateX(0); }
