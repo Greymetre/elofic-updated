@@ -151,6 +151,38 @@
             </button>
             <span class="message"></span>
           </div>
+
+          <!-- Total target & achievement summary -->
+          <style>
+            .dt-summary { border: 1px solid #e3e8f0; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; background: #f8faff; }
+            .dt-summary-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+            .dt-summary-head h5 { margin: 0; font-weight: 600; }
+            .dt-summary-head small { color: #6b7280; margin-left: 8px; }
+            .dt-period .btn { margin: 0; padding: 6px 14px; text-transform: none; }
+            .dt-period .btn.active { background: #3b5998; color: #fff; }
+            .dt-summary-stats { display: flex; flex-wrap: wrap; gap: 14px; }
+            .dt-stat { flex: 1 1 180px; background: #fff; border: 1px solid #e3e8f0; border-radius: 10px; padding: 12px 16px; }
+            .dt-stat span { display: block; font-size: 12px; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
+            .dt-stat b { display: block; font-size: 22px; margin-top: 4px; }
+            .dt-bar { height: 6px; background: #e5e7eb; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+            .dt-bar i { display: block; height: 100%; width: 0; background: #16a34a; transition: width .4s; }
+          </style>
+          <div class="dt-summary" id="dtSummary">
+            <div class="dt-summary-head">
+              <h5>Total (TGT &amp; Ach) <small id="dtSumLabel"></small></h5>
+              <div class="btn-group dt-period" role="group" aria-label="Summary period">
+                <button type="button" class="btn btn-outline-primary btn-sm active" data-period="current_month">Current Month</button>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-period="mtd">MTD</button>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-period="ytd">YTD</button>
+              </div>
+            </div>
+            <div class="dt-summary-stats">
+              <div class="dt-stat"><span>Total Target</span><b id="dtSumTarget">-</b></div>
+              <div class="dt-stat"><span>Total Achievement</span><b id="dtSumAch">-</b></div>
+              <div class="dt-stat"><span>Achievement %</span><b id="dtSumPct">-</b><div class="dt-bar"><i id="dtSumBar"></i></div></div>
+            </div>
+          </div>
+
           <div class="table-responsive">
             <table id="getSalesTargetUser" class="table table-striped- table-bordered table-hover table-checkable no-wrap">
               <thead class=" text-primary">
@@ -437,6 +469,51 @@
       $('#financial_year').change(function() {
         table.draw();
       });
+
+      // Total target & achievement card (follows branch / dealer / division / type filters)
+      var summaryPeriod = 'current_month';
+      var summaryXhr = null;
+      var fmtLakh = function(v) {
+        return 'Rs. ' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' L';
+      };
+      function loadSummary() {
+        if (summaryXhr) summaryXhr.abort();
+        $('#dtSumTarget, #dtSumAch, #dtSumPct').text('...');
+        summaryXhr = $.ajax({
+          url: "{{ route('sales_dealer.target_summary') }}",
+          type: 'POST',
+          data: {
+            _token: token,
+            period: summaryPeriod,
+            customer_id: $('#customer').val(),
+            branch_id: $('#branch_id').val(),
+            division: $('#division').val(),
+            type: $('#type').val()
+          },
+          success: function(d) {
+            var pct = Number(d.achievement_percent || 0);
+            $('#dtSumLabel').text(d.label || '');
+            $('#dtSumTarget').text(fmtLakh(d.target));
+            $('#dtSumAch').text(fmtLakh(d.achievement));
+            $('#dtSumPct').text(pct.toFixed(2) + '%');
+            $('#dtSumBar').css({ width: Math.min(pct, 100) + '%', background: pct >= 90 ? '#16a34a' : (pct >= 60 ? '#f59e0b' : '#dc2626') });
+          },
+          error: function(xhr, status) {
+            if (status !== 'abort') $('#dtSumTarget, #dtSumAch, #dtSumPct').text('-');
+          }
+        });
+      }
+      $('.dt-period .btn').on('click', function() {
+        $('.dt-period .btn').removeClass('active');
+        $(this).addClass('active');
+        summaryPeriod = $(this).data('period');
+        loadSummary();
+      });
+      $('#branch_id, #customer, #division, #type').on('change', loadSummary);
+      $('#customer').on('change', function() {
+        table.draw();
+      });
+      loadSummary();
 
       // edit sales target user
       $(document).on('click', '.edit', function() {

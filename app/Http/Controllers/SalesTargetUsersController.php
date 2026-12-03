@@ -487,6 +487,109 @@ class SalesTargetUsersController extends Controller
     }
 
 
+    /**
+     * Total target & achievement card on the dealer target screen (values in lakh).
+     * period: current_month = whole current month, mtd = 1st of month till today,
+     * ytd = 1 Apr of the running financial year till today.
+     * MTD / YTD targets are pro-rated for the running month (target x days passed / days in month).
+     * Branch, dealer, division and type filters of the list are applied; month/year are replaced by the period.
+     */
+    public function sales_dealers_target_summary(Request $request)
+    {
+        $period = in_array($request->period, ['current_month', 'mtd', 'ytd'], true) ? $request->period : 'current_month';
+        $today = Carbon::today();
+
+        // months covered by the period: [month name, year, from, to, target factor]
+        $months = [];
+        if ($period === 'ytd') {
+            $cursor = Carbon::create($today->month >= 4 ? $today->year : $today->year - 1, 4, 1);
+            while ($cursor->lt($today->copy()->startOfMonth())) {
+                $months[] = [$cursor->format('M'), $cursor->year, $cursor->copy()->startOfMonth(), $cursor->copy()->endOfMonth(), 1];
+                $cursor->addMonth();
+            }
+        }
+        $runningFactor = $period === 'current_month' ? 1 : $today->day / $today->daysInMonth;
+        $runningTo = $period === 'current_month' ? $today->copy()->endOfMonth() : $today->copy();
+        $months[] = [$today->format('M'), $today->year, $today->copy()->startOfMonth(), $runningTo, $runningFactor];
+
+        $totalTarget = 0.0;
+        $totalAchievement = 0.0;
+        $rowCount = 0;
+
+        foreach ($months as [$monthName, $year, $from, $to, $factor]) {
+            $rows = SalesTargetCustomers::where('month', $monthName)->where('year', $year)
+                ->where(function ($query) use ($request) {
+                    $this->applyDealerTargetFilters($query, $request);
+                })
+                ->get(['id', 'customer_id', 'customer_code', 'type', 'target']);
+            if ($rows->isEmpty()) {
+                continue;
+            }
+
+            // same rule as the list: primary rows with a code use SAP (bill to code), the rest use primary sales of the customer
+            $isSap = fn ($row) => $row->customer_code && strtolower((string) $row->type) === 'primary';
+            $codeKey = fn ($code) => strtoupper(trim((string) $code));
+
+            $sapCodes = $rows->filter($isSap)->pluck('customer_code')->map($codeKey)->unique()->values();
+            $sapByCode = $sapCodes->isEmpty() ? collect() : DB::table('sap_primary_sales')
+                ->whereIn('bill_to_code', $sapCodes)
+                ->whereBetween('posting_date', [$from->toDateString(), $to->toDateString()])
+                ->groupBy('bill_to_code')
+                ->selectRaw('bill_to_code, SUM(value_after_discount) as total')
+                ->pluck('total', 'bill_to_code')
+                ->mapWithKeys(fn ($total, $code) => [$codeKey($code) => (float) $total]);
+
+            $customerIds = $rows->reject($isSap)->pluck('customer_id')->filter()->unique()->values();
+            $primaryByCustomer = $customerIds->isEmpty() ? collect() : PrimarySales::whereIn('customer_id', $customerIds)
+                ->where('invoice_date', '>=', $from->toDateString())
+                ->where('invoice_date', '<=', $to->toDateString())
+                ->groupBy('customer_id')
+                ->selectRaw('customer_id, SUM(net_amount) as total')
+                ->pluck('total', 'customer_id');
+
+            foreach ($rows as $row) {
+                $value = $isSap($row)
+                    ? ($sapByCode[$codeKey($row->customer_code)] ?? 0)
+                    : ($primaryByCustomer[$row->customer_id] ?? 0);
+                $totalAchievement += (float) $value / 100000;
+                $totalTarget += (float) $row->target * $factor;
+                $rowCount++;
+            }
+        }
+
+        $first = $months[0][2];
+        $last = end($months)[3];
+
+        return response()->json([
+            'period' => $period,
+            'label' => $first->format('d M Y') . ' - ' . $last->format('d M Y'),
+            'target' => round($totalTarget, 2),
+            'achievement' => round($totalAchievement, 2),
+            'achievement_percent' => $totalTarget > 0 ? round($totalAchievement * 100 / $totalTarget, 2) : 0,
+            'rows' => $rowCount,
+        ]);
+    }
+
+    /** Branch / dealer / division / type filters of the dealer target list (no month / year). */
+    private function applyDealerTargetFilters($query, Request $request): void
+    {
+        if (auth()->user()->hasRole('Customer Dealer')) {
+            $query->where('customer_id', auth()->user()->customerid);
+        }
+        if ($request->branch_id) {
+            $query->whereIn('customer_id', User::where('branch_id', $request->branch_id)->pluck('id'));
+        }
+        if ($request->customer_id) {
+            $query->where('customer_id', $request->customer_id);
+        }
+        if ($request->division) {
+            $query->whereIn('customer_id', User::where('division_id', $request->division)->pluck('id'));
+        }
+        if ($request->type) {
+            $query->where('type', $request->type);
+        }
+    }
+
     public function sales_target_dealers_download(Request $request)
     {
         if ($request->export_branch) {

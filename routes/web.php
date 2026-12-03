@@ -522,6 +522,7 @@ Route::group(['middleware' => ['auth']], function () {
     // Target achievement distributed dealer wise
     Route::get('sales_dealer/target_dealers', [SalesTargetUsersController::class, 'sales_target_dealers'])->name('sales_dealer.target_dealers');
     Route::post('sales_dealer/target_achievement/list', [SalesTargetUsersController::class, 'sales_dealers_target_achievement'])->name('sales_dealer.target_achievement');
+    Route::post('sales_dealer/target_achievement/summary', [SalesTargetUsersController::class, 'sales_dealers_target_summary'])->name('sales_dealer.target_summary');
     Route::any('sales_dealer/target_dealers/download', [SalesTargetUsersController::class, 'sales_target_dealers_download'])->name('sales_dealer.target_dealers.download');
     Route::any('sales-target-dealers-template', [SalesTargetUsersController::class, 'sales_dealers_target_template'])->name('sales_dealer.target_dealers.template');
     Route::get('sales-target-dealer/{id}', [SalesTargetUsersController::class, 'update_target_dealer_modal'])->name('sales-target-dealer');
