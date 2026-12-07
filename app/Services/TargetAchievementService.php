@@ -212,6 +212,26 @@ class TargetAchievementService
         return $executives;
     }
 
+    /** Normalised distributor codes (see normCode) handled by any of the given users. */
+    public function primaryCodesForUsers(array $userIds): array
+    {
+        $ids = array_flip(array_map('intval', $userIds));
+        $codes = [];
+        foreach ($this->primaryExecutivesByCode() as $code => $executives) {
+            if ((string) $code !== '' && array_intersect_key($executives, $ids)) {
+                $codes[] = (string) $code;
+            }
+        }
+
+        return $codes;
+    }
+
+    /** SQL expression of sap_primary_sales.bill_to_code normalised the same way as normCode(). */
+    public static function normCodeSql(string $column = 'bill_to_code'): string
+    {
+        return "TRIM(LEADING '0' FROM LOWER(TRIM({$column})))";
+    }
+
     /** [user_id => number of primary customers (master_distributors) assigned to the user]. */
     public function assignedDistributorCounts(): array
     {

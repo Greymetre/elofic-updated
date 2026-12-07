@@ -794,6 +794,103 @@ class DashboardController extends Controller
         }
     }
 
+    /**
+     * Home card "MTD Target Vs Achievement" (primary) of the logged-in user and the user's team:
+     * SAP primary sales of the distributors assigned to them against their primary target of this month.
+     */
+    public function primaryTargetAchievement(Request $request)
+    {
+        try {
+            $today = Carbon::today();
+            $monthStart = $today->copy()->startOfMonth()->toDateString();
+            $scopeIds = array_values(array_unique(array_map('intval', getUsersReportingToAuth($request->user()->id))));
+            $service = new TargetAchievementService;
+            $codes = $service->primaryCodesForUsers($scopeIds);
+
+            $mtd = (object) ['qty' => 0, 'value' => 0, 'customers' => 0];
+            $todayStats = (object) ['qty' => 0, 'value' => 0];
+            if (!empty($codes) && \Schema::hasTable('sap_primary_sales')) {
+                $base = DB::table('sap_primary_sales')
+                    ->whereIn(DB::raw(TargetAchievementService::normCodeSql('bill_to_code')), $codes)
+                    ->whereBetween('posting_date', [$monthStart, $today->toDateString()]);
+                $mtd = (clone $base)
+                    ->selectRaw('COALESCE(SUM(quantity), 0) as qty, COALESCE(SUM(value_after_discount), 0) as value, COUNT(DISTINCT bill_to_code) as customers')
+                    ->first();
+                $todayStats = (clone $base)
+                    ->whereDate('posting_date', $today->toDateString())
+                    ->selectRaw('COALESCE(SUM(quantity), 0) as qty, COALESCE(SUM(value_after_discount), 0) as value')
+                    ->first();
+            }
+
+            $target = $this->primaryTeamTarget($scopeIds, $today);
+            $achieved = (float) $mtd->value;
+
+            return response()->json([
+                'status' => 'success',
+                'data' => [
+                    'month' => $today->format('M'),
+                    'year' => (int) $today->year,
+                    'unique_customers' => (int) $mtd->customers,
+                    'achieved_value' => $achieved,
+                    'target_value' => $target,
+                    'achievement_percentage' => $target > 0 ? round(($achieved / $target) * 100, 2) : 0,
+                    'today_quantity' => (float) $todayStats->qty,
+                    'today_value' => (float) $todayStats->value,
+                    'mtd_quantity' => (float) $mtd->qty,
+                    'mtd_value' => $achieved,
+                ],
+            ], $this->successStatus);
+        } catch (\Throwable $exception) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $exception->getMessage(),
+            ], $this->internalError);
+        }
+    }
+
+    /**
+     * Primary target (rupees) of this month for a team. A manager's target already covers the team below,
+     * so only the top-most target holders are added (a user is skipped when anyone above in the team has one).
+     */
+    private function primaryTeamTarget(array $scopeIds, Carbon $month): float
+    {
+        if (empty($scopeIds) || !\Schema::hasTable('salestargetusers')) {
+            return 0.0;
+        }
+        $targets = DB::table('salestargetusers')
+            ->whereIn('user_id', $scopeIds)
+            ->whereRaw("LOWER(TRIM(type)) = 'primary'")
+            ->where('month', $month->format('M'))
+            ->where('year', $month->year)
+            ->groupBy('user_id')
+            ->selectRaw('user_id, SUM(target) as total')
+            ->pluck('total', 'user_id');
+        if ($targets->isEmpty()) {
+            return 0.0;
+        }
+
+        $parents = DB::table('users')->whereNotNull('reportingid')->pluck('reportingid', 'id');
+        $total = 0.0;
+        foreach ($targets as $userId => $amount) {
+            $seen = [(int) $userId => true];
+            $parent = (int) ($parents[$userId] ?? 0);
+            $covered = false;
+            while ($parent > 0 && !isset($seen[$parent])) {
+                if (isset($targets[$parent])) {
+                    $covered = true;
+                    break;
+                }
+                $seen[$parent] = true;
+                $parent = (int) ($parents[$parent] ?? 0);
+            }
+            if (!$covered) {
+                $total += (float) $amount * 100000;
+            }
+        }
+
+        return $total;
+    }
+
     public function promotionalPerformance(Request $request)
     {
         try {
