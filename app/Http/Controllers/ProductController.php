@@ -30,6 +30,11 @@ use App\Models\Branch;
 use App\Models\BranchStock;
 use Excel;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use App\Console\Commands\SyncProducts;
+use App\Services\ProductSyncStatus;
+use Carbon\Carbon;
 
 class ProductController extends Controller
 {
@@ -46,10 +51,61 @@ class ProductController extends Controller
         $categories = Category::where('active', 'Y')->get();
         $subCategories = Subcategory::where('active', 'Y')->get();
         if(!isCustomerUser()){
-            return view('products.index', compact('categories', 'subCategories'));
+            $syncStatus = $this->productSyncStatusForView();
+            return view('products.index', compact('categories', 'subCategories', 'syncStatus'));
         }else{
             return view('products.dealer_product', compact('categories', 'subCategories'));
         }
+    }
+
+    /** CRM "Sync Now" button: runs sync:products right away and returns the new last-sync info. */
+    public function syncNow(Request $request)
+    {
+        abort_if(Gate::denies('product_upload'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+        if (Cache::has(SyncProducts::RUNNING_KEY)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Product sync is already running. Please wait a few minutes and refresh.',
+                'sync' => $this->productSyncStatusForView(),
+            ]);
+        }
+
+        // ~1800 products: can take a minute or two, so do not let PHP or a closed tab cut it off.
+        @set_time_limit(0);
+        @ignore_user_abort(true);
+
+        $exitCode = Artisan::call('sync:products', ['--by' => Auth::user()->name ?? 'CRM user']);
+        $sync = $this->productSyncStatusForView();
+
+        if ($exitCode === 0) {
+            $run = $sync['last_run'];
+            return response()->json([
+                'status' => 'success',
+                'message' => "Products synced: {$run['received']} received, {$run['created']} new, {$run['updated']} updated.",
+                'sync' => $sync,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Product sync failed: ' . ($sync['last_run']['message'] ?? trim(Artisan::output())),
+            'sync' => $sync,
+        ]);
+    }
+
+    /** Last run / last success with display-ready time strings. */
+    private function productSyncStatusForView(): array
+    {
+        $status = ProductSyncStatus::get();
+        foreach (['last_run', 'last_success'] as $key) {
+            if (!empty($status[$key]['at'])) {
+                $at = Carbon::parse($status[$key]['at'])->timezone(config('app.timezone'));
+                $status[$key]['at_display'] = $at->format('d M Y, h:i A');
+                $status[$key]['ago'] = $at->diffForHumans();
+            }
+        }
+        return $status;
     }
 
     public function productList(ProductDataTable $dataTable, Request $request)

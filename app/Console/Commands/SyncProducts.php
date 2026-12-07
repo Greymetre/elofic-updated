@@ -3,18 +3,48 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\Product;
 use App\Models\ProductDetails;
 use App\Models\Subcategory;
+use App\Services\ProductSyncStatus;
 
 class SyncProducts extends Command
 {
-    protected $signature = 'sync:products';
+    /** Cache key held while a sync runs, so the scheduler and the CRM button never run it twice at once. */
+    public const RUNNING_KEY = 'product-sync-running';
+
+    protected $signature = 'sync:products {--by= : Who started the run (shown in the CRM); empty = Scheduler}';
     protected $description = 'Sync products from external API';
 
     public function handle()
+    {
+        if (!Cache::add(self::RUNNING_KEY, now()->toIso8601String(), now()->addMinutes(30))) {
+            $this->warn('Product sync is already running.');
+            return self::FAILURE;
+        }
+
+        $by = $this->option('by') ?: 'Scheduler';
+
+        try {
+            $result = $this->syncProducts();
+            ProductSyncStatus::record($result + ['status' => 'success', 'at' => now()->toIso8601String(), 'by' => $by]);
+            $this->info("Product sync completed: received {$result['received']}, created {$result['created']}, updated {$result['updated']}, unchanged {$result['unchanged']}");
+            return self::SUCCESS;
+        } catch (\Throwable $e) {
+            Log::channel('product_sync')->error('Product sync failed', ['error' => $e->getMessage()]);
+            ProductSyncStatus::record(['status' => 'failed', 'at' => now()->toIso8601String(), 'by' => $by, 'message' => $e->getMessage()]);
+            $this->error('Product sync failed: ' . $e->getMessage());
+            return self::FAILURE;
+        } finally {
+            Cache::forget(self::RUNNING_KEY);
+        }
+    }
+
+    /** Pull the catalogue and upsert products; returns the counts. Throws if the API cannot be read. */
+    private function syncProducts(): array
     {
         $created = 0;
         $updated = 0;
@@ -23,16 +53,19 @@ class SyncProducts extends Command
         // Products without a segment are mapped to the "All" segment so the app can show/filter them.
         $defaultSubcategoryId = Subcategory::where('subcategory_name', 'All')->where('active', 'Y')->value('id');
 
-        $response = Http::get('http://103.25.175.214:9297/api/catelogdata');
+        $response = Http::timeout(120)->get('http://103.25.175.214:9297/api/catelogdata');
 
         if (!$response->successful()) {
             Log::channel('product_sync')->error('Product sync API failed', [
                 'status' => $response->status(),
             ]);
-            return;
+            throw new \RuntimeException('Catalogue API returned HTTP ' . $response->status());
         }
 
-        $products = $response->json()['data']; // adjust if nested
+        $products = $response->json()['data'] ?? null;
+        if (!is_array($products)) {
+            throw new \RuntimeException('Catalogue API response has no data list');
+        }
 
         foreach ($products as $item) {
 
@@ -126,13 +159,16 @@ class SyncProducts extends Command
             // }
         }
 
-            Log::channel('product_sync')->info('Product sync completed', [
-                'received' => count($products),
-                'created' => $created,
-                'updated' => $updated,
-                'unchanged' => $unchanged,
-            ]);
-        }
+        $result = [
+            'received' => count($products),
+            'created' => $created,
+            'updated' => $updated,
+            'unchanged' => $unchanged,
+        ];
+        Log::channel('product_sync')->info('Product sync completed', $result);
+
+        return $result;
+    }
 
     /** Parse the API entry_date (e.g. "2025-07-28 22:38:51"); null for empty / zero / invalid values. */
     private function parseEntryDate($value): ?\Carbon\Carbon

@@ -91,6 +91,38 @@
           </h4>
         </div>
         <div class="card-body">
+          @php
+            $lastSuccess = $syncStatus['last_success'] ?? null;
+            $lastRun = $syncStatus['last_run'] ?? null;
+            $lastFailed = ($lastRun['status'] ?? null) === 'failed';
+          @endphp
+          <div id="productSyncBar" class="d-flex flex-wrap align-items-center justify-content-between px-3 py-2 mb-3" style="background:#f4f7fb;border:1px solid #dde5f0;border-radius:6px;">
+            <div>
+              <i class="material-icons align-middle" style="font-size:20px;color:#3f6fb5;">sync</i>
+              <strong class="align-middle">Product Sync (SAP Catalogue)</strong>
+              <div class="mt-1" style="font-size:13px;">
+                Last synced:
+                <strong id="syncLastAt">{{ $lastSuccess['at_display'] ?? 'Never' }}</strong>
+                <span id="syncLastAgo" class="text-muted">{{ !empty($lastSuccess['ago']) ? '(' . $lastSuccess['ago'] . ')' : '' }}</span>
+                <span id="syncLastInfo" class="text-muted">
+                  @if($lastSuccess)
+                    &middot; {{ $lastSuccess['received'] ?? 0 }} received, {{ $lastSuccess['created'] ?? 0 }} new, {{ $lastSuccess['updated'] ?? 0 }} updated
+                    @if(!empty($lastSuccess['by'])) &middot; by {{ $lastSuccess['by'] }} @endif
+                  @endif
+                </span>
+              </div>
+              <div id="syncLastError" class="text-danger mt-1" style="font-size:13px;{{ $lastFailed ? '' : 'display:none;' }}">
+                @if($lastFailed)
+                  Last attempt failed on {{ $lastRun['at_display'] ?? '' }}: {{ $lastRun['message'] ?? 'Unknown error' }}
+                @endif
+              </div>
+            </div>
+            @if(auth()->user()->can(['product_upload']))
+            <button type="button" id="productSyncBtn" class="btn btn-theme btn-sm m-0" title="Pull latest products from SAP now">
+              <i class="material-icons">sync</i> <span class="btn-label">Sync Now</span>
+            </button>
+            @endif
+          </div>
           @if(count($errors) > 0)
           <div class="alert alert-danger">
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
@@ -309,6 +341,51 @@
 
       $('#npd').change(function() {
         table.draw();
+      });
+
+      function showSyncAlert(ok, msg) {
+        $('.message').empty().text(msg);
+        $('.alert').removeClass('alert-success alert-danger').addClass(ok ? 'alert-success' : 'alert-danger').show();
+      }
+
+      function renderSyncStatus(sync) {
+        var s = sync && sync.last_success, r = sync && sync.last_run;
+        $('#syncLastAt').text(s ? s.at_display : 'Never');
+        $('#syncLastAgo').text(s && s.ago ? '(' + s.ago + ')' : '');
+        $('#syncLastInfo').text(s ? ' · ' + (s.received || 0) + ' received, ' + (s.created || 0) + ' new, ' + (s.updated || 0) + ' updated' + (s.by ? ' · by ' + s.by : '') : '');
+        if (r && r.status === 'failed') {
+          $('#syncLastError').text('Last attempt failed on ' + r.at_display + ': ' + (r.message || 'Unknown error')).show();
+        } else {
+          $('#syncLastError').hide();
+        }
+      }
+
+      $('#productSyncBtn').on('click', function() {
+        var $btn = $(this);
+        if (!confirm('Sync products from SAP now? It can take 1-2 minutes.')) {
+          return false;
+        }
+        $btn.prop('disabled', true).find('.btn-label').text('Syncing...');
+        $.ajax({
+          url: "{{ route('products.sync') }}",
+          type: 'POST',
+          data: { _token: token },
+          timeout: 600000,
+          success: function(data) {
+            renderSyncStatus(data.sync);
+            showSyncAlert(data.status == 'success', data.message);
+            if (data.status == 'success') {
+              table.draw(false);
+            }
+          },
+          error: function(xhr) {
+            var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Sync request did not finish. The sync may still be running on the server; refresh the page in a few minutes to see the last sync time.';
+            showSyncAlert(false, msg);
+          },
+          complete: function() {
+            $btn.prop('disabled', false).find('.btn-label').text('Sync Now');
+          }
+        });
       });
 
       $('body').on('change', '.npdToggle', function() {
