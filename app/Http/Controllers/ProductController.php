@@ -80,9 +80,13 @@ class ProductController extends Controller
 
         if ($exitCode === 0) {
             $run = $sync['last_run'];
+            $segments = collect($run['segments'] ?? [])->map(fn ($count, $segment) => "$segment $count")->implode(', ');
+            $unmapped = implode(', ', array_keys($run['unmapped_groups'] ?? []));
             return response()->json([
                 'status' => 'success',
-                'message' => "Products synced: {$run['received']} received, {$run['created']} new, {$run['updated']} updated.",
+                'message' => "Products synced: {$run['received']} received, {$run['created']} new, {$run['updated']} updated."
+                    . ($segments ? " Segments: $segments." : '')
+                    . ($unmapped ? " No active segment for $unmapped, so those products are in All." : ''),
                 'sync' => $sync,
             ]);
         }

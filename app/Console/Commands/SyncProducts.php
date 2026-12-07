@@ -52,6 +52,9 @@ class SyncProducts extends Command
 
         // Products without a segment are mapped to the "All" segment so the app can show/filter them.
         $defaultSubcategoryId = Subcategory::where('subcategory_name', 'All')->where('active', 'Y')->value('id');
+        $segmentIds = $this->activeSegmentsByCode();
+        $segmentCounts = [];   // segment label => products placed there this run
+        $unmappedGroups = [];  // mat_group with no active segment => product count
 
         $response = Http::timeout(120)->get('http://103.25.175.214:9297/api/catelogdata');
 
@@ -98,8 +101,20 @@ class SyncProducts extends Command
                 'active' => "Y"
             ]);
 
-            if (empty($product->subcategory_id) && $defaultSubcategoryId) {
+            // 🔹 SEGMENT from mat_group (matched on segment sap_code / name). SAP is the source of truth,
+            // so this overwrites the segment every run. Blank mat_group, or no ACTIVE segment for it
+            // (inactive segments are hidden in the app), puts the product in "All". Never creates segments.
+            $matGroup = strtoupper(trim((string) ($item['mat_group'] ?? '')));
+            $segmentId = ($matGroup !== '' && isset($segmentIds[$matGroup])) ? $segmentIds[$matGroup] : null;
+            if ($segmentId) {
+                $product->subcategory_id = $segmentId;
+                $segmentCounts[$matGroup] = ($segmentCounts[$matGroup] ?? 0) + 1;
+            } elseif ($defaultSubcategoryId) {
                 $product->subcategory_id = $defaultSubcategoryId;
+                $segmentCounts['All'] = ($segmentCounts['All'] ?? 0) + 1;
+                if ($matGroup !== '') {
+                    $unmappedGroups[$matGroup] = ($unmappedGroups[$matGroup] ?? 0) + 1;
+                }
             }
 
             $productChanges = array_keys($product->getDirty());
@@ -167,7 +182,38 @@ class SyncProducts extends Command
         ];
         Log::channel('product_sync')->info('Product sync completed', $result);
 
-        return $result;
+        arsort($segmentCounts);
+        Log::channel('product_sync')->info('Product sync segments', [
+            'by_segment' => $segmentCounts,
+            'mat_group_without_active_segment' => $unmappedGroups, // these went to "All"
+        ]);
+
+        return $result + ['segments' => $segmentCounts, 'unmapped_groups' => $unmappedGroups];
+    }
+
+    /**
+     * Active segments (except "All") keyed by upper-cased sap_code and name, so "PV" finds the
+     * segment whose sap_code is PV even after it is renamed to e.g. "Passenger Vehicle" in the CRM.
+     * sap_code wins over a name clash.
+     */
+    private function activeSegmentsByCode(): array
+    {
+        $byName = [];
+        $byCode = [];
+        foreach (Subcategory::where('active', 'Y')->get(['id', 'subcategory_name', 'sap_code']) as $segment) {
+            $name = strtoupper(trim((string) $segment->subcategory_name));
+            if ($name === 'ALL') {
+                continue;
+            }
+            if ($name !== '') {
+                $byName[$name] = $segment->id;
+            }
+            $code = strtoupper(trim((string) $segment->sap_code));
+            if ($code !== '') {
+                $byCode[$code] = $segment->id;
+            }
+        }
+        return $byCode + $byName;
     }
 
     /** Parse the API entry_date (e.g. "2025-07-28 22:38:51"); null for empty / zero / invalid values. */
