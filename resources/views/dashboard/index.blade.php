@@ -206,7 +206,11 @@
         .ef-hero.green p, .ef-hero.green .ef-hero-stat span { color: #bbf7d0; }
         .ef-badge.green { color: #15803d; background: #f0fdf4; }
         .ef-tcard { display: flex; flex-direction: column; }
-        .ef-tsum { margin-top: auto; padding-top: 14px; }
+        .ef-tsum { margin-bottom: 14px; }
+        .ef-tsum-sub { font-size: 10px; font-weight: 600; color: var(--txt3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ef-tcard .ef-canvas { flex: 1 1 auto; height: auto; min-height: 190px; }
+        .ef-tcard .ef-canvas canvas { position: absolute; inset: 0; }
+        @media (max-width: 640px) { .ef-tsum-grid { grid-template-columns: 1fr; } }
         .ef-tsum-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
         .ef-tsum-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-width: 0; }
         .ef-tsum-label { font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase; white-space: nowrap; }
@@ -584,9 +588,6 @@
                     <div class="ef-stack">
                         <div class="ef-card ef-chart ef-tcard ef-reveal" style="--d:.12s">
                             <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#f0fdf4;color:#16a34a;"><i class="ti ti-target"></i></span><span>Sales vs target<small>Month-wise achievement against target</small></span></span><span class="ef-badge green" data-badge></span></div>
-                            <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#4ade80,#15803d);"></span>Achievement</span><span class="ef-legitem"><span class="ef-legsq" style="background:#e2e8f0;border:1px solid #cbd5e1;"></span>Target</span></div>
-                            <div class="ef-empty" data-empty="prTarget">No primary sales or target found for this period</div>
-                            <div class="ef-canvas"><canvas id="prTarget"></canvas></div>
                             <div class="ef-tsum" id="prTargetSum">
                                 <div class="ef-tsum-grid">
                                     <div class="ef-tsum-item"><div class="ef-tsum-label">Total target</div><div class="ef-tsum-val" data-pr-tsum="target">-</div></div>
@@ -596,9 +597,19 @@
                                 <div class="ef-tsum-bar"><div class="ef-tsum-fill" data-pr-tsum="fill"></div></div>
                                 <div class="ef-tsum-note" data-pr-tsum="note"></div>
                             </div>
+                            <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#4ade80,#15803d);"></span>Achievement</span><span class="ef-legitem"><span class="ef-legsq" style="background:#e2e8f0;border:1px solid #cbd5e1;"></span>Target</span></div>
+                            <div class="ef-empty" data-empty="prTarget">No primary sales or target found for this period</div>
+                            <div class="ef-canvas"><canvas id="prTarget"></canvas></div>
                         </div>
-                        <div class="ef-card ef-chart ef-reveal" style="--d:.19s">
+                        <div class="ef-card ef-chart ef-tcard ef-reveal" style="--d:.19s">
                             <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#ecfdf5;color:#059669;"><i class="ti ti-chart-line"></i></span><span>Total sales trend<small>Primary net value over the period</small></span></span><span class="ef-badge green" data-badge></span></div>
+                            <div class="ef-tsum" id="prTrendSum">
+                                <div class="ef-tsum-grid">
+                                    <div class="ef-tsum-item ach"><div class="ef-tsum-label">Total sales</div><div class="ef-tsum-val" data-pr-trsum="total">-</div><div class="ef-tsum-sub" data-pr-trsum="months"></div></div>
+                                    <div class="ef-tsum-item"><div class="ef-tsum-label">Monthly average</div><div class="ef-tsum-val" data-pr-trsum="avg">-</div><div class="ef-tsum-sub">Per month in period</div></div>
+                                    <div class="ef-tsum-item"><div class="ef-tsum-label">Best month</div><div class="ef-tsum-val" data-pr-trsum="best">-</div><div class="ef-tsum-sub" data-pr-trsum="bestLabel"></div></div>
+                                </div>
+                            </div>
                             <div class="ef-empty" data-empty="prTrend">No primary sales trend found for this period</div>
                             <div class="ef-canvas"><canvas id="prTrend"></canvas></div>
                         </div>
@@ -2084,6 +2095,16 @@
                 }));
 
                 const trend = data.charts.salesTrend || [];
+                // totals shown above the trend chart
+                const trTotal = trend.reduce((sum, r) => sum + Number(r.value || 0), 0);
+                const trBest = trend.reduce((best, r) => (!best || Number(r.value || 0) > Number(best.value || 0)) ? r : best, null);
+                const tr = key => document.querySelector(`[data-pr-trsum="${key}"]`);
+                document.getElementById('prTrendSum').style.display = hasValues(trend) ? 'block' : 'none';
+                countUp(tr('total'), trTotal, money);
+                countUp(tr('avg'), trend.length ? trTotal / trend.length : 0, money);
+                countUp(tr('best'), trBest ? trBest.value : 0, money);
+                tr('months').textContent = trend.length + (trend.length === 1 ? ' month' : ' months');
+                tr('bestLabel').textContent = trBest ? trBest.label : '';
                 if (!empty('prTrend', trend)) {
                     if (trend.length < 3) {
                         bar('prTrend', trend.map(r => r.label), [{ label: 'Sales', data: trend.map(r => crore(r.value)), backgroundColor: grad('#6ee7b7', '#059669'), borderRadius: 8, borderSkipped: false, maxBarThickness: 46 }], scaledChartOptions('Cr', 'x'));
