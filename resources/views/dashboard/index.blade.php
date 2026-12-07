@@ -205,6 +205,16 @@
         .ef-hero.green { background: linear-gradient(120deg, #0b3b2a 0%, #166534 45%, #22a35a 100%); }
         .ef-hero.green p, .ef-hero.green .ef-hero-stat span { color: #bbf7d0; }
         .ef-badge.green { color: #15803d; background: #f0fdf4; }
+        .ef-tcard { display: flex; flex-direction: column; }
+        .ef-tsum { margin-top: auto; padding-top: 14px; }
+        .ef-tsum-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .ef-tsum-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+        .ef-tsum-label { font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase; white-space: nowrap; }
+        .ef-tsum-val { font-size: 18px; font-weight: 700; color: var(--txt1); margin-top: 4px; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ef-tsum-item.ach .ef-tsum-val { color: #15803d; }
+        .ef-tsum-bar { height: 6px; border-radius: 6px; background: var(--surface3); margin-top: 12px; overflow: hidden; }
+        .ef-tsum-fill { height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #86efac, #16a34a); transition: width 1s cubic-bezier(.2,.7,.2,1); }
+        .ef-tsum-note { font-size: 10px; font-weight: 600; color: var(--txt3); margin-top: 6px; }
         .ef-lb.green .ef-lbfill { background: linear-gradient(90deg, #86efac, #16a34a); }
         .ef-lb.green .ef-lbval { color: #15803d; }
         .ef-hero.purple { background: linear-gradient(120deg, #2e1065 0%, #5b21b6 45%, #8b5cf6 100%); }
@@ -572,11 +582,20 @@
                         <div class="ef-lb green" id="prTop"></div>
                     </div>
                     <div class="ef-stack">
-                        <div class="ef-card ef-chart ef-reveal" style="--d:.12s">
+                        <div class="ef-card ef-chart ef-tcard ef-reveal" style="--d:.12s">
                             <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#f0fdf4;color:#16a34a;"><i class="ti ti-target"></i></span><span>Sales vs target<small>Month-wise achievement against target</small></span></span><span class="ef-badge green" data-badge></span></div>
                             <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#4ade80,#15803d);"></span>Achievement</span><span class="ef-legitem"><span class="ef-legsq" style="background:#e2e8f0;border:1px solid #cbd5e1;"></span>Target</span></div>
                             <div class="ef-empty" data-empty="prTarget">No primary sales or target found for this period</div>
                             <div class="ef-canvas"><canvas id="prTarget"></canvas></div>
+                            <div class="ef-tsum" id="prTargetSum">
+                                <div class="ef-tsum-grid">
+                                    <div class="ef-tsum-item"><div class="ef-tsum-label">Total target</div><div class="ef-tsum-val" data-pr-tsum="target">-</div></div>
+                                    <div class="ef-tsum-item ach"><div class="ef-tsum-label">Total achievement</div><div class="ef-tsum-val" data-pr-tsum="achievement">-</div></div>
+                                    <div class="ef-tsum-item"><div class="ef-tsum-label">Achieved</div><div class="ef-tsum-val" data-pr-tsum="percent">-</div></div>
+                                </div>
+                                <div class="ef-tsum-bar"><div class="ef-tsum-fill" data-pr-tsum="fill"></div></div>
+                                <div class="ef-tsum-note" data-pr-tsum="note"></div>
+                            </div>
                         </div>
                         <div class="ef-card ef-chart ef-reveal" style="--d:.19s">
                             <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#ecfdf5;color:#059669;"><i class="ti ti-chart-line"></i></span><span>Total sales trend<small>Primary net value over the period</small></span></span><span class="ef-badge green" data-badge></span></div>
@@ -2041,6 +2060,19 @@
                 countUp(document.querySelector('[data-pr-hero="states"]'), topInfo.states, compact);
 
                 const targetRows = data.charts.salesVsTarget || [];
+                // totals shown under the chart: sum of the same month-wise rows the chart plots
+                const tsumTarget = targetRows.reduce((sum, r) => sum + Number(r.target || 0), 0);
+                const tsumAch = targetRows.reduce((sum, r) => sum + Number(r.achievement || 0), 0);
+                const tsumPct = tsumTarget > 0 ? tsumAch / tsumTarget * 100 : 0;
+                const ts = key => document.querySelector(`[data-pr-tsum="${key}"]`);
+                document.getElementById('prTargetSum').style.display = hasValues(targetRows, ['achievement', 'target']) ? 'block' : 'none';
+                countUp(ts('target'), tsumTarget, money);
+                countUp(ts('achievement'), tsumAch, money);
+                ts('percent').textContent = tsumTarget > 0 ? tsumPct.toFixed(1).replace(/\.0$/, '') + '%' : '-';
+                ts('fill').style.width = Math.min(tsumPct, 100) + '%';
+                ts('note').textContent = tsumTarget <= 0 ? 'No target set for this period'
+                    : tsumAch >= tsumTarget ? money(tsumAch - tsumTarget) + ' above target'
+                    : money(tsumTarget - tsumAch) + ' to reach target';
                 if (!empty('prTarget', targetRows, ['achievement', 'target'])) bar('prTarget', targetRows.map(r => r.label), [
                     { label: 'Achievement', data: targetRows.map(r => lakh(r.achievement)), backgroundColor: grad('#4ade80', '#15803d'), borderRadius: 6, borderSkipped: false, maxBarThickness: 26, categoryPercentage: .6, barPercentage: .85 },
                     { label: 'Target', data: targetRows.map(r => lakh(r.target)), backgroundColor: '#e2e8f0', hoverBackgroundColor: '#cbd5e1', borderRadius: 6, borderSkipped: false, maxBarThickness: 26, categoryPercentage: .6, barPercentage: .85 }
