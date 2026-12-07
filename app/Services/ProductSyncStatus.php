@@ -17,7 +17,7 @@ class ProductSyncStatus
         return storage_path('app/product-sync-status.json');
     }
 
-    /** Save one run. $run: status (success|failed), at, by, received, created, updated, unchanged, message. */
+    /** Save one run. $run: status (success|failed), at, by (SyncProducts::SCHEDULER for cron), received, created, updated, unchanged, message. */
     public static function record(array $run): void
     {
         $data = self::read();
@@ -25,6 +25,8 @@ class ProductSyncStatus
         if (($run['status'] ?? null) === 'success') {
             $data['last_success'] = $run;
         }
+        $isScheduled = ($run['by'] ?? null) === \App\Console\Commands\SyncProducts::SCHEDULER;
+        $data[$isScheduled ? 'last_scheduled' : 'last_manual'] = $run;
         File::put(self::path(), json_encode($data, JSON_PRETTY_PRINT));
     }
 
@@ -42,6 +44,8 @@ class ProductSyncStatus
         return [
             'last_run' => $data['last_run'] ?? null,
             'last_success' => $data['last_success'] ?? null,
+            'last_scheduled' => $data['last_scheduled'] ?? null, // last cron run (success or failed)
+            'last_manual' => $data['last_manual'] ?? null,       // last "Sync Now" / manual artisan run
         ];
     }
 

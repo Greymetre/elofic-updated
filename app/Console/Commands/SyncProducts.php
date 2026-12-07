@@ -16,6 +16,12 @@ class SyncProducts extends Command
     /** Cache key held while a sync runs, so the scheduler and the CRM button never run it twice at once. */
     public const RUNNING_KEY = 'product-sync-running';
 
+    /** Hours (Asia/Kolkata) the scheduler runs this; Kernel and the CRM "next auto sync" both read it. */
+    public const SCHEDULE_HOURS = [0, 12];
+
+    /** --by value the scheduler uses (no --by given). */
+    public const SCHEDULER = 'Scheduler';
+
     protected $signature = 'sync:products {--by= : Who started the run (shown in the CRM); empty = Scheduler}';
     protected $description = 'Sync products from external API';
 
@@ -26,7 +32,7 @@ class SyncProducts extends Command
             return self::FAILURE;
         }
 
-        $by = $this->option('by') ?: 'Scheduler';
+        $by = $this->option('by') ?: self::SCHEDULER;
 
         try {
             $result = $this->syncProducts();

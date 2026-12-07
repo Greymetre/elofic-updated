@@ -8,33 +8,16 @@
           </div>
           <h4 class="card-title ">{!! trans('panel.product.title_singular') !!} {!! trans('panel.global.list') !!}
             <span class="">
-              @php
-                $lastSuccess = $syncStatus['last_success'] ?? null;
-                $lastRun = $syncStatus['last_run'] ?? null;
-                $lastFailed = ($lastRun['status'] ?? null) === 'failed';
-              @endphp
               <div id="productSyncBar" class="d-flex flex-wrap align-items-center justify-content-between px-3 py-2 mt-2 mb-2" style="width:100%;background:#f4f7fb !important;border:1px solid #dde5f0;border-radius:6px;font-size:13px;font-weight:400;text-transform:none;line-height:1.6;letter-spacing:normal;color:#3c4858 !important;">
                 <div style="color:#3c4858 !important;">
                   <div style="font-size:14px;font-weight:600;color:#3c4858 !important;">
                     <i class="material-icons align-middle" style="font-size:20px;color:#3f6fb5 !important;">sync</i>
                     <span class="align-middle" style="color:#3c4858 !important;">Product Sync (SAP Catalogue)</span>
                   </div>
-                  <div style="color:#3c4858 !important;">
-                    <span style="color:#3c4858 !important;">Last synced:</span>
-                    <span id="syncLastAt" style="font-weight:600;color:#3c4858 !important;">{{ $lastSuccess['at_display'] ?? 'Never' }}</span>
-                    <span id="syncLastAgo" style="color:#6c757d !important;">{{ !empty($lastSuccess['ago']) ? '(' . $lastSuccess['ago'] . ')' : '' }}</span>
-                    <span id="syncLastInfo" style="color:#6c757d !important;">
-                      @if($lastSuccess)
-                        &middot; {{ $lastSuccess['received'] ?? 0 }} received, {{ $lastSuccess['created'] ?? 0 }} new, {{ $lastSuccess['updated'] ?? 0 }} updated
-                        @if(!empty($lastSuccess['by'])) &middot; by {{ $lastSuccess['by'] }} @endif
-                      @endif
-                    </span>
-                  </div>
-                  <div id="syncLastError" style="color:#e53935 !important;{{ $lastFailed ? '' : 'display:none;' }}">
-                    @if($lastFailed)
-                      Last attempt failed on {{ $lastRun['at_display'] ?? '' }}: {{ $lastRun['message'] ?? 'Unknown error' }}
-                    @endif
-                  </div>
+                  {{-- filled by renderSyncStatus() below, on load and after "Sync Now" --}}
+                  <div id="syncAutoLine" style="color:#3c4858 !important;"></div>
+                  <div id="syncManualLine" style="color:#3c4858 !important;"></div>
+                  <div id="syncWarnLine" style="color:#e53935 !important;display:none;"></div>
                 </div>
                 @if(auth()->user()->can(['product_upload']))
                 <button type="button" id="productSyncBtn" class="btn btn-theme btn-sm m-0" title="Pull latest products from SAP now">
@@ -350,17 +333,42 @@
         $('.alert').removeClass('alert-success alert-danger').addClass(ok ? 'alert-success' : 'alert-danger').show();
       }
 
+      function syncEsc(v) {
+        return $('<div>').text(v == null ? '' : String(v)).html();
+      }
+
+      // One run as HTML: bold time, "(x ago)", then counts or the failure message.
+      function syncRunHtml(run, showBy) {
+        var muted = 'color:#6c757d !important;';
+        var html = '<span style="font-weight:600;color:#3c4858 !important;">' + syncEsc(run.at_display) + '</span>'
+          + ' <span style="' + muted + '">(' + syncEsc(run.ago) + ')</span>';
+        if (run.status === 'failed') {
+          return html + ' <span style="color:#e53935 !important;">· FAILED: ' + syncEsc(run.message || 'Unknown error') + '</span>';
+        }
+        return html + ' <span style="' + muted + '">· ' + (run.received || 0) + ' received, ' + (run.created || 0) + ' new, '
+          + (run.updated || 0) + ' updated' + (showBy && run.by ? ' · by ' + syncEsc(run.by) : '') + '</span>';
+      }
+
       function renderSyncStatus(sync) {
-        var s = sync && sync.last_success, r = sync && sync.last_run;
-        $('#syncLastAt').text(s ? s.at_display : 'Never');
-        $('#syncLastAgo').text(s && s.ago ? '(' + s.ago + ')' : '');
-        $('#syncLastInfo').text(s ? ' · ' + (s.received || 0) + ' received, ' + (s.created || 0) + ' new, ' + (s.updated || 0) + ' updated' + (s.by ? ' · by ' + s.by : '') : '');
-        if (r && r.status === 'failed') {
-          $('#syncLastError').text('Last attempt failed on ' + r.at_display + ': ' + (r.message || 'Unknown error')).show();
+        sync = sync || {};
+        var label = '<span style="display:inline-block;min-width:150px;color:#3c4858 !important;">';
+        var auto = sync.last_scheduled, manual = sync.last_manual;
+
+        $('#syncAutoLine').html(label + 'Auto sync (cron):</span> '
+          + (auto ? syncRunHtml(auto, false) : '<span style="color:#6c757d !important;">No automatic sync yet</span>')
+          + ' <span style="color:#6c757d !important;">· Next: ' + syncEsc(sync.next_scheduled_display) + '</span>');
+
+        $('#syncManualLine').html(label + 'Manual sync:</span> '
+          + (manual ? syncRunHtml(manual, true) : '<span style="color:#6c757d !important;">—</span>'));
+
+        if (sync.scheduled_missed) {
+          $('#syncWarnLine').text('Auto sync did not run at its last scheduled time. Check the cron job in hPanel.').show();
         } else {
-          $('#syncLastError').hide();
+          $('#syncWarnLine').hide();
         }
       }
+
+      renderSyncStatus(@json($syncStatus));
 
       $('#productSyncBtn').on('click', function() {
         var $btn = $(this);

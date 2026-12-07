@@ -102,13 +102,28 @@ class ProductController extends Controller
     private function productSyncStatusForView(): array
     {
         $status = ProductSyncStatus::get();
-        foreach (['last_run', 'last_success'] as $key) {
+        foreach (['last_run', 'last_success', 'last_scheduled', 'last_manual'] as $key) {
             if (!empty($status[$key]['at'])) {
                 $at = Carbon::parse($status[$key]['at'])->timezone(config('app.timezone'));
                 $status[$key]['at_display'] = $at->format('d M Y, h:i A');
                 $status[$key]['ago'] = $at->diffForHumans();
             }
         }
+
+        // Next / most recent cron slot (SyncProducts::SCHEDULE_HOURS, Asia/Kolkata like the Kernel entry).
+        $now = Carbon::now('Asia/Kolkata');
+        $slots = collect([-1, 0, 1])->flatMap(fn ($day) => collect(SyncProducts::SCHEDULE_HOURS)
+            ->map(fn ($hour) => $now->copy()->startOfDay()->addDays($day)->setTime($hour, 0)))->sort()->values();
+        $next = $slots->first(fn ($slot) => $slot->gt($now));
+        $previous = $slots->last(fn ($slot) => $slot->lte($now));
+        $status['next_scheduled_display'] = $next->format('d M Y, h:i A');
+
+        // The cron run that should have happened at $previous is missing (30 min grace for a slow sync).
+        $lastScheduledAt = !empty($status['last_scheduled']['at']) ? Carbon::parse($status['last_scheduled']['at']) : null;
+        $status['scheduled_missed'] = $lastScheduledAt
+            && $now->gte($previous->copy()->addMinutes(30))
+            && $lastScheduledAt->lt($previous);
+
         return $status;
     }
 

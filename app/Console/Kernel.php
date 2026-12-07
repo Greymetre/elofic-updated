@@ -39,7 +39,7 @@ class Kernel extends ConsoleKernel
         // $schedule->command('tasks:send-pending-today')->everyMinute();
         $schedule->command('sync:products')
             ->timezone('Asia/Kolkata')
-            ->twiceDaily(0, 12)
+            ->twiceDaily(...\App\Console\Commands\SyncProducts::SCHEDULE_HOURS)
             ->withoutOverlapping();
         // attendance push alerts: not punched in by 09:30, not punched out by 20:30
         $schedule->command('attendance:reminders punchin')
