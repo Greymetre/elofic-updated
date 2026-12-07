@@ -46,6 +46,7 @@ use Carbon\Carbon;
 use App\Models\FieldKonnectAppSetting;
 use App\Models\PrimarySales;
 use App\Models\SapPrimarySale;
+use App\Services\TargetAchievementService;
 
 class DashboardController extends Controller
 {
@@ -597,12 +598,16 @@ class DashboardController extends Controller
             }
 
             $reportingUserIds = getUsersReportingToAuth($request->user()->id);
+            // only users who have primary customers (master_distributors.sales_executive_id) assigned
+            $targetService = new TargetAchievementService;
+            $distributorCounts = $targetService->assignedDistributorCounts();
             $baseUsers = User::with([
                 'getbranch:id,branch_name',
                 'getdesignation:id,designation_name',
                 'reportinginfo:id,name',
             ])
                 ->whereIn('id', $reportingUserIds)
+                ->whereIn('id', array_keys($distributorCounts))
                 ->where('active', 'Y')
                 ->orderBy('name');
 
@@ -641,7 +646,6 @@ class DashboardController extends Controller
             $users = $baseUsers->get();
             $userIds = $users->pluck('id');
             $monthFromDate = $today->copy()->startOfMonth()->toDateString();
-            $monthToDate = $today->copy()->endOfMonth()->toDateString();
             $workingDaysTotal = 0;
             for ($day = $today->copy()->startOfMonth(); $day->lte($today->copy()->endOfMonth()); $day->addDay()) {
                 if (!$day->isSunday()) {
@@ -649,33 +653,46 @@ class DashboardController extends Controller
                 }
             }
 
-            $targets = DB::table('sales_targets')
-                ->whereIn('userid', $userIds)
-                ->whereDate('startdate', '<=', $monthToDate)
-                ->where(function ($query) use ($monthFromDate) {
-                    $query->whereNull('enddate')
-                        ->orWhereDate('enddate', '>=', $monthFromDate);
-                })
-                ->selectRaw('userid, SUM(amount) as total')
-                ->groupBy('userid')
-                ->pluck('total', 'userid');
+            // months of the period (MTD = this month, YTD = April .. this month): 'Y-m' => [month name, year]
+            $periodMonths = [];
+            for ($month = $fromDate->copy()->startOfMonth(); $month->lte($today); $month->addMonth()) {
+                $periodMonths[$month->format('Y-m')] = [$month->format('M'), (int) $month->format('Y')];
+            }
+            $currentYm = $today->format('Y-m');
 
-            $periodOrders = DB::table('orders')
+            // primary targets (salestargetusers, type = primary, in lakh) per user and month
+            $primaryTargets = [];
+            if ($userIds->isNotEmpty()) {
+                DB::table('salestargetusers')
+                    ->whereIn('user_id', $userIds)
+                    ->whereRaw("LOWER(TRIM(type)) = 'primary'")
+                    ->where(function ($query) use ($periodMonths) {
+                        foreach (collect($periodMonths)->groupBy(1) as $year => $months) {
+                            $query->orWhere(fn ($q) => $q->where('year', $year)->whereIn('month', $months->pluck(0)->all()));
+                        }
+                    })
+                    ->groupBy('user_id', 'month', 'year')
+                    ->selectRaw('user_id, month, year, SUM(target) as total')
+                    ->get()
+                    ->each(function ($row) use (&$primaryTargets) {
+                        $ym = Carbon::parse('1 ' . trim((string) $row->month) . ' ' . (int) $row->year)->format('Y-m');
+                        $primaryTargets[$row->user_id][$ym] = ($primaryTargets[$row->user_id][$ym] ?? 0) + (float) $row->total * 100000;
+                    });
+            }
+
+            // primary achievement = SAP primary sales of the user's distributors (same rule as the target report)
+            $primaryAchievements = $users->isNotEmpty()
+                ? $targetService->primaryByUserMonth($users, $fromDate->toDateString(), $today->toDateString())
+                : [];
+
+            $periodOrderStats = DB::table('orders')
                 ->whereIn('created_by', $userIds)
                 ->whereBetween('order_date', [$fromDate->toDateString(), $today->toDateString()])
-                ->whereNull('deleted_at');
-            $periodOrderStats = (clone $periodOrders)
-                ->selectRaw('created_by, COUNT(*) as total_orders, SUM(grand_total) as achievement')
+                ->whereNull('deleted_at')
+                ->selectRaw('created_by, COUNT(*) as total_orders')
                 ->groupBy('created_by')
                 ->get()
                 ->keyBy('created_by');
-            $mtdAchievements = DB::table('orders')
-                ->whereIn('created_by', $userIds)
-                ->whereBetween('order_date', [$monthFromDate, $today->toDateString()])
-                ->whereNull('deleted_at')
-                ->selectRaw('created_by, SUM(grand_total) as total')
-                ->groupBy('created_by')
-                ->pluck('total', 'created_by');
             $todaySales = DB::table('orders')
                 ->whereIn('created_by', $userIds)
                 ->whereDate('order_date', $today->toDateString())
@@ -714,11 +731,14 @@ class DashboardController extends Controller
                 ->get()
                 ->keyBy('user_id');
 
-            $rows = $users->map(function ($user) use ($targets, $periodOrderStats, $mtdAchievements, $todaySales, $customerCounts, $workingDays, $workingDaysTotal, $visitStats) {
-                $target = (float) ($targets[$user->id] ?? 0) * 100000;
+            $rows = $users->map(function ($user) use ($primaryTargets, $primaryAchievements, $periodMonths, $currentYm, $distributorCounts, $periodOrderStats, $todaySales, $customerCounts, $workingDays, $workingDaysTotal, $visitStats) {
+                $userTargets = $primaryTargets[$user->id] ?? [];
+                $userAchievements = $primaryAchievements[$user->id] ?? [];
+                $target = (float) array_sum(array_intersect_key($userTargets, $periodMonths));
+                $achievement = (float) array_sum(array_intersect_key($userAchievements, $periodMonths));
+                $targetMtd = (float) ($userTargets[$currentYm] ?? 0);
+                $achievementMtd = (float) ($userAchievements[$currentYm] ?? 0);
                 $periodOrder = $periodOrderStats->get($user->id);
-                $achievement = (float) optional($periodOrder)->achievement;
-                $achievementMtd = (float) ($mtdAchievements[$user->id] ?? 0);
                 $visits = $visitStats->get($user->id);
 
                 return [
@@ -731,11 +751,18 @@ class DashboardController extends Controller
                     'total_working_days' => $workingDaysTotal,
                     'total_orders' => (int) optional($periodOrder)->total_orders,
                     'total_customers' => (int) ($customerCounts[$user->id] ?? 0),
+                    'total_distributors' => (int) ($distributorCounts[$user->id] ?? 0),
+                    // primary target / achievement of the selected period (MTD or YTD), in rupees
                     'target' => $target,
                     'achievement' => $achievement,
+                    'achievement_percentage' => $target > 0
+                        ? round(($achievement / $target) * 100, 2)
+                        : 0,
+                    // primary target / achievement of the current month
+                    'target_mtd' => $targetMtd,
                     'achievement_mtd' => $achievementMtd,
-                    'achievement_percentage_mtd' => $target > 0
-                        ? round(($achievementMtd / $target) * 100, 2)
+                    'achievement_percentage_mtd' => $targetMtd > 0
+                        ? round(($achievementMtd / $targetMtd) * 100, 2)
                         : 0,
                     'today_sales_value' => (float) ($todaySales[$user->id] ?? 0),
                     'mtd_visits' => (int) optional($visits)->total,

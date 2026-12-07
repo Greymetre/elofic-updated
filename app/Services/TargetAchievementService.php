@@ -104,12 +104,12 @@ class TargetAchievementService
      * of users) or customers.sap_code (executive_id). A user gets the sales of every distributor handled by
      * the user or by anyone reporting to the user (whole team), each distributor counted once.
      */
-    private function primaryByUserMonth($users, string $from, string $to): array
+    public function primaryByUserMonth($users, string $from, string $to): array
     {
         if (!Schema::hasTable('sap_primary_sales')) {
             return [];
         }
-        $norm = fn ($code) => ltrim(mb_strtolower(trim((string) $code)), '0');
+        $norm = fn ($code) => self::normCode($code);
 
         // SAP sales per distributor code and month
         $sales = [];
@@ -128,32 +128,7 @@ class TargetAchievementService
             return [];
         }
 
-        // distributor code => executive user ids
-        $executives = [];
-        if (Schema::hasTable('master_distributors')) {
-            DB::table('master_distributors')
-                ->when(Schema::hasColumn('master_distributors', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
-                ->whereNotNull('distributor_code')
-                ->get(['distributor_code', 'sales_executive_id'])
-                ->each(function ($d) use (&$executives, $norm) {
-                    $ids = json_decode((string) $d->sales_executive_id, true);
-                    $ids = is_array($ids) ? $ids : [$d->sales_executive_id];
-                    foreach ($ids as $id) {
-                        if ((int) $id > 0) {
-                            $executives[$norm($d->distributor_code)][(int) $id] = true;
-                        }
-                    }
-                });
-        }
-        if (Schema::hasColumn('customers', 'sap_code')) {
-            DB::table('customers')
-                ->whereNotNull('sap_code')->where('sap_code', '<>', '')->whereNotNull('executive_id')
-                ->when(Schema::hasColumn('customers', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
-                ->get(['sap_code', 'executive_id'])
-                ->each(function ($c) use (&$executives, $norm) {
-                    $executives[$norm($c->sap_code)][(int) $c->executive_id] = true;
-                });
-        }
+        $executives = $this->primaryExecutivesByCode();
 
         // team of each target user = the user + everyone reporting below (any depth)
         $children = [];
@@ -189,6 +164,72 @@ class TargetAchievementService
         }
 
         return $out;
+    }
+
+    /** SAP "Bill to code" as matched against distributor codes: lower case, no leading zeros. */
+    private static function normCode($code): string
+    {
+        return ltrim(mb_strtolower(trim((string) $code)), '0');
+    }
+
+    /** Ids in master_distributors.sales_executive_id (JSON list, or a single id in old rows). */
+    private static function executiveIds($value): array
+    {
+        $ids = json_decode((string) $value, true);
+        $ids = is_array($ids) ? $ids : [$value];
+
+        return array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
+    }
+
+    /**
+     * [normalised distributor code => [user_id => true]]: master_distributors.distributor_code
+     * (sales_executive_id) and customers.sap_code (executive_id).
+     */
+    public function primaryExecutivesByCode(): array
+    {
+        $executives = [];
+        if (Schema::hasTable('master_distributors')) {
+            DB::table('master_distributors')
+                ->when(Schema::hasColumn('master_distributors', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+                ->whereNotNull('distributor_code')
+                ->get(['distributor_code', 'sales_executive_id'])
+                ->each(function ($d) use (&$executives) {
+                    foreach (self::executiveIds($d->sales_executive_id) as $id) {
+                        $executives[self::normCode($d->distributor_code)][$id] = true;
+                    }
+                });
+        }
+        if (Schema::hasColumn('customers', 'sap_code')) {
+            DB::table('customers')
+                ->whereNotNull('sap_code')->where('sap_code', '<>', '')->whereNotNull('executive_id')
+                ->when(Schema::hasColumn('customers', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+                ->get(['sap_code', 'executive_id'])
+                ->each(function ($c) use (&$executives) {
+                    $executives[self::normCode($c->sap_code)][(int) $c->executive_id] = true;
+                });
+        }
+
+        return $executives;
+    }
+
+    /** [user_id => number of primary customers (master_distributors) assigned to the user]. */
+    public function assignedDistributorCounts(): array
+    {
+        if (!Schema::hasTable('master_distributors')) {
+            return [];
+        }
+        $counts = [];
+        DB::table('master_distributors')
+            ->when(Schema::hasColumn('master_distributors', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+            ->whereNotNull('sales_executive_id')
+            ->pluck('sales_executive_id')
+            ->each(function ($value) use (&$counts) {
+                foreach (self::executiveIds($value) as $id) {
+                    $counts[$id] = ($counts[$id] ?? 0) + 1;
+                }
+            });
+
+        return $counts;
     }
 
     private function ym($month, $year): ?string
