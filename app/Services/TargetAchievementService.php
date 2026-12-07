@@ -77,11 +77,17 @@ class TargetAchievementService
     /** Previous rule kept: order value less 35 %, in lakh (nothing below Rs. 1). */
     private function secondaryLakh(float $ordersTotal): float
     {
-        return $ordersTotal > 1 ? round(($ordersTotal - ($ordersTotal * 35 / 100)) / 100000, 2) : 0.0;
+        return round(self::secondaryValue($ordersTotal) / 100000, 2);
+    }
+
+    /** Secondary achievement in rupees from an order value: less 35 % (nothing below Rs. 1). */
+    public static function secondaryValue(float $ordersTotal): float
+    {
+        return $ordersTotal > 1 ? $ordersTotal - ($ordersTotal * 35 / 100) : 0.0;
     }
 
     /** [user_id => ['Y-m' => order value]] */
-    private function secondaryByUserMonth(array $userIds, string $from, string $to): array
+    public function secondaryByUserMonth(array $userIds, string $from, string $to): array
     {
         $out = [];
         DB::table('orders')

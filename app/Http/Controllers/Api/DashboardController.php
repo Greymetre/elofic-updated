@@ -822,7 +822,9 @@ class DashboardController extends Controller
                     ->first();
             }
 
-            $target = $this->primaryTeamTarget($scopeIds, $today);
+            $target = (float) ($this->teamTargetsByMonth($scopeIds, 'primary', [
+                $today->format('Y-m') => [$today->format('M'), (int) $today->year],
+            ])[$today->format('Y-m')] ?? 0);
             $achieved = (float) $mtd->value;
 
             return response()->json([
@@ -988,46 +990,151 @@ class DashboardController extends Controller
     }
 
     /**
-     * Primary target (rupees) of this month for a team. A manager's target already covers the team below,
-     * so only the top-most target holders are added (a user is skipped when anyone above in the team has one).
+     * Home chart "Sales vs target" (YTD, month-wise) of the logged-in user and the user's team.
+     *   primary   = SAP primary sales (value after discount) of the distributors assigned to the team
+     *   secondary = orders created by the team, less 35 % (same rule as the user target report)
+     * Target = salestargetusers of that type (top-most target holders of the team, see teamTargetsByMonth).
      */
-    private function primaryTeamTarget(array $scopeIds, Carbon $month): float
+    public function salesVsTarget(Request $request)
     {
-        if (empty($scopeIds) || !\Schema::hasTable('salestargetusers')) {
-            return 0.0;
+        try {
+            $validator = Validator::make($request->all(), [
+                'type' => 'nullable|in:primary,secondary',
+            ]);
+            if ($validator->fails()) {
+                return response()->json(['status' => 'error', 'message' => $validator->errors()], $this->badrequest);
+            }
+
+            $type = $request->input('type', 'primary');
+            $today = Carbon::today();
+            $fromDate = Carbon::create($today->month >= 4 ? $today->year : $today->year - 1, 4, 1);
+            $months = [];
+            for ($month = $fromDate->copy(); $month->lte($today); $month->addMonth()) {
+                $months[$month->format('Y-m')] = [$month->format('M'), (int) $month->format('Y')];
+            }
+            $scopeIds = array_values(array_unique(array_map('intval', getUsersReportingToAuth($request->user()->id))));
+            $service = new TargetAchievementService;
+
+            $achievements = array_fill_keys(array_keys($months), 0.0);
+            if ($type === 'secondary') {
+                foreach ($service->secondaryByUserMonth($scopeIds, $fromDate->toDateString(), $today->toDateString()) as $userMonths) {
+                    foreach ($userMonths as $ym => $value) {
+                        if (array_key_exists($ym, $achievements)) {
+                            $achievements[$ym] += $value;
+                        }
+                    }
+                }
+                $achievements = array_map(fn ($value) => TargetAchievementService::secondaryValue($value), $achievements);
+            } else {
+                $codes = $service->primaryCodesForUsers($scopeIds);
+                if (!empty($codes) && \Schema::hasTable('sap_primary_sales')) {
+                    DB::table('sap_primary_sales')
+                        ->whereIn(DB::raw(TargetAchievementService::normCodeSql('bill_to_code')), $codes)
+                        ->whereBetween('posting_date', [$fromDate->toDateString(), $today->toDateString()])
+                        ->groupBy('ym')
+                        ->selectRaw("DATE_FORMAT(posting_date, '%Y-%m') as ym, SUM(value_after_discount) as total")
+                        ->pluck('total', 'ym')
+                        ->each(function ($total, $ym) use (&$achievements) {
+                            if (array_key_exists($ym, $achievements)) {
+                                $achievements[$ym] = (float) $total;
+                            }
+                        });
+                }
+            }
+            $targets = $this->teamTargetsByMonth($scopeIds, $type, $months);
+
+            $rows = collect($months)->map(fn ($month, $ym) => [
+                'label' => $month[0] . ' ' . substr((string) $month[1], -2),
+                'achievement' => round($achievements[$ym] ?? 0, 2),
+                'target' => round($targets[$ym] ?? 0, 2),
+                'percentage' => ($targets[$ym] ?? 0) > 0 ? round(($achievements[$ym] / $targets[$ym]) * 100, 2) : null,
+            ])->values();
+            $totalTarget = (float) $rows->sum('target');
+            $totalAchievement = (float) $rows->sum('achievement');
+
+            return response()->json([
+                'status' => 'success',
+                'data' => [
+                    'type' => $type,
+                    'period' => 'YTD',
+                    'period_label' => 'YTD ' . $fromDate->format('M Y') . ' - ' . $today->format('M Y'),
+                    'total_target' => $totalTarget,
+                    'total_achievement' => $totalAchievement,
+                    'achievement_percentage' => $totalTarget > 0 ? round(($totalAchievement / $totalTarget) * 100, 2) : 0,
+                    'months' => $rows,
+                ],
+            ], $this->successStatus);
+        } catch (\Throwable $exception) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $exception->getMessage(),
+            ], $this->internalError);
         }
-        $targets = DB::table('salestargetusers')
+    }
+
+    /**
+     * Team target (rupees) per month: ['Y-m' => amount] for the given months ['Y-m' => [month name, year]].
+     * A manager's target already covers the team below, so in each month only the top-most target holders
+     * are added (a user is skipped when anyone above in the team has a target that month).
+     * Secondary also takes old rows without a type.
+     */
+    private function teamTargetsByMonth(array $scopeIds, string $type, array $months): array
+    {
+        $result = array_fill_keys(array_keys($months), 0.0);
+        if (empty($scopeIds) || empty($months) || !\Schema::hasTable('salestargetusers')) {
+            return $result;
+        }
+        $rows = DB::table('salestargetusers')
             ->whereIn('user_id', $scopeIds)
-            ->whereRaw("LOWER(TRIM(type)) = 'primary'")
-            ->where('month', $month->format('M'))
-            ->where('year', $month->year)
-            ->groupBy('user_id')
-            ->selectRaw('user_id, SUM(target) as total')
-            ->pluck('total', 'user_id');
-        if ($targets->isEmpty()) {
-            return 0.0;
+            ->where(function ($query) use ($type) {
+                $query->whereRaw('LOWER(TRIM(type)) = ?', [$type]);
+                if ($type === 'secondary') {
+                    $query->orWhereNull('type')->orWhere('type', '');
+                }
+            })
+            ->where(function ($query) use ($months) {
+                foreach (collect($months)->groupBy(1) as $year => $items) {
+                    $query->orWhere(fn ($q) => $q->where('year', $year)->whereIn('month', $items->pluck(0)->all()));
+                }
+            })
+            ->groupBy('user_id', 'month', 'year')
+            ->selectRaw('user_id, month, year, SUM(target) as total')
+            ->get();
+        if ($rows->isEmpty()) {
+            return $result;
+        }
+
+        // ['Y-m' => [user_id => lakh]]
+        $byMonth = [];
+        foreach ($rows as $row) {
+            $ym = Carbon::parse('1 ' . trim((string) $row->month) . ' ' . (int) $row->year)->format('Y-m');
+            $byMonth[$ym][(int) $row->user_id] = ($byMonth[$ym][(int) $row->user_id] ?? 0) + (float) $row->total;
         }
 
         $parents = DB::table('users')->whereNotNull('reportingid')->pluck('reportingid', 'id');
-        $total = 0.0;
-        foreach ($targets as $userId => $amount) {
-            $seen = [(int) $userId => true];
-            $parent = (int) ($parents[$userId] ?? 0);
-            $covered = false;
-            while ($parent > 0 && !isset($seen[$parent])) {
-                if (isset($targets[$parent])) {
-                    $covered = true;
-                    break;
-                }
-                $seen[$parent] = true;
-                $parent = (int) ($parents[$parent] ?? 0);
+        foreach ($byMonth as $ym => $targets) {
+            if (!array_key_exists($ym, $result)) {
+                continue;
             }
-            if (!$covered) {
-                $total += (float) $amount * 100000;
+            foreach ($targets as $userId => $amount) {
+                $seen = [$userId => true];
+                $parent = (int) ($parents[$userId] ?? 0);
+                $covered = false;
+                while ($parent > 0 && !isset($seen[$parent])) {
+                    if (isset($targets[$parent])) {
+                        $covered = true;
+                        break;
+                    }
+                    $seen[$parent] = true;
+                    $parent = (int) ($parents[$parent] ?? 0);
+                }
+                if (!$covered) {
+                    $result[$ym] += $amount * 100000;
+                }
             }
         }
 
-        return $total;
+        return $result;
     }
 
     public function promotionalPerformance(Request $request)
