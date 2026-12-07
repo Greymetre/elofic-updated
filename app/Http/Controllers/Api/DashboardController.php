@@ -849,6 +849,145 @@ class DashboardController extends Controller
     }
 
     /**
+     * Home card "Top 5 Customers" of the logged-in user and the user's team, by sales value of the period.
+     *   primary   = distributors (master_distributors.sales_executive_id) by SAP primary sales
+     *   secondary = secondary customers (secondary_customers.employee_id) by orders (grand_total)
+     * reporting_by = the users the customer is assigned to.
+     */
+    public function topCustomers(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'type' => 'nullable|in:primary,secondary',
+                'period' => 'nullable|in:MTD,YTD,mtd,ytd',
+            ]);
+            if ($validator->fails()) {
+                return response()->json(['status' => 'error', 'message' => $validator->errors()], $this->badrequest);
+            }
+
+            $type = $request->input('type', 'primary');
+            $period = strtoupper($request->input('period', 'YTD'));
+            $today = Carbon::today();
+            if ($period === 'MTD') {
+                $fromDate = $today->copy()->startOfMonth();
+            } else {
+                $period = 'YTD';
+                $fromDate = Carbon::create($today->month >= 4 ? $today->year : $today->year - 1, 4, 1);
+            }
+            $scopeIds = array_values(array_unique(array_map('intval', getUsersReportingToAuth($request->user()->id))));
+
+            $rows = $type === 'secondary'
+                ? $this->topSecondaryCustomers($scopeIds, $fromDate, $today)
+                : $this->topPrimaryCustomers($scopeIds, $fromDate, $today);
+
+            return response()->json([
+                'status' => 'success',
+                'data' => [
+                    'type' => $type,
+                    'period' => $period,
+                    'from_date' => $fromDate->toDateString(),
+                    'to_date' => $today->toDateString(),
+                    'rows' => $rows,
+                ],
+            ], $this->successStatus);
+        } catch (\Throwable $exception) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $exception->getMessage(),
+            ], $this->internalError);
+        }
+    }
+
+    private function topPrimaryCustomers(array $scopeIds, Carbon $fromDate, Carbon $toDate, int $limit = 5): array
+    {
+        $service = new TargetAchievementService;
+        $executives = $service->primaryExecutivesByCode();
+        $codes = $service->primaryCodesForUsers($scopeIds);
+        if (empty($codes) || !\Schema::hasTable('sap_primary_sales')) {
+            return [];
+        }
+
+        $codeSql = TargetAchievementService::normCodeSql('bill_to_code');
+        $top = DB::table('sap_primary_sales')
+            ->whereIn(DB::raw($codeSql), $codes)
+            ->whereBetween('posting_date', [$fromDate->toDateString(), $toDate->toDateString()])
+            ->groupBy(DB::raw($codeSql))
+            ->selectRaw("{$codeSql} as code, MAX(bill_to_code) as bill_to_code, MAX(bill_to_name) as name, MAX(city) as city,
+                SUM(value_after_discount) as value, SUM(quantity) as quantity")
+            ->orderByDesc('value')
+            ->limit($limit)
+            ->get();
+
+        // distributor name from the master when available
+        $masterNames = \Schema::hasTable('master_distributors')
+            ? DB::table('master_distributors')
+                ->whereIn(DB::raw(TargetAchievementService::normCodeSql('distributor_code')), $top->pluck('code')->all())
+                ->selectRaw(TargetAchievementService::normCodeSql('distributor_code') . " as code, MAX(COALESCE(NULLIF(trade_name, ''), legal_name)) as name")
+                ->groupBy(DB::raw(TargetAchievementService::normCodeSql('distributor_code')))
+                ->pluck('name', 'code')
+            : collect();
+        $userNames = $this->userNames($top->flatMap(fn ($row) => array_keys($executives[$row->code] ?? []))->all());
+
+        return $top->map(fn ($row) => [
+            'id' => (string) $row->bill_to_code,
+            'name' => $masterNames[$row->code] ?? $row->name ?? (string) $row->bill_to_code,
+            'subtitle' => trim(implode(' · ', array_filter([(string) $row->bill_to_code, (string) $row->city]))),
+            'reporting_by' => $this->namesOf(array_keys($executives[$row->code] ?? []), $userNames),
+            'value' => (float) $row->value,
+            'quantity' => (float) $row->quantity,
+        ])->values()->all();
+    }
+
+    private function topSecondaryCustomers(array $scopeIds, Carbon $fromDate, Carbon $toDate, int $limit = 5): array
+    {
+        if (empty($scopeIds)) {
+            return [];
+        }
+        $scope = array_flip($scopeIds);
+        $assignedTo = fn ($employeeIds) => array_values(array_filter(
+            array_map('intval', explode(',', str_replace(' ', '', (string) $employeeIds))),
+            fn ($id) => $id > 0
+        ));
+
+        // sales per buyer of the period, then only the customers assigned to the user / team
+        $top = DB::table('orders as o')
+            ->join('secondary_customers as sc', 'sc.id', '=', 'o.buyer_id')
+            ->whereBetween('o.order_date', [$fromDate->toDateString(), $toDate->toDateString() . ' 23:59:59'])
+            ->whereNull('o.deleted_at')
+            ->groupBy('o.buyer_id', 'sc.shop_name', 'sc.owner_name', 'sc.type', 'sc.employee_id')
+            ->selectRaw('o.buyer_id, sc.shop_name, sc.owner_name, sc.type, sc.employee_id, SUM(o.grand_total) as value, COUNT(*) as orders')
+            ->orderByDesc('value')
+            ->get()
+            ->filter(fn ($row) => array_intersect_key(array_flip($assignedTo($row->employee_id)), $scope))
+            ->take($limit)
+            ->values();
+
+        $userNames = $this->userNames($top->flatMap(fn ($row) => $assignedTo($row->employee_id))->all());
+
+        return $top->map(fn ($row) => [
+            'id' => (string) $row->buyer_id,
+            'name' => trim((string) ($row->shop_name ?: $row->owner_name)) ?: ('Customer #' . $row->buyer_id),
+            'subtitle' => ucwords(strtolower((string) $row->type)),
+            'reporting_by' => $this->namesOf($assignedTo($row->employee_id), $userNames),
+            'value' => (float) $row->value,
+            'orders' => (int) $row->orders,
+        ])->all();
+    }
+
+    private function userNames(array $ids)
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+        return empty($ids) ? collect() : DB::table('users')->whereIn('id', $ids)->pluck('name', 'id');
+    }
+
+    private function namesOf(array $ids, $userNames): string
+    {
+        return collect($ids)->map(fn ($id) => $userNames[(int) $id] ?? null)->filter()->unique()
+            ->map(fn ($name) => ucwords(strtolower(trim($name))))->implode(', ');
+    }
+
+    /**
      * Primary target (rupees) of this month for a team. A manager's target already covers the team below,
      * so only the top-most target holders are added (a user is skipped when anyone above in the team has one).
      */

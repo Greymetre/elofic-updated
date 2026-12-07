@@ -196,6 +196,7 @@ Route::group(['middleware' => ['auth:users,customers', 'track.app_version']], fu
     Route::get('dashboard/summary', [DashboardController::class, 'dashboardSummary']);
     Route::get('dashboard/sales-performance', [DashboardController::class, 'salesPerformance']);
     Route::get('dashboard/primary-target-achievement', [DashboardController::class, 'primaryTargetAchievement']);
+    Route::get('dashboard/top-customers', [DashboardController::class, 'topCustomers']);
     Route::get('dashboard/promotional-performance', [DashboardController::class, 'promotionalPerformance']);
     Route::any('getLeaveBalance', [DashboardController::class, 'getLeaveBalance']);
     Route::any('getUserSataus', [DashboardController::class, 'getUserSataus']);
