@@ -99,11 +99,6 @@
             animation: efShine 6s 1.2s ease-in-out infinite;
         }
         .ef-brand-logo:hover { transform: translateY(-1px); background: #f6f9fc; }
-        .ef-brand-divider { width: 1px; height: 30px; background: linear-gradient(#fff, #dbe3ee, #fff); }
-        .ef-brand-meta { display: flex; flex-direction: column; line-height: 1.2; animation: efFadeUp .6s .3s ease both; white-space: nowrap; }
-        .ef-brand-meta b { font-size: 14px; font-weight: 600; color: #1e293b; }
-        .ef-brand-meta span { font-size: 11.5px; color: #94a3b8; display: inline-flex; align-items: center; gap: 6px; }
-        .ef-brand-meta span i { font-size: 14px; }
 
         .ef-topbar .navbar-collapse { flex-grow: 1; }
         .ef-user {
@@ -153,7 +148,7 @@
         @keyframes efPulse { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } 80%, 100% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); } }
         @keyframes efMenuIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
         @media (max-width: 991px) {
-            .ef-brand-divider, .ef-brand-meta, .ef-user-text { display: none; }
+            .ef-user-text { display: none; }
             .ef-topbar>.container-fluid { padding: 0 12px; }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -2959,17 +2954,6 @@
                     <a class="ef-brand-logo" href="{{ url('/') }}" title="elofic">
                         <img src="{!! asset('assets/img/elofic.png') !!}" alt="elofic - Engineering Purity">
                     </a>
-                    @auth
-                    @php
-                        $efHour = (int) now()->format('G');
-                        $efGreeting = $efHour < 12 ? 'Good morning' : ($efHour < 17 ? 'Good afternoon' : 'Good evening');
-                    @endphp
-                    <span class="ef-brand-divider"></span>
-                    <div class="ef-brand-meta">
-                        <b>{{ $efGreeting }}, {{ \Illuminate\Support\Str::of(auth()->user()->name)->trim()->explode(' ')->first() }}</b>
-                        <span><i class="material-icons">calendar_today</i>{{ now()->format('l, d M Y') }}</span>
-                    </div>
-                    @endauth
                 </div>
                 <button class="navbar-toggler" type="button" data-toggle="collapse" aria-controls="navigation-index"
                     aria-expanded="false" aria-label="Toggle navigation">
