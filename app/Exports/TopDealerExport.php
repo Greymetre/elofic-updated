@@ -106,22 +106,28 @@ class TopDealerExport implements FromCollection, WithHeadings, WithMapping, Shou
         return $query->orderByDesc('total_net_amounts');
     }
 
-    public function collection()
-    {
-        foreach (self::months($this->request) as $key => $label) {
-            $this->monthCols[] = ['key' => 'm_' . str_replace('-', '_', $key), 'label' => $label];
-        }
-
-        return self::query($this->request, true)->get();
-    }
-
-    public function headings(): array
+    /** Month columns of the export, built once (headings() and collection() both need them). */
+    private function monthCols(): array
     {
         if (!$this->monthCols) {
             foreach (self::months($this->request) as $key => $label) {
                 $this->monthCols[] = ['key' => 'm_' . str_replace('-', '_', $key), 'label' => $label];
             }
         }
+
+        return $this->monthCols;
+    }
+
+    public function collection()
+    {
+        $this->monthCols();
+
+        return self::query($this->request, true)->get();
+    }
+
+    public function headings(): array
+    {
+        $this->monthCols();
 
         return array_merge(
             ['Rank', 'Distributor Code', 'Distributor Name', 'City', 'State', 'Sales Person', 'Invoices'],
