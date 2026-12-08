@@ -917,6 +917,7 @@
                         <div class="ef-htile"><span class="lbl">Invoices</span><i class="ti ti-file-invoice ic"></i><b data-pr-hero="invoices">-</b><small>unique invoice numbers</small></div>
                         <div class="ef-htile"><span class="lbl">Quantity</span><i class="ti ti-packages ic"></i><b data-mirror='[data-pr-kpi="qty"]'>-</b><small>units invoiced (Nos)</small></div>
                         <div class="ef-htile"><span class="lbl">States (Top 10)</span><i class="ti ti-map-pin ic"></i><b data-pr-hero="states">-</b><small>covered by top dealers</small></div>
+                    </div>
                 </div>
 
                 <div class="ef-slabel">Key Metrics</div>
