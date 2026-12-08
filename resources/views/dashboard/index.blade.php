@@ -676,6 +676,20 @@
         /* KPI money values must not wrap inside the small target boxes */
         .ef-target-val { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .ef-chip { padding: 5px 11px; border-radius: 7px; font-size: 10.5px; }
+        /* Employees hero: secondary / primary split (compact, keeps the hero height) */
+        .ef-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; max-width: 620px; }
+        .ef-splt { position: relative; min-width: 0; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 10px; row-gap: 5px; padding: 9px 12px 10px; border-radius: 12px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); }
+        .ef-splt .k { display: inline-flex; align-items: center; gap: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #94a3b8; }
+        .ef-splt .k i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
+        .ef-hero .ef-splt b { justify-self: end; font-size: 16px; font-weight: 700; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .ef-splt .t { grid-column: 1 / -1; font-size: 10.5px; color: #94a3b8; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ef-splt .t em { font-style: normal; font-weight: 700; color: var(--pc, #cbd5e1); }
+        .ef-splt .bar { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+        .ef-splt .bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, #fff), var(--c)); transition: width 1s var(--ease); }
+        .ef-splt.sec { --c: #22d3ee; }
+        .ef-splt.pri { --c: #4ade80; }
+        .ef-spark.ef-spark-sm { height: 52px; }
+        @media (max-width: 640px) { .ef-split { grid-template-columns: 1fr; } }
         .ef-empctl { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .ef-sortbar { padding: 3px; border-radius: 10px; background: #f1f5f9; box-shadow: inset 0 0 0 1px #e9eef5; }
     </style>
@@ -1255,12 +1269,16 @@
                     <div class="ef-hero-main">
                         <div class="ef-eyebrow"><span class="dot"></span>elofic &middot; Team Performance</div>
                         <div class="ef-hero-big"><b data-emp-hero="value">-</b><span class="ef-hero-chip"><i class="ti ti-calendar"></i><span data-badge>-</span></span></div>
-                        <p>Team order value &middot; field attendance today &amp; target achievement</p>
-                        <svg class="ef-spark" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"></svg>
+                        <p>Team sales (secondary + primary) &middot; field attendance today &amp; target achievement</p>
+                        <div class="ef-split">
+                            <div class="ef-splt sec" data-emp-split="secondary"><span class="k"><i></i>Secondary</span><b data-v>-</b><span class="t" data-t>-</span><span class="bar"><i data-bar></i></span></div>
+                            <div class="ef-splt pri" data-emp-split="primary"><span class="k"><i></i>Primary</span><b data-v>-</b><span class="t" data-t>-</span><span class="bar"><i data-bar></i></span></div>
+                        </div>
+                        <svg class="ef-spark ef-spark-sm" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"></svg>
                     </div>
                     <div class="ef-hero-stat">
                         <div class="ef-htile"><span class="lbl">On market today</span><i class="ti ti-map-pin ic"></i><b data-emp-hero="market">-</b><small>punched in, in the field</small></div>
-                        <div class="ef-htile"><span class="lbl">On target (90%+)</span><i class="ti ti-award ic"></i><b data-emp-hero="onTarget">-</b><small>employees with a target</small></div>
+                        <div class="ef-htile"><span class="lbl">On target (90%+)</span><i class="ti ti-award ic"></i><b data-emp-hero="onTarget">-</b><small data-emp-hero="onTargetSub">employees with a target</small></div>
                         <div class="ef-htile"><span class="lbl">Total employees</span><i class="ti ti-users ic"></i><b data-mirror='[data-emp-kpi="totalEmployees"]'>-</b><small>active strength</small></div>
                         <div class="ef-htile"><span class="lbl">On leave today</span><i class="ti ti-calendar-off ic"></i><b data-mirror='[data-emp-kpi="todayOnLeave"]'>-</b><small>of active strength</small></div>
                     </div>
@@ -3346,7 +3364,34 @@
                 const onTarget = withTarget.filter(r => Number(r.achievementPercent || 0) >= 90).length;
                 countUp(document.querySelector('[data-emp-hero="market"]'), market, compact);
                 countUp(document.querySelector('[data-emp-hero="value"]'), s.totalOrderValue, money);
-                document.querySelector('[data-emp-hero="onTarget"]').textContent = withTarget.length ? `${onTarget} / ${withTarget.length}` : '-';
+
+                // secondary / primary split: value + achievement against that type's team target
+                const splitBand = pct => empBands.find(b => pct >= b.min) || empBands[3];
+                [['secondary', s.secondaryValue, s.secondaryTarget], ['primary', s.primaryValue, s.primaryTarget]].forEach(([key, val, tgt]) => {
+                    const box = document.querySelector(`[data-emp-split="${key}"]`);
+                    if (!box) return;
+                    val = Number(val || 0); tgt = Number(tgt || 0);
+                    countUp(box.querySelector('[data-v]'), val, money);
+                    const pct = tgt > 0 ? val / tgt * 100 : 0;
+                    const t = box.querySelector('[data-t]');
+                    if (tgt > 0) {
+                        t.style.setProperty('--pc', splitBand(pct).light);
+                        t.innerHTML = `<em>${esc(pctLabel(pct))}</em> of ${esc(money(tgt))} target`;
+                    } else {
+                        t.textContent = 'No target set';
+                    }
+                    t.title = tgt > 0 ? `${money(val)} achieved of ${money(tgt)} ${key} target` : `No ${key} target for this period`;
+                    requestAnimationFrame(() => { box.querySelector('[data-bar]').style.width = (tgt > 0 ? Math.min(pct, 100) : 0) + '%'; });
+                });
+
+                // On target (90%+): secondary and primary employees counted separately
+                const priWithTarget = empPrimaryRows.filter(r => Number(r.target || 0) > 0);
+                const priOn = priWithTarget.filter(r => Number(r.achievementPercent || 0) >= 90).length;
+                const allWith = withTarget.length + priWithTarget.length;
+                document.querySelector('[data-emp-hero="onTarget"]').textContent = allWith ? `${onTarget + priOn} / ${allWith}` : '-';
+                document.querySelector('[data-emp-hero="onTargetSub"]').textContent = allWith
+                    ? `Sec ${onTarget}/${withTarget.length} · Pri ${priOn}/${priWithTarget.length}`
+                    : 'employees with a target';
 
                 // Top 10 performers: by % where targets exist, otherwise by achievement value
                 const list = document.getElementById('empTop');

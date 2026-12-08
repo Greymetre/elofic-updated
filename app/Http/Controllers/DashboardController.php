@@ -2873,12 +2873,14 @@ class DashboardController extends Controller
                 ];
             });
         };
-        $employeeTargets = $employeeRows($secondaryByUser, $this->eloficEmployeeTargetsByUser($fromdate, $todate, $userIds->all(), 'secondary'))
+        $secondaryTargetsByUser = $this->eloficEmployeeTargetsByUser($fromdate, $todate, $userIds->all(), 'secondary');
+        $primaryTargetsByUser = $this->eloficEmployeeTargetsByUser($fromdate, $todate, $userIds->all(), 'primary');
+        $employeeTargets = $employeeRows($secondaryByUser, $secondaryTargetsByUser)
             ->filter(fn ($row) => $row['achievement'] > 0 || $row['target'] > 0)
             ->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)
             ->values()
             ->take(60);
-        $employeePrimaryTargets = $employeeRows($primaryByUser, $this->eloficEmployeeTargetsByUser($fromdate, $todate, $userIds->all(), 'primary'))
+        $employeePrimaryTargets = $employeeRows($primaryByUser, $primaryTargetsByUser)
             ->filter(fn ($row) => $row['target'] > 0)
             ->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
@@ -2898,6 +2900,11 @@ class DashboardController extends Controller
             'summary' => [
                 'totalOrderQty' => $totalOrderQty,
                 'totalOrderValue' => $totalOrderValue + $primaryValue,
+                // hero split: each type against its own team target
+                'secondaryValue' => $totalOrderValue,
+                'secondaryTarget' => (float) array_sum($secondaryTargetsByUser),
+                'primaryValue' => $primaryValue,
+                'primaryTarget' => (float) array_sum($primaryTargetsByUser),
                 'uniqueActiveCustomers' => $uniqueActiveCustomers,
             ],
             'charts' => [
