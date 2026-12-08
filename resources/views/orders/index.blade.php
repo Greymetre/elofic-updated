@@ -12,7 +12,7 @@
                             <div class="btn-group header-frm-btn">
 
                                 @if(auth()->user()->can(['order_download']))
-                                <form method="GET" action="{{ URL::to('orders-download') }}">
+                                <form method="GET" action="{{ URL::to('orders-download') }}" id="orderDownloadForm">
                                     <div class="d-flex flex-wrap flex-row">
                                         @if(!isCustomerUser())
                                         <div class="p-2" style="width:190px;">
@@ -83,6 +83,18 @@
                                         <div class="p-2"><input type="text" class="form-control datepicker"
                                                 id="end_date" name="end_date" placeholder="End Date" autocomplete="off"
                                                 readonly></div>
+                                        <div class="p-2" style="width:170px;">
+                                            <select class="form-control" name="per_page" id="od_per_page" title="Rows per download">
+                                                <option value="">All rows (one file)</option>
+                                                @foreach([1000, 5000, 10000, 20000] as $size)
+                                                <option value="{{ $size }}">{{ number_format($size) }} rows / file</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="p-2" id="od_part_wrap" style="width:230px;display:none;">
+                                            <select class="form-control" name="part" id="od_part" title="Which part to download"></select>
+                                            <small id="od_part_note" style="display:block;color:#6b7385;font-size:11.5px;margin-top:2px;"></small>
+                                        </div>
                                         <div class="p-2"><button class="btn btn-just-icon btn-theme"
                                                 title="{!!  trans('panel.global.download') !!} {!! trans('panel.order.title') !!}"><i
                                                     class="material-icons">cloud_download</i></button></div>
@@ -353,6 +365,45 @@
         $('#pending_status').change(function() {
             table.draw();
         });
+
+        // Download in parts: rows per file + which part, from the export's row (order line) count
+        var odRows = null, odXhr = null, odTimer = null;
+        function odNum(n) { return Number(n).toLocaleString('en-IN'); }
+        function odRenderParts() {
+            var size = Number($('#od_per_page').val()) || 0;
+            if (!size) { $('#od_part_wrap').hide(); return; }
+            $('#od_part_wrap').show();
+            var $part = $('#od_part'), keep = $part.val();
+            $part.empty();
+            if (odRows === null) {
+                $part.append(new Option('Counting rows…', 1));
+                $('#od_part_note').text('');
+                return;
+            }
+            var parts = Math.max(1, Math.ceil(odRows / size));
+            for (var i = 1; i <= parts; i++) {
+                var from = (i - 1) * size + 1, to = Math.min(i * size, odRows);
+                $part.append(new Option(odRows ? 'Part ' + i + ': rows ' + odNum(from) + ' – ' + odNum(to) : 'Part 1: no rows', i));
+            }
+            if (keep && Number(keep) <= parts) $part.val(keep);
+            $('#od_part_note').text(odNum(odRows) + ' rows → ' + parts + ' part' + (parts > 1 ? 's' : ''));
+        }
+        function odCount() {
+            if (!$('#od_per_page').val()) { odRenderParts(); return; }
+            clearTimeout(odTimer);
+            odTimer = setTimeout(function () {
+                if (odXhr) odXhr.abort();
+                odRows = null;
+                odRenderParts();
+                var params = $('#orderDownloadForm').serializeArray()
+                    .filter(function (f) { return f.name !== 'per_page' && f.name !== 'part' && f.value !== ''; });
+                odXhr = $.get("{{ route('orders.download.count') }}", $.param(params))
+                    .done(function (res) { odRows = Number(res.rows) || 0; odRenderParts(); })
+                    .fail(function (x) { if (x.statusText !== 'abort') { odRows = 0; odRenderParts(); $('#od_part_note').text('Could not count rows'); } });
+            }, 250);
+        }
+        $('#od_per_page').on('change', function () { $('#od_part').val(''); odCount(); });
+        $('#user_id, #dividion_id, #customer_type_id, #pending_status, #start_date, #end_date').on('change', odCount);
 
         $('body').on('click', '.activeRecord', function() {
             var id = $(this).attr("id");

@@ -716,9 +716,26 @@
             $request->validate([
                 'customer_type_id' => 'nullable|in:RETAILER,WORKSHOP,MECHANIC,GARAGE,DISTRIBUTOR',
             ]);
+            $request->validate([
+                'per_page' => 'nullable|integer|in:1000,5000,10000,20000',
+                'part' => 'nullable|integer|min:1',
+            ]);
+            $name = 'orders';
+            if ($perPage = (int) $request->input('per_page')) {
+                $first = (max(1, (int) $request->input('part', 1)) - 1) * $perPage + 1;
+                $name .= '_rows_' . $first . '-' . ($first + $perPage - 1);
+            }
             if (ob_get_contents()) ob_end_clean();
             ob_start();
-            return Excel::download(new OrderExport($request), 'orders.xlsx');
+            return Excel::download(new OrderExport($request), $name . '.xlsx');
+        }
+
+        /** Row count of the orders export for the chosen filters (builds the "Part" list on the orders page). */
+        public function downloadCount(Request $request)
+        {
+            abort_if(Gate::denies('order_download'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+
+            return response()->json(['rows' => (new OrderExport($request))->rowCount()]);
         }
         public function template()
         {

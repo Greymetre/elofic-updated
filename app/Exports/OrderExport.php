@@ -29,6 +29,8 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
         $this->user_id = $request->input('user_id');
         $this->dividion_id = $request->input('dividion_id');
         $this->customer_type_id = $request->input('customer_type_id');
+        $this->per_page = in_array((int) $request->input('per_page'), [1000, 5000, 10000, 20000], true) ? (int) $request->input('per_page') : 0;
+        $this->part = max(1, (int) $request->input('part', 1));
 
         $this->userids = getUsersReportingToAuth();
     }
@@ -36,6 +38,33 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
     public function collection()
     {
         $final = collect(); // Final result
+        $query = $this->baseQuery();
+
+        // Download in parts: only rows (order lines) of the chosen part, oldest line first
+        if ($this->per_page) {
+            $ids = (clone $query)->orderBy('id')->forPage($this->part, $this->per_page)->pluck('id');
+            $query->whereIn('id', $ids);
+        }
+
+        $query->chunk(1000, function ($results) use (&$final) {
+            foreach ($results as $row) {
+                $row->orders?->resolveCustomerRelations();
+                $final->push($row);
+            }
+        });
+
+        return $final;
+    }
+
+    /** Number of rows (order lines) the export gives for these filters – used to build the download parts. */
+    public function rowCount(): int
+    {
+        return $this->baseQuery()->count();
+    }
+
+    /** Order lines matching the export filters. */
+    private function baseQuery()
+    {
 
         // return OrderDetails::with('orders','orders.createdbyname')->whereHas('orders',function ($query)  {
         //                         if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin'))
@@ -78,14 +107,7 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
                 $this->applyCustomerTypeFilter($query);
             });
 
-            $query->chunk(1000, function ($results) use (&$final) {
-                foreach ($results as $row) {
-                    $row->orders?->resolveCustomerRelations();
-                    $final->push($row);
-                }
-            });
-
-            return $final;
+            return $query;
         } else {
             $query =  OrderDetails::with('orders', 'orders.createdbyname')->whereHas('orders', function ($query) {
                 if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
@@ -146,14 +168,7 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
             })->select('id', 'order_id', 'product_id', 'product_detail_id', 'quantity', 'shipped_qty', 'price', 'discount', 'discount_amount', 'tax_amount', 'line_total', 'status_id', 'created_at', 'scheme_name', 'scheme_discount', 'scheme_amount', 'cluster_discount', 'cluster_amount', 'deal_discount', 'deal_amount', 'distributor_discount', 'distributor_amount');
 
 
-            $query->chunk(1000, function ($results) use (&$final) {
-                foreach ($results as $row) {
-                    $row->orders?->resolveCustomerRelations();
-                    $final->push($row);
-                }
-            });
-
-            return $final;
+            return $query;
         }
     }
 

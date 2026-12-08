@@ -603,6 +603,7 @@ Route::group(['middleware' => ['auth']], function () {
     //Orders
     Route::resource('orders', OrderController::class);
     Route::any('orders-download', [OrderController::class, 'download'])->name('orders.download');
+    Route::get('orders-download/count', [OrderController::class, 'downloadCount'])->name('orders.download.count');
     Route::any('orders-template', [OrderController::class, 'template'])->name('orders.template');
     Route::post('orders-upload', [OrderController::class, 'upload'])->name('orders.upload');
     Route::post('orders-active', [OrderController::class, 'active'])->name('orders.active');
