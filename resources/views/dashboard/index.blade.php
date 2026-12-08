@@ -242,6 +242,7 @@
         .ef-psearch button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--txt3); cursor: pointer; display: flex; align-items: center; justify-content: center; }
         .ef-psearch button:hover { background: var(--surface3); color: var(--txt1); }
         .ef-psres { max-height: 470px; overflow-y: auto; scrollbar-width: thin; }
+        .ef-psres .ef-ptdrophead { margin: 0 0 4px; top: 0; border-radius: 8px 8px 0 0; }
         .ef-psmsg { padding: 26px 10px; text-align: center; font-size: 12px; color: var(--txt3); }
         .ef-psitem { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer; font-family: inherit; transition: background .2s; }
         .ef-psitem:hover, .ef-psitem:focus-visible { background: var(--surface2); outline: none; }
@@ -305,6 +306,7 @@
         .ef-psearch.has-toggle .ef-ptclear { right: 32px; }
         .ef-psearch .ef-pttoggle i { font-size: 16px; transition: transform .2s ease; }
         .ef-psearch .ef-pttoggle[aria-expanded="true"] i { transform: rotate(180deg); }
+        .ef-ptdrophead { position: sticky; top: -4px; z-index: 1; margin: -4px -4px 2px; padding: 8px 12px 6px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase; letter-spacing: .04em; }
         .ef-ptopt.sel b::after { content: "✓"; margin-left: 6px; color: #0891b2; }
         .ef-ptdrop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 300px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-h); padding: 4px; }
         .ef-ptopt { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 9px; border-radius: 7px; cursor: pointer; font-family: inherit; }
@@ -1999,6 +2001,8 @@
             let pSearchTimer = null;
             let pSearchSeq = 0;
             let pSearchRows = [];
+            // browse list (box clicked, nothing typed): top sellers of the period, cached per filter for a minute
+            const pBrowse = { rows: [], key: '', at: 0, active: false };
             const pRupee = v => money(v).replace('Rs. ', '₹');
             const pSegChip = (seg) => {
                 if (!seg) return '';
@@ -2016,10 +2020,12 @@
             };
             const renderSearchList = () => {
                 if (!pSearchRows.length) {
-                    pResults.innerHTML = `<div class="ef-psmsg"><i class="ti ti-mood-empty"></i> No product found for “${esc(pSearch.value.trim())}”</div>`;
+                    pResults.innerHTML = pBrowse.active && !pSearch.value.trim()
+                        ? '<div class="ef-psmsg"><i class="ti ti-mood-empty"></i> No product sales in this period – type to search the catalogue</div>'
+                        : `<div class="ef-psmsg"><i class="ti ti-mood-empty"></i> No product found for “${esc(pSearch.value.trim())}”</div>`;
                     return;
                 }
-                pResults.innerHTML = pSearchRows.map((r, i) => `<button type="button" class="ef-psitem" data-ps-index="${i}">
+                pResults.innerHTML = (pBrowse.active ? `<div class="ef-ptdrophead">Top-selling products this period · type to search all</div>` : '') + pSearchRows.map((r, i) => `<button type="button" class="ef-psitem" data-ps-index="${i}">
                         <span class="ef-rank">${r.rank ? '#' + r.rank : '–'}</span>
                         <span class="ef-lbmain">
                             <span class="ef-lbhead"><span class="ef-lbname">${esc(r.label)}</span><span class="ef-lbval">${r.value ? esc(pRupee(r.value)) : 'No sale'}</span></span>
@@ -2061,13 +2067,60 @@
                     }).join('')}</div>` : ''}`;
                 pResults.scrollTop = 0;
             };
+            // Nothing / one letter typed: the browse list (filtered here by that letter). 2+ letters: full server search.
+            const runProductBrowse = async () => {
+                const term = pSearch.value.trim().toLowerCase();
+                const seq = ++pSearchSeq;
+                const key = params() + pdSrc();
+                pBrowse.active = true;
+                showSearch(true);
+                if (pBrowse.key !== key || Date.now() - pBrowse.at > 60000) {
+                    pResults.innerHTML = '<div class="ef-psmsg"><i class="ti ti-loader-2"></i> Loading products…</div>';
+                    try {
+                        const res = await fetch(pSearchUrl + '?' + key + '&lite=1&all=1&limit=200&q=', { headers: { 'Accept': 'application/json' } });
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        const json = await res.json();
+                        if (seq !== pSearchSeq) return;
+                        pBrowse.rows = (json.results || []).map((r, i) => ({ id: r.id, label: r.label, code: r.code, segment: r.seg || '', value: r.value, qty: r.qty, rank: i + 1, browse: true }));
+                        pBrowse.key = key;
+                        pBrowse.at = Date.now();
+                    } catch (e) {
+                        if (seq === pSearchSeq) pResults.innerHTML = '<div class="ef-psmsg">Could not load products, please try again.</div>';
+                        return;
+                    }
+                }
+                if (seq !== pSearchSeq) return;
+                pSearchRows = term ? pBrowse.rows.filter(r => `${r.label} ${r.code} ${r.segment}`.toLowerCase().includes(term)) : pBrowse.rows;
+                renderSearchList();
+                pResults.scrollTop = 0;
+            };
+            // a browse row only has the list figures: fetch the full product card by its code
+            const openBrowseProduct = async (r) => {
+                const seq = ++pSearchSeq;
+                pResults.innerHTML = '<div class="ef-psmsg"><i class="ti ti-loader-2"></i> Loading product…</div>';
+                try {
+                    const res = await fetch(pSearchUrl + '?' + params() + pdSrc() + '&q=' + encodeURIComponent(r.code || r.label), { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const json = await res.json();
+                    if (seq !== pSearchSeq) return;
+                    const full = (json.results || []).find(x => String(x.id) === String(r.id)) || (json.results || [])[0];
+                    if (!full) { pResults.innerHTML = '<div class="ef-psmsg">Product details not found.</div>'; return; }
+                    renderProductDetail(full);
+                } catch (e) {
+                    if (seq === pSearchSeq) pResults.innerHTML = '<div class="ef-psmsg">Could not load the product, please try again.</div>';
+                }
+            };
             const runProductSearch = async () => {
                 const term = pSearch.value.trim();
                 if (term.length < 2) {
+                    // keep the browse list open while the box has focus; otherwise back to Top products
+                    if (document.activeElement === pSearch) { runProductBrowse(); return; }
+                    pBrowse.active = false;
                     pSearchRows = [];
                     showSearch(false);
                     return;
                 }
+                pBrowse.active = false;
                 const seq = ++pSearchSeq;
                 showSearch(true);
                 pResults.innerHTML = '<div class="ef-psmsg"><i class="ti ti-loader-2"></i> Searching…</div>';
@@ -2089,13 +2142,30 @@
             });
             pSearch.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') { clearTimeout(pSearchTimer); runProductSearch(); }
-                if (e.key === 'Escape') { pSearch.value = ''; runProductSearch(); }
+                if (e.key === 'Escape') { pSearch.value = ''; pBrowse.active = false; pSearchRows = []; showSearch(false); pSearch.blur(); }
             });
-            pSearchClear.addEventListener('click', () => { pSearch.value = ''; runProductSearch(); pSearch.focus(); });
+            // open the list as soon as the box is focused / clicked (like a dropdown)
+            const pOpenList = () => { if (pResults.hidden && pSearch.value.trim().length < 2) runProductBrowse(); };
+            pSearch.addEventListener('focus', pOpenList);
+            pSearch.addEventListener('click', pOpenList);
+            // clicking outside closes an untyped browse list (a typed search stays until cleared)
+            pResults.addEventListener('mousedown', (e) => { if (!e.target.closest('input')) e.preventDefault(); });
+            pSearch.addEventListener('blur', () => setTimeout(() => {
+                if (document.activeElement !== pSearch && pBrowse.active && pSearch.value.trim().length < 2) {
+                    pBrowse.active = false;
+                    pSearchRows = [];
+                    showSearch(false);
+                }
+            }, 150));
+            pSearchClear.addEventListener('click', () => { pSearch.value = ''; pSearch.focus(); runProductSearch(); });
             pResults.addEventListener('click', (e) => {
                 const item = e.target.closest('[data-ps-index]');
-                if (item) renderProductDetail(pSearchRows[Number(item.dataset.psIndex)]);
-                else if (e.target.closest('[data-ps-back]')) renderSearchList();
+                if (item) {
+                    const r = pSearchRows[Number(item.dataset.psIndex)];
+                    r.browse ? openBrowseProduct(r) : renderProductDetail(r);
+                } else if (e.target.closest('[data-ps-back]')) {
+                    renderSearchList();
+                }
             });
             // ---- Searchable trend card (Product trend, Employee trend) ----
             // Day-wise for MTD / short ranges, month-wise for YTD / long ranges (decided by the server).
@@ -2116,21 +2186,34 @@
                 };
                 const renderOptions = () => {
                     if (!pt.options.length) { pt.drop.innerHTML = `<div class="ef-psmsg" style="padding:14px">No ${esc(cfg.noun)} found</div>`; showDrop(true); return; }
-                    pt.drop.innerHTML = pt.options.map((o, i) => `<button type="button" role="option" class="ef-ptopt ${i === pt.active ? 'on' : ''} ${pt.item && String(pt.item.id) === String(o.id) ? 'sel' : ''}" data-pt-index="${i}"><b>${esc(o.label)}</b><small>${esc([o.code, o.segment].filter(Boolean).join(' · '))}</small></button>`).join('');
+                    pt.drop.innerHTML = (pt.browsing ? `<div class="ef-ptdrophead">${esc(cfg.browseTitle || 'Type to search')}</div>` : '') + pt.options.map((o, i) => `<button type="button" role="option" class="ef-ptopt ${i === pt.active ? 'on' : ''} ${pt.item && String(pt.item.id) === String(o.id) ? 'sel' : ''}" data-pt-index="${i}"><b>${esc(o.label)}</b><small>${esc([o.code, o.segment].filter(Boolean).join(' · '))}</small></button>`).join('');
                     showDrop(true);
                     const on = pt.drop.querySelector('.ef-ptopt.on');
                     if (on) on.scrollIntoView({ block: 'nearest' });
                 };
-                // browse mode (toggle present): an empty term lists every option
+                // Nothing (or one letter) typed = browse: the server's default list (top sellers / all states / all employees),
+                // filtered here by that letter. Two or more letters = a real server search. Browse lists are cached for a minute.
+                const browseCache = new Map();
                 const search = async (all = false) => {
                     const term = all ? '' : pt.input.value.trim();
-                    const browse = !!pt.toggle && term === '';
-                    if (term.length < 2 && !browse) { showDrop(false); return; }
+                    const browse = term.length < 2;
                     const seq = ++pt.seq;
+                    const url = searchUrl() + '?lite=1&' + params() + (cfg.extra ? cfg.extra() : '') + (browse ? '&all=1&q=' : '&q=' + encodeURIComponent(term));
+                    if (pt.drop.hidden) { pt.drop.innerHTML = '<div class="ef-psmsg" style="padding:14px">Loading…</div>'; showDrop(true); }
                     try {
-                        const res = await json(searchUrl() + '?lite=1&' + params() + (cfg.extra ? cfg.extra() : '') + (browse ? '&all=1' : '') + '&q=' + encodeURIComponent(term));
+                        let hit = browse ? browseCache.get(url) : null;
+                        if (!hit || Date.now() - hit.at > 60000) {
+                            hit = { at: Date.now(), data: await json(url) };
+                            if (browse) browseCache.set(url, hit);
+                        }
                         if (seq !== pt.seq) return;
-                        pt.options = res.results || [];
+                        let opts = hit.data.results || [];
+                        if (browse && term) {
+                            const t = term.toLowerCase();
+                            opts = opts.filter(o => `${o.label} ${o.code || ''} ${o.segment || ''}`.toLowerCase().includes(t));
+                        }
+                        pt.options = opts;
+                        pt.browsing = browse;
                         const selIdx = pt.item ? pt.options.findIndex(o => String(o.id) === String(pt.item.id)) : -1;
                         pt.active = selIdx >= 0 ? selIdx : (pt.options.length ? 0 : -1);
                         renderOptions();
@@ -2214,9 +2297,17 @@
                     clearTimeout(pt.timer);
                     pt.timer = setTimeout(search, 300);
                 });
-                pt.input.addEventListener('focus', () => { if (pt.item && pt.input.value === pt.item.label) pt.input.select(); });
+                // open the list as soon as the box is focused or clicked: the full list when it shows the current choice
+                const openList = () => {
+                    if (!pt.drop.hidden) return;
+                    const showsChoice = !pt.input.value.trim() || (pt.item && pt.input.value === pt.item.label);
+                    search(showsChoice);
+                };
+                pt.input.addEventListener('focus', () => { if (pt.item && pt.input.value === pt.item.label) pt.input.select(); openList(); });
+                pt.input.addEventListener('click', openList);
                 pt.input.addEventListener('keydown', (e) => {
                     const open = !pt.drop.hidden && pt.options.length;
+                    if (e.key === 'ArrowDown' && pt.drop.hidden) { e.preventDefault(); openList(); return; }
                     if (e.key === 'ArrowDown' && open) { e.preventDefault(); pt.active = (pt.active + 1) % pt.options.length; renderOptions(); }
                     else if (e.key === 'ArrowUp' && open) { e.preventDefault(); pt.active = (pt.active - 1 + pt.options.length) % pt.options.length; renderOptions(); }
                     else if (e.key === 'Enter') { e.preventDefault(); if (open) pick(pt.options[Math.max(pt.active, 0)]); else { clearTimeout(pt.timer); search(); } }
@@ -2236,11 +2327,9 @@
                     pt.toggle.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the input
                     pt.toggle.addEventListener('click', () => {
                         if (!pt.drop.hidden) { showDrop(false); return; }
-                        pt.input.focus();
-                        search(true);
+                        pt.input.focus(); // focusing opens the list (focus handler)
+                        if (pt.drop.hidden) search(true); // box was already focused
                     });
-                    // clicking the box opens the full list, like a dropdown
-                    pt.input.addEventListener('click', () => { if (pt.drop.hidden && (!pt.input.value || (pt.item && pt.input.value === pt.item.label))) search(true); });
                 }
 
                 return {
@@ -2268,7 +2357,7 @@
             };
             const trendRupee = v => money(v).replace('Rs. ', '₹');
             const productTrend = makeTrendPicker({
-                prefix: 'pTrend', noun: 'product', idParam: 'product_id', extra: () => pdSrc(),
+                prefix: 'pTrend', browseTitle: 'Top-selling products this period · type to search all', noun: 'product', idParam: 'product_id', extra: () => pdSrc(),
                 searchUrl: root.dataset.productSearchUrl,
                 trendUrl: root.dataset.productSearchUrl.replace(/\/search$/, '/trend'),
                 series: points => [{ label: 'Sale value', values: points.map(p => Number(p.value || 0)), color: '#7c3aed' }],
@@ -2282,7 +2371,7 @@
                 ],
             });
             const segmentTrend = makeTrendPicker({
-                prefix: 'segTrend', noun: 'segment / type', idParam: 'key',
+                prefix: 'segTrend', browseTitle: 'Segments & types by sale · type to filter', noun: 'segment / type', idParam: 'key',
                 searchUrl: root.dataset.segSearchUrl,
                 trendUrl: root.dataset.segTrendUrl,
                 series: points => [{ label: 'Primary sale (after discount)', values: points.map(p => Number(p.value || 0)), color: '#0891b2' }],
@@ -2297,7 +2386,7 @@
                 ],
             });
             const stateTrend = makeTrendPicker({
-                prefix: 'stTrend', noun: 'state', idParam: 'state_id',
+                prefix: 'stTrend', browseTitle: 'States by secondary sale · type to filter', noun: 'state', idParam: 'state_id',
                 onPick: o => secondaryStateBars.highlight(o.id),
                 searchUrl: root.dataset.stateSearchUrl,
                 trendUrl: root.dataset.stateTrendUrl,
@@ -2313,7 +2402,7 @@
                 ],
             });
             const primaryStateTrend = makeTrendPicker({
-                prefix: 'pstTrend', noun: 'state', idParam: 'state',
+                prefix: 'pstTrend', browseTitle: 'States by primary sale · type to filter', noun: 'state', idParam: 'state',
                 onPick: o => primaryStateBars.highlight(o.id),
                 searchUrl: root.dataset.pstateSearchUrl,
                 trendUrl: root.dataset.pstateTrendUrl,
@@ -2531,12 +2620,12 @@
                 }
             };
             const productStatePick = makeTrendPicker({
-                prefix: 'pStatesPick', noun: 'product', pickOnly: true, extra: () => pdSrc(),
+                prefix: 'pStatesPick', browseTitle: 'Top-selling products this period · type to search all', noun: 'product', pickOnly: true, extra: () => pdSrc(),
                 searchUrl: root.dataset.productSearchUrl,
                 onPick: () => loadProductStates(),
             });
             const distributorTrend = makeTrendPicker({
-                prefix: 'dTrend', noun: 'distributor', idParam: 'dealer_code',
+                prefix: 'dTrend', browseTitle: 'Top distributors this period · type to search all', noun: 'distributor', idParam: 'dealer_code',
                 searchUrl: root.dataset.distSearchUrl,
                 trendUrl: root.dataset.distTrendUrl,
                 series: points => [{ label: 'Primary sale (after discount)', values: points.map(p => Number(p.value || 0)), color: '#16a34a' }],
@@ -2551,7 +2640,7 @@
                 ],
             });
             const employeeTrend = makeTrendPicker({
-                prefix: 'eTrend', noun: 'employee', idParam: 'user_id',
+                prefix: 'eTrend', browseTitle: 'All employees · type to filter', noun: 'employee', idParam: 'user_id',
                 searchUrl: root.dataset.empSearchUrl,
                 trendUrl: root.dataset.empTrendUrl,
                 series: points => [
@@ -2674,6 +2763,7 @@
                     // results of the other source would be misleading: start the search / trend afresh
                     pSearch.value = '';
                     pSearchRows = [];
+                    pBrowse.active = false;
                     showSearch(false);
                     productTrend.reset();
                 }

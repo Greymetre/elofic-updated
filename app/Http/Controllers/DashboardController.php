@@ -1944,12 +1944,31 @@ class DashboardController extends Controller
     public function eloficProductSearch(Request $request)
     {
         $term = trim((string) $request->input('q', ''));
-        if (mb_strlen($term) < 2) {
-            return response()->json(['results' => []]);
-        }
         $source = $this->eloficProductSource($request);
         [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
         $zoneId = $this->eloficDashboardZoneId($request);
+        if (mb_strlen($term) < 2) {
+            if (!$request->boolean('all')) {
+                return response()->json(['results' => []]);
+            }
+            // dropdown opened without typing: best-selling products of the selected period
+            $top = $this->eloficProductLines($source, $fromdate, $todate, $zoneId)
+                ->groupBy('pid')
+                ->selectRaw('pid, MAX(name) as name, MAX(code) as code, MAX(segment) as segment, SUM(value) as value, SUM(qty) as qty')
+                ->orderByDesc('value')
+                ->limit(max(1, min((int) $request->input('limit', 50), 300)))
+                ->get();
+            return response()->json(['periodLabel' => $periodLabel, 'results' => $top->map(fn ($r) => [
+                'id' => (string) $r->pid,
+                'label' => (string) $r->name,
+                'code' => (string) $r->code,
+                'segment' => trim(implode(' · ', array_filter([(string) $r->segment, 'Rs. ' . number_format((float) $r->value, 0)]))),
+                // raw figures for the Top products search list
+                'seg' => (string) $r->segment,
+                'value' => (float) $r->value,
+                'qty' => (float) $r->qty,
+            ])->values()]);
+        }
         $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
 
         $searchable = array_values(array_filter(['product_name', 'product_code', 'part_no', 'sap_code', 'display_name'],
@@ -2231,16 +2250,18 @@ class DashboardController extends Controller
     public function eloficSegmentSearch(Request $request)
     {
         $term = trim((string) $request->input('q', ''));
-        if (mb_strlen($term) < 1 || !$this->efHasTable('sap_primary_sales')) {
+        $all = $request->boolean('all') && $term === ''; // dropdown opened without typing: every segment / type by sale
+        if ((!$all && mb_strlen($term) < 1) || !$this->efHasTable('sap_primary_sales')) {
             return response()->json(['results' => []]);
         }
         $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
         $find = fn (string $column) => $this->eloficApplyPrimaryScope(SapPrimarySale::dashboardQuery())
-            ->whereNotNull($column)->where($column, '<>', '')->where($column, 'like', $like)
+            ->whereNotNull($column)->where($column, '<>', '')
+            ->when(!$all, fn ($q) => $q->where($column, 'like', $like))
             ->groupBy($column)
             ->selectRaw("{$column} as label, SUM(net_amount) as value")
             ->orderByDesc('value')
-            ->limit(8)
+            ->limit($all ? 25 : 8)
             ->get();
 
         $results = $find('material_group_1')->map(fn ($r) => ['id' => 'segment:' . $r->label, 'label' => (string) $r->label, 'code' => 'Segment', 'segment' => 'Material Group 1'])
@@ -2314,8 +2335,29 @@ class DashboardController extends Controller
     public function eloficDistributorSearch(Request $request)
     {
         $term = trim((string) $request->input('q', ''));
-        if (mb_strlen($term) < 2 || !$this->efHasTable('sap_primary_sales')) {
+        if (!$this->efHasTable('sap_primary_sales')) {
             return response()->json(['results' => []]);
+        }
+        if (mb_strlen($term) < 2) {
+            if (!$request->boolean('all')) {
+                return response()->json(['results' => []]);
+            }
+            // dropdown opened without typing: top distributors of the selected period (scope + zone applied)
+            [$fromdate, $todate] = $this->eloficDashboardPeriod($request);
+            $zoneName = $this->eloficDashboardZoneName($this->eloficDashboardZoneId($request));
+            $rows = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
+                ->whereNotNull('dealer_code')->where('dealer_code', '<>', '')
+                ->groupBy('dealer_code')
+                ->selectRaw("dealer_code, MAX(dealer) as dealer, MAX(NULLIF(city, '')) as city, MAX(NULLIF(state, '')) as state, SUM(net_amount) as value")
+                ->orderByDesc('value')
+                ->limit(50)
+                ->get();
+            return response()->json(['results' => $rows->map(fn ($r) => [
+                'id' => (string) $r->dealer_code,
+                'label' => $r->dealer ?: (string) $r->dealer_code,
+                'code' => (string) $r->dealer_code,
+                'segment' => implode(' · ', array_filter([implode(', ', array_filter([$r->city, $r->state])), 'Rs. ' . number_format((float) $r->value, 0)])),
+            ])->values()]);
         }
         $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
 
@@ -2507,7 +2549,8 @@ class DashboardController extends Controller
     public function eloficEmployeeSearch(Request $request)
     {
         $term = trim((string) $request->input('q', ''));
-        if (mb_strlen($term) < 2) {
+        $all = $request->boolean('all') && mb_strlen($term) < 2; // dropdown opened without typing: every employee A-Z
+        if (!$all && mb_strlen($term) < 2) {
             return response()->json(['results' => []]);
         }
         $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
@@ -2516,14 +2559,13 @@ class DashboardController extends Controller
         $rows = DB::table('users as u')
             ->leftJoin('branches as b', 'b.id', '=', DB::raw("CAST(SUBSTRING_INDEX(u.branch_id, ',', 1) AS UNSIGNED)"))
             ->whereIn('u.id', $ids)
-            ->where(function ($q) use ($like) {
+            ->when(!$all, fn ($query) => $query->where(function ($q) use ($like) {
                 $q->where('u.name', 'like', $like)
                     ->orWhere('u.employee_codes', 'like', $like)
                     ->orWhere('u.mobile', 'like', $like);
-            })
-            ->orderByRaw('CASE WHEN u.employee_codes = ? THEN 0 WHEN u.name LIKE ? THEN 1 ELSE 2 END', [$term, $term . '%'])
+            })->orderByRaw('CASE WHEN u.employee_codes = ? THEN 0 WHEN u.name LIKE ? THEN 1 ELSE 2 END', [$term, $term . '%']))
             ->orderBy('u.name')
-            ->limit(10)
+            ->limit($all ? 300 : 10)
             ->get(['u.id', 'u.name', 'u.employee_codes', 'b.branch_name']);
 
         return response()->json(['results' => $rows->map(fn ($u) => [
