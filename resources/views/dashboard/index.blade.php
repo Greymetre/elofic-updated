@@ -37,8 +37,13 @@
         .ef-tag { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
         .ef-content { padding: 18px 24px 26px; }
         .ef-tabs { display: flex; gap: 3px; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 4px; width: fit-content; max-width: 100%; overflow-x: auto; }
-        .ef-tab { padding: 8px 15px; border-radius: 7px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--txt2); display: flex; align-items: center; gap: 5px; white-space: nowrap; border: 0; background: transparent; }
-        .ef-tab.active { background: var(--navy); color: #93c5fd; font-weight: 600; }
+        .ef-tab, .ef-mtab { padding: 8px 15px; border-radius: 7px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--txt2); display: flex; align-items: center; gap: 5px; white-space: nowrap; border: 0; background: transparent; }
+        .ef-tab.active, .ef-mtab.active { background: var(--navy); color: #93c5fd; font-weight: 600; }
+        /* second-level tabs (Sales -> Secondary / Primary, Product -> Secondary / Primary) */
+        .ef-subtabs { display: flex; gap: 6px; margin: -6px 0 18px; flex-wrap: wrap; }
+        .ef-subtabs[hidden] { display: none; }
+        .ef-subtabs .ef-tab { padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); }
+        .ef-subtabs .ef-tab.active { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
         .ef-panel { display: none; }
         .ef-panel.active { display: block; }
         .ef-slabel { font-size: 10px; font-weight: 700; color: var(--txt3); letter-spacing: .1em; text-transform: uppercase; margin: 18px 0 12px; display: flex; align-items: center; gap: 10px; }
@@ -131,8 +136,8 @@
         .ef-panel.active .ef-reveal { animation: efUp .55s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0s); }
         .ef-card { border-radius: 14px; box-shadow: var(--shadow); transition: box-shadow .25s, transform .25s, border-color .25s; }
         .ef-card:hover { box-shadow: var(--shadow-h); transform: translateY(-2px); border-color: #c7d6f5; }
-        .ef-tab { transition: background .2s, color .2s; }
-        .ef-tab:not(.active):hover { background: var(--surface3); color: var(--txt1); }
+        .ef-tab, .ef-mtab { transition: background .2s, color .2s; }
+        .ef-tab:not(.active):hover, .ef-mtab:not(.active):hover { background: var(--surface3); color: var(--txt1); }
 
         .ef-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 16px 20px; border-radius: 14px; color: #fff; background: linear-gradient(120deg, #1e3366 0%, var(--brand) 45%, #3b6fd8 100%); position: relative; overflow: hidden; }
         .ef-hero::after { content: ''; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.18), transparent 65%); }
@@ -413,12 +418,18 @@
             <div id="efError" class="ef-state error"></div>
 
             <div class="ef-tabs">
+                <button type="button" class="ef-mtab active" data-group="sales"><i class="ti ti-chart-line"></i>Sales</button>
+                <button type="button" class="ef-mtab" data-group="product"><i class="ti ti-package"></i>Product</button>
+                <button type="button" class="ef-mtab" data-group="employees" data-tab="employees"><i class="ti ti-users"></i>Employees</button>
+                <!-- <button type="button" class="ef-tab" data-tab="heatmap"><i class="ti ti-map"></i>Customer Map</button> -->
+            </div>
+            <div class="ef-subtabs" data-group="sales">
                 <button type="button" class="ef-tab active" data-tab="secondary"><i class="ti ti-trending-up"></i>Secondary Sales</button>
                 <button type="button" class="ef-tab" data-tab="primary"><i class="ti ti-chart-bar"></i>Primary Sales</button>
-                <button type="button" class="ef-tab" data-tab="product" data-panel="product"><i class="ti ti-package"></i>Secondary Product</button>
+            </div>
+            <div class="ef-subtabs" data-group="product" hidden>
+                <button type="button" class="ef-tab active" data-tab="product" data-panel="product"><i class="ti ti-package"></i>Secondary Product</button>
                 <button type="button" class="ef-tab" data-tab="productPrimary" data-panel="product"><i class="ti ti-package-import"></i>Primary Product</button>
-                <button type="button" class="ef-tab" data-tab="employees"><i class="ti ti-users"></i>Employees</button>
-                <!-- <button type="button" class="ef-tab" data-tab="heatmap"><i class="ti ti-map"></i>Customer Map</button> -->
             </div>
 
             <div id="ef-secondary" class="ef-panel active">
@@ -2543,13 +2554,22 @@
                 resetLoaded();
                 load();
             });
-            document.querySelectorAll('.ef-tab').forEach(tab => tab.addEventListener('click', () => {
-                document.querySelectorAll('.ef-tab').forEach(t => t.classList.remove('active'));
+            // Two-level tabs: main tab (Sales / Product / Employees) -> sub-tab (Secondary / Primary)
+            const showTab = (tabName) => {
                 document.querySelectorAll('.ef-panel').forEach(panel => panel.classList.remove('active'));
-                tab.classList.add('active');
-                state.activeTab = tab.dataset.tab;
-                document.getElementById('ef-' + panelOf(state.activeTab)).classList.add('active');
-                if (renderers[state.activeTab]) load();
+                state.activeTab = tabName;
+                document.getElementById('ef-' + panelOf(tabName)).classList.add('active');
+                if (renderers[tabName]) load();
+            };
+            document.querySelectorAll('.ef-mtab').forEach(mtab => mtab.addEventListener('click', () => {
+                document.querySelectorAll('.ef-mtab').forEach(t => t.classList.toggle('active', t === mtab));
+                document.querySelectorAll('.ef-subtabs').forEach(g => { g.hidden = g.dataset.group !== mtab.dataset.group; });
+                const sub = document.querySelector(`.ef-subtabs[data-group="${mtab.dataset.group}"] .ef-tab.active`);
+                showTab(sub ? sub.dataset.tab : mtab.dataset.tab);
+            }));
+            document.querySelectorAll('.ef-subtabs .ef-tab').forEach(tab => tab.addEventListener('click', () => {
+                tab.parentElement.querySelectorAll('.ef-tab').forEach(t => t.classList.toggle('active', t === tab));
+                showTab(tab.dataset.tab);
             }));
             load();
         })();
