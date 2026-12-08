@@ -1781,6 +1781,41 @@
                 ring.style.strokeDashoffset = circ;
                 requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = circ * (1 - Math.min(pct, 100) / 100); }));
             };
+            // Year-on-year growth (Secondary / Primary): one clearly different colour per financial year (oldest -> current),
+            // months on the x-axis (Apr..Mar), tooltip with each FY's value and the change vs the previous FY.
+            const yoyPalette = [['#fdba74', '#ea580c'], ['#93c5fd', '#2563eb'], ['#86efac', '#15803d']];
+            const renderYoy = (id, yoy) => {
+                const rows = yoy.flatMap(y => y.data || []);
+                const pal = i => yoyPalette[yoyPalette.length - yoy.length + i] || [colors[i % colors.length], colors[i % colors.length]];
+                document.getElementById(id + 'Legend').innerHTML = yoy.map((s, i) => {
+                    const c = pal(i);
+                    return `<span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(${c[0]},${c[1]});"></span>${esc(s.label)}</span>`;
+                }).join('');
+                if (empty(id, rows)) return;
+                const months = (yoy[0]?.data || []).map(r => String(r.label).split(' ')[0]);
+                const cfg = scaledChartOptions('Cr', 'x');
+                cfg.options.plugins.tooltip.callbacks = {
+                    title: items => months[items[0]?.dataIndex] || '',
+                    label: c => {
+                        const r = (yoy[c.datasetIndex]?.data || [])[c.dataIndex] || {};
+                        return ` ${c.dataset.label} (${r.label || ''}): ${scaledMoney(c.parsed.y, 'Cr')}`;
+                    },
+                    afterBody: items => {
+                        const i = items[0]?.dataIndex;
+                        const val = k => Number(((yoy[k]?.data || [])[i] || {}).value || 0);
+                        const lines = [];
+                        for (let k = yoy.length - 1; k > 0; k--) {
+                            const cur = val(k), prev = val(k - 1);
+                            if (cur > 0 && prev > 0) lines.push(`${yoy[k].label} vs ${yoy[k - 1].label}: ${cur >= prev ? '▲' : '▼'} ${Math.abs((cur - prev) / prev * 100).toFixed(1)}%`);
+                        }
+                        return lines.length ? [''].concat(lines) : '';
+                    },
+                };
+                bar(id, months, yoy.map((series, i) => {
+                    const c = pal(i);
+                    return { label: series.label, data: (series.data || []).map(r => crore(r.value)), backgroundColor: grad(c[0], c[1]), hoverBackgroundColor: c[1], borderRadius: 4, borderSkipped: false, maxBarThickness: 14, categoryPercentage: .78, barPercentage: .9 };
+                }), cfg);
+            };
             const renderSecondary = (data) => {
                 updateBadges(data.periodLabel);
                 // state trend follows the secondary filters; starts with the top-selling state unless the user picked one
@@ -1839,17 +1874,7 @@
                     }
                 }
 
-                const yoy = data.charts.yoyGrowth || [];
-                const yoyRows = yoy.flatMap(y => y.data || []);
-                const yoyColors = [['#e0e7ff', '#c7d2fe'], ['#93c5fd', '#3b82f6'], ['#3b5bdb', '#1e3a8a']];
-                document.getElementById('sYoyLegend').innerHTML = yoy.map((s, i) => {
-                    const c = yoyColors[i] || [colors[i], colors[i]];
-                    return `<span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(${c[0]},${c[1]});"></span>${esc(s.label)}</span>`;
-                }).join('');
-                if (!empty('sYoy', yoyRows)) bar('sYoy', (yoy[0]?.data || []).map(r => r.label), yoy.map((series, i) => {
-                    const c = yoyColors[i] || [colors[i], colors[i]];
-                    return { label: series.label, data: (series.data || []).map(r => crore(r.value)), backgroundColor: grad(c[0], c[1]), borderRadius: 4, borderSkipped: false, maxBarThickness: 12, categoryPercentage: .75, barPercentage: .9 };
-                }), scaledChartOptions('Cr', 'x'));
+                renderYoy('sYoy', data.charts.yoyGrowth || []);
 
                 const region = (data.charts.regionWiseSales || []).slice().sort((a, b) => Number(b.achievement || 0) - Number(a.achievement || 0));
                 if (!empty('sRegion', region, ['achievement', 'target'])) bar('sRegion', region.map(r => r.label), [
@@ -2971,17 +2996,7 @@
                     }
                 }
 
-                const yoy = data.charts.yoyGrowth || [];
-                const yoyRows = yoy.flatMap(y => y.data || []);
-                const yoyColors = [['#dcfce7', '#bbf7d0'], ['#4ade80', '#16a34a'], ['#15803d', '#14532d']];
-                document.getElementById('prYoyLegend').innerHTML = yoy.map((s, i) => {
-                    const c = yoyColors[i] || [colors[i], colors[i]];
-                    return `<span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(${c[0]},${c[1]});"></span>${esc(s.label)}</span>`;
-                }).join('');
-                if (!empty('prYoy', yoyRows)) bar('prYoy', (yoy[0]?.data || []).map(r => r.label), yoy.map((series, i) => {
-                    const c = yoyColors[i] || [colors[i], colors[i]];
-                    return { label: series.label, data: (series.data || []).map(r => crore(r.value)), backgroundColor: grad(c[0], c[1]), borderRadius: 4, borderSkipped: false, maxBarThickness: 12, categoryPercentage: .75, barPercentage: .9 };
-                }), scaledChartOptions('Cr', 'x'));
+                renderYoy('prYoy', data.charts.yoyGrowth || []);
 
                 const region = (data.charts.regionWiseSales || []).slice().sort((a, b) => Number(b.achievement || 0) - Number(a.achievement || 0));
                 if (!empty('prRegion', region, ['achievement', 'target'])) bar('prRegion', region.map(r => r.label), [

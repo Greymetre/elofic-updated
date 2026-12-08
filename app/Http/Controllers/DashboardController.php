@@ -3630,7 +3630,8 @@ class DashboardController extends Controller
             $from = Carbon::create($fyStartYear, 4, 1)->toDateString();
             $to = Carbon::create($fyStartYear + 1, 3, 31)->toDateString();
             return [
-                'label' => 'FY' . substr((string) ($fyStartYear + 1), -2),
+                // financial year as "FY 25-26" (Apr 2025 - Mar 2026)
+                'label' => 'FY ' . substr((string) $fyStartYear, -2) . '-' . substr((string) ($fyStartYear + 1), -2),
                 'data' => $this->eloficMonthlyBuckets($from, $to)->map(fn ($bucket) => [
                     'label' => $bucket['label'],
                     'value' => $values[substr($bucket['from'], 0, 7)] ?? 0.0,
