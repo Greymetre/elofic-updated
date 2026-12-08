@@ -2476,7 +2476,7 @@ class DashboardController extends Controller
     /**
      * Employee-wise visits for its own date range (a single day works too).
      * Params: fromDate, toDate (Y-m-d, default today), zoneId.
-     * Per employee and customer type: visits, unique customers, new customers (created in range by that employee).
+     * Per employee and customer type: visits, unique customers, new customers registered in range by that employee.
      */
     public function eloficEmployeeVisits(Request $request)
     {
@@ -2515,30 +2515,41 @@ class DashboardController extends Controller
             }
         }
 
+        $typeExpr = "CASE WHEN UPPER(sc.type) IN ('" . implode("','", $types) . "') THEN UPPER(sc.type) ELSE 'OTHER' END";
         if ($this->efHasTable('check_in') && !empty($rows)) {
-            $newCondition = 'sc.created_at BETWEEN ? AND ?';
-            if ($this->efHasColumn('secondary_customers', 'created_by')) {
-                $newCondition .= ' AND sc.created_by = ci.user_id';
-            }
-            $typeExpr = "CASE WHEN UPPER(sc.type) IN ('" . implode("','", $types) . "') THEN UPPER(sc.type) ELSE 'OTHER' END";
             $stats = DB::table('check_in as ci')
                 ->join('secondary_customers as sc', 'sc.id', '=', 'ci.entity_id')
                 ->where('ci.entity_type', 'secondary_customer')
                 ->whereBetween('ci.checkin_date', [$fromdate, $todate])
                 ->whereIn('ci.user_id', array_keys($rows))
-                ->selectRaw("ci.user_id, {$typeExpr} as ctype, COUNT(*) as visits, COUNT(DISTINCT ci.entity_id) as uniq, COUNT(DISTINCT CASE WHEN {$newCondition} THEN ci.entity_id END) as new_cust", [$fromdate . ' 00:00:00', $todate . ' 23:59:59'])
+                ->selectRaw("ci.user_id, {$typeExpr} as ctype, COUNT(*) as visits, COUNT(DISTINCT ci.entity_id) as uniq")
                 ->groupBy('ci.user_id', 'ctype')
                 ->get();
             foreach ($stats as $r) {
                 if (!isset($rows[$r->user_id])) {
                     continue;
                 }
-                $vals = ['visits' => (int) $r->visits, 'unique' => (int) $r->uniq, 'new' => (int) $r->new_cust];
-                $rows[$r->user_id][$r->ctype] = $vals;
+                $vals = ['visits' => (int) $r->visits, 'unique' => (int) $r->uniq];
                 // customer types are disjoint, so distinct counts can be summed for ALL
                 foreach ($vals as $k => $v) {
+                    $rows[$r->user_id][$r->ctype][$k] = $v;
                     $rows[$r->user_id]['ALL'][$k] += $v;
                 }
+            }
+        }
+
+        // New customers registered in range, credited to the employee who created them
+        if (!empty($rows) && $this->efHasColumn('secondary_customers', 'created_by')) {
+            $registered = $this->eloficRegisteredCustomers($fromdate, $todate, array_keys($rows))
+                ->selectRaw("sc.created_by as user_id, {$typeExpr} as ctype, COUNT(*) as new_cust")
+                ->groupBy('sc.created_by', 'ctype')
+                ->get();
+            foreach ($registered as $r) {
+                if (!isset($rows[$r->user_id])) {
+                    continue;
+                }
+                $rows[$r->user_id][$r->ctype]['new'] += (int) $r->new_cust;
+                $rows[$r->user_id]['ALL']['new'] += (int) $r->new_cust;
             }
         }
 
@@ -2552,11 +2563,21 @@ class DashboardController extends Controller
         ];
     }
 
+    /** Secondary customers registered between the dates, by the given employees when created_by is tracked. */
+    private function eloficRegisteredCustomers(string $fromdate, string $todate, $userIds)
+    {
+        return DB::table('secondary_customers as sc')
+            ->whereBetween('sc.created_at', [$fromdate . ' 00:00:00', $todate . ' 23:59:59'])
+            ->when($this->efHasColumn('secondary_customers', 'deleted_at'), fn ($q) => $q->whereNull('sc.deleted_at'))
+            ->when($this->efHasColumn('secondary_customers', 'created_by'), fn ($q) => $q->whereIn('sc.created_by', collect($userIds)->all()));
+    }
+
     /**
      * Secondary-customer visits (check_in) by employees, split by customer type.
      * - visits:    every check-in
      * - unique:    distinct customers visited
-     * - new:       distinct customers visited that were added in this period by the same employee
+     * - new:       customers registered (secondary_customers.created_at) in this period by these employees,
+     *              bucketed by registration date, whether visited or not
      * Daily buckets for periods up to 62 days, monthly beyond that.
      */
     private function eloficVisitStats(string $fromdate, string $todate, $userIds): array
@@ -2580,12 +2601,6 @@ class DashboardController extends Controller
             return $empty;
         }
 
-        $newCondition = 'sc.created_at BETWEEN ? AND ?';
-        $newBindings = [$fromdate . ' 00:00:00', $todate . ' 23:59:59'];
-        if ($this->efHasColumn('secondary_customers', 'created_by')) {
-            $newCondition .= ' AND sc.created_by = ci.user_id';
-        }
-
         $base = DB::table('check_in as ci')
             ->join('secondary_customers as sc', 'sc.id', '=', 'ci.entity_id')
             ->where('ci.entity_type', 'secondary_customer')
@@ -2593,18 +2608,25 @@ class DashboardController extends Controller
             ->whereIn('ci.user_id', collect($userIds)->all());
 
         $typeExpr = "CASE WHEN UPPER(sc.type) IN ('" . implode("','", $types) . "') THEN UPPER(sc.type) ELSE 'OTHER' END";
-        $metrics = "COUNT(*) as visits, COUNT(DISTINCT ci.entity_id) as uniq, COUNT(DISTINCT CASE WHEN {$newCondition} THEN ci.entity_id END) as new_cust";
+        $metrics = "COUNT(*) as visits, COUNT(DISTINCT ci.entity_id) as uniq";
         $bucketExpr = $daily ? "DATE_FORMAT(ci.checkin_date, '%Y-%m-%d')" : "DATE_FORMAT(ci.checkin_date, '%Y-%m')";
 
         $byBucket = (clone $base)
-            ->selectRaw("{$bucketExpr} as bucket, {$typeExpr} as ctype, {$metrics}", $newBindings)
+            ->selectRaw("{$bucketExpr} as bucket, {$typeExpr} as ctype, {$metrics}")
             ->groupBy('bucket', 'ctype')
             ->get();
         $byType = (clone $base)
-            ->selectRaw("{$typeExpr} as ctype, {$metrics}", $newBindings)
+            ->selectRaw("{$typeExpr} as ctype, {$metrics}")
             ->groupBy('ctype')
             ->get()
             ->keyBy('ctype');
+
+        // New customers registered in the period by these employees (by registration date)
+        $regBucketExpr = $daily ? "DATE_FORMAT(sc.created_at, '%Y-%m-%d')" : "DATE_FORMAT(sc.created_at, '%Y-%m')";
+        $registered = $this->eloficRegisteredCustomers($fromdate, $todate, $userIds)
+            ->selectRaw("{$regBucketExpr} as bucket, {$typeExpr} as ctype, COUNT(*) as new_cust")
+            ->groupBy('bucket', 'ctype')
+            ->get();
 
         $zero = fn () => ['visits' => 0, 'unique' => 0, 'new' => 0];
         $rows = [];
@@ -2618,10 +2640,10 @@ class DashboardController extends Controller
             if (!isset($rows[$r->bucket])) {
                 continue;
             }
-            $vals = ['visits' => (int) $r->visits, 'unique' => (int) $r->uniq, 'new' => (int) $r->new_cust];
-            $rows[$r->bucket][$r->ctype] = $vals;
+            $vals = ['visits' => (int) $r->visits, 'unique' => (int) $r->uniq];
             // customer types are disjoint, so distinct counts can be summed for ALL
             foreach ($vals as $k => $v) {
+                $rows[$r->bucket][$r->ctype][$k] = $v;
                 $rows[$r->bucket]['ALL'][$k] += $v;
             }
         }
@@ -2629,10 +2651,20 @@ class DashboardController extends Controller
         $totals = ['ALL' => $zero()];
         foreach (array_merge($types, ['OTHER']) as $t) {
             $row = $byType->get($t);
-            $totals[$t] = $row ? ['visits' => (int) $row->visits, 'unique' => (int) $row->uniq, 'new' => (int) $row->new_cust] : $zero();
+            $totals[$t] = $row ? ['visits' => (int) $row->visits, 'unique' => (int) $row->uniq, 'new' => 0] : $zero();
             foreach ($totals[$t] as $k => $v) {
                 $totals['ALL'][$k] += $v;
             }
+        }
+
+        foreach ($registered as $r) {
+            $n = (int) $r->new_cust;
+            if (isset($rows[$r->bucket])) {
+                $rows[$r->bucket][$r->ctype]['new'] += $n;
+                $rows[$r->bucket]['ALL']['new'] += $n;
+            }
+            $totals[$r->ctype]['new'] += $n;
+            $totals['ALL']['new'] += $n;
         }
 
         return [

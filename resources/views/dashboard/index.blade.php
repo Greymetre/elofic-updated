@@ -1183,12 +1183,12 @@
                     <div class="ef-visit-stats">
                         <div class="ef-vstat" style="--tone:#4f46e5;--tone-bg:#eef2ff;"><span class="ef-kicon"><i class="ti ti-map-pin-check"></i></span><div><b data-visit="visits">-</b><span>Total Visits</span></div></div>
                         <div class="ef-vstat" style="--tone:#0891b2;--tone-bg:#ecfeff;"><span class="ef-kicon"><i class="ti ti-users"></i></span><div><b data-visit="unique">-</b><span>Unique Customers Visited</span></div><em data-visit="repeat"></em></div>
-                        <div class="ef-vstat" style="--tone:#db2777;--tone-bg:#fdf2f8;"><span class="ef-kicon"><i class="ti ti-user-plus"></i></span><div><b data-visit="new">-</b><span>Unique Visits &middot; New Customers</span></div><em data-visit="newShare"></em></div>
+                        <div class="ef-vstat" style="--tone:#db2777;--tone-bg:#fdf2f8;"><span class="ef-kicon"><i class="ti ti-user-plus"></i></span><div><b data-visit="new">-</b><span>New Customers Registered</span></div></div>
                     </div>
-                    <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#a5b4fc,#4f46e5);"></span>Total visits</span><span class="ef-legitem"><span class="ef-legsq" style="background:#0891b2;border-radius:50%;"></span>Unique customers visited</span><span class="ef-legitem"><span class="ef-legsq" style="background:#db2777;border-radius:50%;"></span>Unique visits (new customers added)</span></div>
+                    <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#a5b4fc,#4f46e5);"></span>Total visits</span><span class="ef-legitem"><span class="ef-legsq" style="background:#0891b2;border-radius:50%;"></span>Unique customers visited</span><span class="ef-legitem"><span class="ef-legsq" style="background:#db2777;border-radius:50%;"></span>New customers registered</span></div>
                     <div class="ef-empty" data-empty="empVisits">No visits found for this period</div>
                     <div class="ef-canvas tall"><canvas id="empVisits"></canvas></div>
-                    <div class="ef-note" style="margin-top:8px;"><i class="ti ti-info-circle"></i> New customer = customer created in the selected period by the same employee who visited.</div>
+                    <div class="ef-note" style="margin-top:8px;"><i class="ti ti-info-circle"></i> New customers registered = customers created in the selected period by the team, counted on their registration date.</div>
                 </div>
 
                 <div class="ef-card ef-chart ef-reveal" id="evCard" style="--d:.08s;margin-bottom:12px;">
@@ -1222,9 +1222,9 @@
                     <div class="ef-visit-stats">
                         <div class="ef-vstat" style="--tone:#0891b2;--tone-bg:#ecfeff;"><span class="ef-kicon"><i class="ti ti-user-check"></i></span><div><b data-ev="active">-</b><span>Employees on visits</span></div><em data-ev="activeShare"></em></div>
                         <div class="ef-vstat" style="--tone:#4f46e5;--tone-bg:#eef2ff;"><span class="ef-kicon"><i class="ti ti-map-pin-check"></i></span><div><b data-ev="visits">-</b><span>Total Visits</span></div><em data-ev="avg"></em></div>
-                        <div class="ef-vstat" style="--tone:#db2777;--tone-bg:#fdf2f8;"><span class="ef-kicon"><i class="ti ti-user-plus"></i></span><div><b data-ev="new">-</b><span>New Customers Visited</span></div><em data-ev="newShare"></em></div>
+                        <div class="ef-vstat" style="--tone:#db2777;--tone-bg:#fdf2f8;"><span class="ef-kicon"><i class="ti ti-user-plus"></i></span><div><b data-ev="new">-</b><span>New Customers Registered</span></div></div>
                     </div>
-                    <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#a5b4fc,#4f46e5);"></span>Total visits</span><span class="ef-legitem"><span class="ef-legsq" style="background:#0891b2;border-radius:50%;"></span>Unique customers visited</span><span class="ef-legitem"><span class="ef-legsq" style="background:#db2777;border-radius:50%;"></span>Unique visits (new customers added)</span><span class="ef-legitem" data-ev-scrollhint style="margin-left:auto;color:var(--txt3);"><i class="ti ti-arrows-horizontal"></i> Scroll sideways to see everyone</span></div>
+                    <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#a5b4fc,#4f46e5);"></span>Total visits</span><span class="ef-legitem"><span class="ef-legsq" style="background:#0891b2;border-radius:50%;"></span>Unique customers visited</span><span class="ef-legitem"><span class="ef-legsq" style="background:#db2777;border-radius:50%;"></span>New customers registered</span><span class="ef-legitem" data-ev-scrollhint style="margin-left:auto;color:var(--txt3);"><i class="ti ti-arrows-horizontal"></i> Scroll sideways to see everyone</span></div>
                     <div class="ef-empty" data-empty="empVisitsEmp">No visits found for this date</div>
                     <div class="ef-evscroll"><div class="ef-evinner"><canvas id="empVisitsEmp"></canvas></div></div>
                     <div class="ef-evidle" id="evIdle"></div>
@@ -2554,14 +2554,13 @@
                 countUp(q('unique'), t.unique, compact);
                 countUp(q('new'), t.new, compact);
                 q('repeat').textContent = t.unique ? (t.visits / t.unique).toFixed(1) + ' visits / customer' : '';
-                q('newShare').textContent = t.unique ? (t.new / t.unique * 100).toFixed(1) + '% of visited' : '';
                 document.querySelector('[data-visit-sub]').textContent = `${visitTypeLabel[visitType]} · ${v.granularity === 'month' ? 'month-wise' : 'day-wise'} check-ins by the team`;
 
                 const rows = (v.buckets || []).map(b => Object.assign({ label: b.label }, b[visitType] || { visits: 0, unique: 0, new: 0 }));
                 if (empty('empVisits', rows, ['visits'])) return;
                 const many = rows.length > 16;
                 bar('empVisits', rows.map(r => r.label), [
-                    { type: 'line', label: 'Unique visits (new customers)', data: rows.map(r => r.new), borderColor: '#db2777', backgroundColor: '#db2777', borderWidth: 2.5, tension: .35, pointRadius: many ? 2 : 4, pointHoverRadius: 6, pointBackgroundColor: '#fff', pointBorderWidth: 2, order: 0 },
+                    { type: 'line', label: 'New customers registered', data: rows.map(r => r.new), borderColor: '#db2777', backgroundColor: '#db2777', borderWidth: 2.5, tension: .35, pointRadius: many ? 2 : 4, pointHoverRadius: 6, pointBackgroundColor: '#fff', pointBorderWidth: 2, order: 0 },
                     { type: 'line', label: 'Unique customers visited', data: rows.map(r => r.unique), borderColor: '#0891b2', backgroundColor: '#0891b2', borderWidth: 2, borderDash: [5, 4], tension: .35, pointRadius: many ? 0 : 3, pointHoverRadius: 5, pointBackgroundColor: '#fff', pointBorderWidth: 2, order: 1 },
                     { label: 'Total visits', data: rows.map(r => r.visits), backgroundColor: grad('#c7d2fe', '#4f46e5'), borderRadius: 5, borderSkipped: false, maxBarThickness: 28, order: 2 }
                 ], {
@@ -2570,11 +2569,7 @@
                         plugins: {
                             legend: { display: false },
                             tooltip: { callbacks: {
-                                label: ctx => ` ${ctx.dataset.label}: ${compact(ctx.parsed.y)}`,
-                                afterBody: items => {
-                                    const r = rows[items[0]?.dataIndex];
-                                    return r && r.unique ? `New customers: ${(r.new / r.unique * 100).toFixed(0)}% of visited` : '';
-                                }
+                                label: ctx => ` ${ctx.dataset.label}: ${compact(ctx.parsed.y)}`
                             } }
                         },
                         scales: {
@@ -2618,7 +2613,7 @@
                 const active = all.filter(r => r.visits > 0).sort(sorters[ev.sort]);
                 const idle = all.filter(r => r.visits === 0).sort(byName);
                 const sum = key => active.reduce((t, r) => t + Number(r[key] || 0), 0);
-                const visits = sum('visits'), uniq = sum('unique'), fresh = sum('new');
+                const visits = sum('visits'), fresh = sum('new');
                 const q = key => document.querySelector(`[data-ev="${key}"]`);
 
                 document.querySelector('[data-ev-sub]').textContent = `${visitTypeLabel[ev.type]} · ${d.periodLabel || '-'}`;
@@ -2627,7 +2622,6 @@
                 countUp(q('visits'), visits, compact);
                 q('avg').textContent = active.length ? (visits / active.length).toFixed(1) + ' per employee' : '';
                 countUp(q('new'), fresh, compact);
-                q('newShare').textContent = uniq ? (fresh / uniq * 100).toFixed(1) + '% of visited' : '';
 
                 const idleBox = document.getElementById('evIdle');
                 idleBox.style.display = idle.length && all.length ? 'block' : 'none';
@@ -2648,7 +2642,7 @@
                 const nameLines = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? [shortLabel(w[0], 12), shortLabel(w.slice(1).join(' '), 12)] : [shortLabel(w[0], 12)]; };
                 const many = active.length > 25;
                 bar('empVisitsEmp', active.map(r => nameLines(r.name)), [
-                    { type: 'line', label: 'Unique visits (new customers)', data: active.map(r => r.new), borderColor: '#db2777', backgroundColor: '#db2777', borderWidth: 2.5, tension: .35, pointRadius: 4, pointHoverRadius: 6, pointBackgroundColor: '#fff', pointBorderWidth: 2, order: 0 },
+                    { type: 'line', label: 'New customers registered', data: active.map(r => r.new), borderColor: '#db2777', backgroundColor: '#db2777', borderWidth: 2.5, tension: .35, pointRadius: 4, pointHoverRadius: 6, pointBackgroundColor: '#fff', pointBorderWidth: 2, order: 0 },
                     { type: 'line', label: 'Unique customers visited', data: active.map(r => r.unique), borderColor: '#0891b2', backgroundColor: '#0891b2', borderWidth: 2, borderDash: [5, 4], tension: .35, pointRadius: many ? 2 : 3, pointHoverRadius: 5, pointBackgroundColor: '#fff', pointBorderWidth: 2, order: 1 },
                     { label: 'Total visits', data: active.map(r => r.visits), backgroundColor: grad('#c7d2fe', '#4f46e5'), borderRadius: 5, borderSkipped: false, maxBarThickness: 34, order: 2 }
                 ], {
@@ -2663,7 +2657,7 @@
                                 afterBody: items => {
                                     const r = active[items[0]?.dataIndex];
                                     if (!r || !r.unique) return '';
-                                    return [`New customers: ${(r.new / r.unique * 100).toFixed(0)}% of visited`, `${(r.visits / r.unique).toFixed(1)} visits / customer`];
+                                    return `${(r.visits / r.unique).toFixed(1)} visits / customer`;
                                 }
                             } }
                         },
