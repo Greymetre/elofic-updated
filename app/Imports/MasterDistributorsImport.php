@@ -38,6 +38,13 @@ class MasterDistributorsImport implements
     protected $importedCount = 0;
     protected $errors = [];
 
+    // Excel row number of the row being imported (row 1 = headings)
+    protected $rowNumber = 1;
+    protected $updatedCount = 0;
+    protected $createdCount = 0;
+    // per-row problems shown after the import: type = error (row skipped) | warning (row imported, one field kept)
+    protected $issues = [];
+
     // ======================================================
     // GETTERS
     // ======================================================
@@ -50,6 +57,33 @@ class MasterDistributorsImport implements
     public function getErrors()
     {
         return $this->errors;
+    }
+
+    public function getUpdatedCount(): int
+    {
+        return $this->updatedCount;
+    }
+
+    public function getCreatedCount(): int
+    {
+        return $this->createdCount;
+    }
+
+    public function getIssues(): array
+    {
+        return $this->issues;
+    }
+
+    private function addIssue(string $type, string $column, string $message, $value = null, $code = null): void
+    {
+        $this->issues[] = [
+            'type' => $type,
+            'row' => $this->rowNumber,
+            'code' => $code,
+            'column' => $column,
+            'errors' => $message,
+            'value' => is_scalar($value) ? (string) $value : null,
+        ];
     }
 
     // ======================================================
@@ -258,7 +292,9 @@ class MasterDistributorsImport implements
 
     public function model(array $row)
     {
-        
+        $this->rowNumber++;
+        $data = [];
+
         try {
 // dd($row);
             // ==================================================
@@ -625,9 +661,41 @@ class MasterDistributorsImport implements
                 $mobileDistributor &&
                 $mobileDistributor->id !== $distributor->id
             ) {
-                throw new \Exception(
-                    "Mobile Number '{$data['mobile']}' belongs to another distributor."
+                $owner = MasterDistributor::find($mobileDistributor->id, ['id', 'distributor_code', 'legal_name']);
+                $this->addIssue(
+                    'warning',
+                    'mobile',
+                    "Mobile already used by distributor {$owner->distributor_code} ({$owner->legal_name}). Row updated, mobile kept as it was.",
+                    $data['mobile'],
+                    $data['distributor_code']
                 );
+                $data['mobile'] = $distributor->mobile;
+            }
+
+            // ==================================================
+            // EMAIL USED BY ANOTHER DISTRIBUTOR
+            // update: keep the current email and import the rest of the row; new distributor: skip the row
+            // ==================================================
+
+            if (trim((string) $data['email']) !== '') {
+                $emailOwner = MasterDistributor::whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower(trim((string) $data['email']))])
+                    ->when($id, fn ($q) => $q->where('id', '!=', $id))
+                    ->first(['id', 'distributor_code', 'legal_name']);
+
+                if ($emailOwner) {
+                    $ownerText = "distributor {$emailOwner->distributor_code} ({$emailOwner->legal_name})";
+                    if (!$distributor) {
+                        throw new \Exception("Email '{$data['email']}' is already used by {$ownerText}.");
+                    }
+                    $this->addIssue(
+                        'warning',
+                        'email',
+                        "Email already used by {$ownerText}. Row updated, email kept as it was.",
+                        $data['email'],
+                        $data['distributor_code']
+                    );
+                    $data['email'] = $distributor->email;
+                }
             }
 
             Validator::make($data, [
@@ -639,11 +707,8 @@ class MasterDistributorsImport implements
                 ],
                 'plant' => ['nullable', 'string', 'max:255'],
                 'mobile' => ['nullable', 'digits:10'],
-                'email' => [
-                    'nullable',
-                    'email',
-                    Rule::unique('master_distributors', 'email')->ignore($id),
-                ],
+                // uniqueness is checked above (with the owning distributor in the message)
+                'email' => ['nullable', 'email'],
                 'gst_number' => [
                     'nullable',
                     'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/',
@@ -680,7 +745,10 @@ class MasterDistributorsImport implements
             // CHECK DUPLICATE MOBILE
             // ==================================================
 
-            if (!empty($data['mobile'])) {
+            $mobileUnchanged = $distributor
+                && substr(preg_replace('/\D/', '', (string) $distributor->mobile), -10) === substr(preg_replace('/\D/', '', (string) $data['mobile']), -10);
+
+            if (!empty($data['mobile']) && !$mobileUnchanged) {
 
                 $mobile = trim(
                     preg_replace('/\D/', '', $data['mobile'])
@@ -720,8 +788,10 @@ class MasterDistributorsImport implements
 
             if ($distributor) {
                 $distributor->update($data);
+                $this->updatedCount++;
             } else {
                 $distributor = MasterDistributor::create($data);
+                $this->createdCount++;
             }
 
             // ==================================================
@@ -734,8 +804,19 @@ class MasterDistributorsImport implements
 
             return $distributor;
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+
+            // one bad row must not stop the file: report it and continue
+            foreach ($e->errors() as $field => $messages) {
+                $this->addIssue('error', $field, implode(' ', $messages), $data[$field] ?? ($row[$field] ?? null), $row['distributor_code'] ?? null);
+            }
+            $this->errors[] = ['row' => $row['distributor_code'] ?? 'Unknown', 'message' => implode(' ', array_merge(...array_values($e->errors())))];
+
+            return null;
+
         } catch (\Throwable $e) {
 
+            $this->addIssue('error', 'row', $e->getMessage(), $row['distributor_code'] ?? null, $row['distributor_code'] ?? null);
             $this->errors[] = [
                 'row' => $row['distributor_code']
                     ?? 'Unknown',
@@ -751,7 +832,7 @@ class MasterDistributorsImport implements
                 ]
             );
 
-            throw $e;
+            return null;
         }
     }
 

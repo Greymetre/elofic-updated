@@ -1078,11 +1078,29 @@ public function import(Request $request)
 
         Excel::import($import, $request->file('import_file'));
 
-        $count = $import->getImportedRowCount() ?? 0;
+        $updated = $import->getUpdatedCount();
+        $created = $import->getCreatedCount();
+        $issues = $import->getIssues();
+        $skipped = collect($issues)->where('type', 'error')->pluck('row')->unique()->count();
+        $warned = collect($issues)->where('type', 'warning')->pluck('row')->unique()->count();
 
-        return redirect()
-            ->route('master-distributors.index')
-            ->with('success', "Successfully imported $count distributors!");
+        $message = "Import finished: {$updated} distributors updated, {$created} created";
+        if ($skipped) {
+            $message .= ", {$skipped} rows skipped";
+        }
+        if ($warned) {
+            $message .= ", {$warned} rows imported with a field kept as it was";
+        }
+        $message .= '.';
+
+        $redirect = redirect()->route('master-distributors.index');
+        if ($updated + $created > 0) {
+            $redirect->with('success', $message);
+        } else {
+            $redirect->with('error', $message);
+        }
+
+        return $issues ? $redirect->with('importErrors', $issues) : $redirect;
 
     } catch (\Maatwebsite\Excel\Validators\ValidationException $e) {
 

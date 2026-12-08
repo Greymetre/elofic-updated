@@ -43,32 +43,43 @@
                 @endif
 
                 @if(session('importErrors'))
-                <div class="card border-danger shadow-sm mt-3">
-                    <div class="card-header bg-danger text-white">
-                        <strong>Import Errors Found</strong>
+                @php
+                    $importIssues = collect(session('importErrors'));
+                    $importErrorCount = $importIssues->where('type', '!=', 'warning')->count();
+                    $importWarnCount = $importIssues->where('type', 'warning')->count();
+                @endphp
+                <div class="card {{ $importErrorCount ? 'border-danger' : 'border-warning' }} shadow-sm mt-3">
+                    <div class="card-header {{ $importErrorCount ? 'bg-danger text-white' : 'bg-warning' }}">
+                        <strong>Import issues</strong>
+                        <span class="small">&middot; {{ $importErrorCount }} rows skipped &middot; {{ $importWarnCount }} warnings (row imported, one field kept as it was)</span>
                     </div>
 
                     <div class="card-body p-2" style="max-height:300px; overflow:auto;">
-                        @foreach(session('importErrors') as $error)
+                        @foreach($importIssues as $error)
+                        @php $isWarning = ($error['type'] ?? 'error') === 'warning'; @endphp
 
                         <div class="d-flex align-items-start border-bottom py-2">
-                            
-                            <div class="me-3">
-                                <span class="badge bg-danger">
+
+                            <div class="me-3 mr-3">
+                                <span class="badge {{ $isWarning ? 'bg-warning text-dark' : 'bg-danger' }}">
                                     Row {{ $error['row'] }}
                                 </span>
+                                <div class="small text-muted mt-1">{{ $isWarning ? 'Warning' : 'Skipped' }}</div>
                             </div>
 
                             <div>
                                 <div>
-                                    <strong>{{ ucfirst($error['column']) }}</strong>
+                                    <strong>{{ ucfirst(str_replace('_', ' ', $error['column'])) }}</strong>
+                                    @if(!empty($error['code']))
+                                        <span class="text-muted small">&middot; Distributor {{ $error['code'] }}</span>
+                                    @endif
                                 </div>
 
                                 <div class="text-muted small">
                                     Value: <code>{{ $error['value'] ?? '-' }}</code>
                                 </div>
 
-                                <div class="text-danger small">
+                                <div class="{{ $isWarning ? 'text-warning' : 'text-danger' }} small">
                                     {{ $error['errors'] }}
                                 </div>
                             </div>
@@ -79,7 +90,7 @@
                     </div>
 
                     <div class="card-footer text-muted small">
-                        Total Errors: {{ count(session('importErrors')) }}
+                        Total: {{ $importIssues->count() }}
                     </div>
                 </div>
                 @endif
