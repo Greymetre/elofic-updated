@@ -2658,17 +2658,17 @@
                         plugins: {
                             legend: { display: false },
                             tooltip: {
-                            // tooltip order: new registered, total visits, then (existing +) unique
+                            // tooltip order: new registered (+ existing), total visits, unique
                             itemSort: (a, b) => {
                                 const rank = { 'New customers registered': 0, 'Total visits': 1, 'Unique customers visited': 2 };
                                 return (rank[a.dataset.label] ?? 9) - (rank[b.dataset.label] ?? 9);
                             },
                             callbacks: {
                                 title: items => { const r = active[items[0]?.dataIndex]; return r ? r.name + (r.code ? ' (' + r.code + ')' : '') : ''; },
-                                // existing customers visited, shown just above the unique line
-                                beforeLabel: c => {
+                                // existing customers visited, shown right after the new-customers line
+                                afterLabel: c => {
                                     const r = active[c.dataIndex];
-                                    return c.dataset.label === 'Unique customers visited' && r && r.existing != null ? ` Existing customers visited: ${compact(r.existing)}` : '';
+                                    return c.dataset.label === 'New customers registered' && r && r.existing != null ? ` Existing customers visited: ${compact(r.existing)}` : '';
                                 },
                                 label: c => ` ${c.dataset.label}: ${compact(c.parsed.y)}`,
                                 afterBody: items => {
