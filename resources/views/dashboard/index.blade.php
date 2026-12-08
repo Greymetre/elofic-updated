@@ -2659,6 +2659,11 @@
                             legend: { display: false },
                             tooltip: { callbacks: {
                                 title: items => { const r = active[items[0]?.dataIndex]; return r ? r.name + (r.code ? ' (' + r.code + ')' : '') : ''; },
+                                // existing customers visited, shown just above the unique line
+                                beforeLabel: c => {
+                                    const r = active[c.dataIndex];
+                                    return c.dataset.label === 'Unique customers visited' && r && r.existing != null ? ` Existing customers visited: ${compact(r.existing)}` : '';
+                                },
                                 label: c => ` ${c.dataset.label}: ${compact(c.parsed.y)}`,
                                 afterBody: items => {
                                     const r = active[items[0]?.dataIndex];

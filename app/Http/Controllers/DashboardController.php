@@ -2501,7 +2501,7 @@ class DashboardController extends Controller
         $label = $fromdate === $todate ? $from->format('d M Y') : $from->format('d M Y') . ' - ' . $to->format('d M Y');
 
         $users = $this->eloficEmployeeUsers($this->eloficDashboardZoneId($request));
-        $zero = fn () => ['visits' => 0, 'unique' => 0, 'new' => 0];
+        $zero = fn () => ['visits' => 0, 'unique' => 0, 'existing' => 0, 'new' => 0];
         $rows = [];
         foreach ($users as $user) {
             $rows[$user->id] = [
@@ -2517,20 +2517,23 @@ class DashboardController extends Controller
         }
 
         $typeExpr = "CASE WHEN UPPER(sc.type) IN ('" . implode("','", $types) . "') THEN UPPER(sc.type) ELSE 'OTHER' END";
+        // a visited customer is "new" when that same employee registered it in range, otherwise "existing"
+        $newExpr = 'sc.created_at BETWEEN ? AND ?' . ($this->efHasColumn('secondary_customers', 'created_by') ? ' AND sc.created_by = ci.user_id' : '');
+        $newBindings = [$fromdate . ' 00:00:00', $todate . ' 23:59:59'];
         if ($this->efHasTable('check_in') && !empty($rows)) {
             $stats = DB::table('check_in as ci')
                 ->join('secondary_customers as sc', 'sc.id', '=', 'ci.entity_id')
                 ->where('ci.entity_type', 'secondary_customer')
                 ->whereBetween('ci.checkin_date', [$fromdate, $todate])
                 ->whereIn('ci.user_id', array_keys($rows))
-                ->selectRaw("ci.user_id, {$typeExpr} as ctype, COUNT(*) as visits, COUNT(DISTINCT ci.entity_id) as uniq")
+                ->selectRaw("ci.user_id, {$typeExpr} as ctype, COUNT(*) as visits, COUNT(DISTINCT ci.entity_id) as uniq, COUNT(DISTINCT CASE WHEN {$newExpr} THEN NULL ELSE ci.entity_id END) as existing", $newBindings)
                 ->groupBy('ci.user_id', 'ctype')
                 ->get();
             foreach ($stats as $r) {
                 if (!isset($rows[$r->user_id])) {
                     continue;
                 }
-                $vals = ['visits' => (int) $r->visits, 'unique' => (int) $r->uniq];
+                $vals = ['visits' => (int) $r->visits, 'unique' => (int) $r->uniq, 'existing' => (int) $r->existing];
                 // customer types are disjoint, so distinct counts can be summed for ALL
                 foreach ($vals as $k => $v) {
                     $rows[$r->user_id][$r->ctype][$k] = $v;
@@ -2541,13 +2544,12 @@ class DashboardController extends Controller
 
         // Customers visited more than once in range (explains visits > unique): name, type, existing or new
         if ($this->efHasTable('check_in') && !empty($rows)) {
-            $newExpr = 'sc.created_at BETWEEN ? AND ?' . ($this->efHasColumn('secondary_customers', 'created_by') ? ' AND sc.created_by = ci.user_id' : '');
             $repeats = DB::table('check_in as ci')
                 ->join('secondary_customers as sc', 'sc.id', '=', 'ci.entity_id')
                 ->where('ci.entity_type', 'secondary_customer')
                 ->whereBetween('ci.checkin_date', [$fromdate, $todate])
                 ->whereIn('ci.user_id', array_keys($rows))
-                ->selectRaw("ci.user_id, ci.entity_id, MAX(sc.shop_name) as shop_name, MAX(sc.owner_name) as owner_name, MAX({$typeExpr}) as ctype, COUNT(*) as visits, MAX(CASE WHEN {$newExpr} THEN 1 ELSE 0 END) as is_new", [$fromdate . ' 00:00:00', $todate . ' 23:59:59'])
+                ->selectRaw("ci.user_id, ci.entity_id, MAX(sc.shop_name) as shop_name, MAX(sc.owner_name) as owner_name, MAX({$typeExpr}) as ctype, COUNT(*) as visits, MAX(CASE WHEN {$newExpr} THEN 1 ELSE 0 END) as is_new", $newBindings)
                 ->groupBy('ci.user_id', 'ci.entity_id')
                 ->havingRaw('COUNT(*) > 1')
                 ->orderByDesc('visits')
