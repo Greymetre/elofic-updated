@@ -65,6 +65,101 @@
             color: #3694cc !important;
         }
 
+        /* ===== Top header (brand + user chip) ===== */
+        .main-panel>.navbar.ef-topbar {
+            height: 68px;
+            background: rgba(255, 255, 255, .92);
+            -webkit-backdrop-filter: saturate(180%) blur(10px);
+            backdrop-filter: saturate(180%) blur(10px);
+            border-bottom: 1px solid #e8edf5;
+            box-shadow: 0 6px 24px -14px rgba(15, 23, 42, .25);
+            animation: efTopIn .55s cubic-bezier(.2, .8, .2, 1) both;
+        }
+        .ef-topbar>.container-fluid { height: 100%; display: flex; align-items: center; flex-wrap: nowrap; padding: 0 22px; }
+        /* animated brand line under the header */
+        .ef-topbar::after {
+            content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+            background: linear-gradient(90deg, #6cb33f, #3694cc, #3860a4, #6cb33f);
+            background-size: 300% 100%;
+            animation: efLine 8s linear infinite;
+            opacity: .85;
+        }
+        .ef-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
+        .ef-brand-logo {
+            display: inline-flex; align-items: center; height: 46px; padding: 4px 6px; border-radius: 12px;
+            position: relative; overflow: hidden; text-decoration: none !important;
+            transition: transform .25s ease, background-color .25s ease;
+        }
+        .ef-brand-logo img { height: 38px; width: auto; display: block; animation: efLogoIn .7s .15s cubic-bezier(.2, .8, .2, 1) both; }
+        /* soft light sweep over the logo */
+        .ef-brand-logo::after {
+            content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+            background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .85), transparent);
+            transform: skewX(-18deg);
+            animation: efShine 6s 1.2s ease-in-out infinite;
+        }
+        .ef-brand-logo:hover { transform: translateY(-1px); background: #f6f9fc; }
+        .ef-brand-divider { width: 1px; height: 30px; background: linear-gradient(#fff, #dbe3ee, #fff); }
+        .ef-brand-meta { display: flex; flex-direction: column; line-height: 1.2; animation: efFadeUp .6s .3s ease both; white-space: nowrap; }
+        .ef-brand-meta b { font-size: 14px; font-weight: 600; color: #1e293b; }
+        .ef-brand-meta span { font-size: 11.5px; color: #94a3b8; display: inline-flex; align-items: center; gap: 6px; }
+        .ef-brand-meta span i { font-size: 14px; }
+
+        .ef-topbar .navbar-collapse { flex-grow: 1; }
+        .ef-user {
+            display: inline-flex !important; align-items: center; gap: 10px; padding: 5px 12px 5px 5px !important;
+            margin: 0 !important; border-radius: 999px; border: 1px solid #e8edf5; background: #fff;
+            cursor: pointer; text-decoration: none !important;
+            transition: box-shadow .25s ease, border-color .25s ease, transform .25s ease;
+            animation: efFadeUp .6s .35s ease both;
+        }
+        .ef-user:hover, .ef-user[aria-expanded="true"] { border-color: #c9d8ee; box-shadow: 0 8px 20px -12px rgba(56, 96, 164, .55); transform: translateY(-1px); }
+        .ef-avatar {
+            position: relative; width: 36px; height: 36px; border-radius: 50%; flex: none;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, #3694cc, #3860a4); color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .5px;
+        }
+        .ef-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+        .ef-avatar::after {
+            content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%;
+            background: #22c55e; border: 2px solid #fff; animation: efPulse 2.4s ease-out infinite;
+        }
+        .ef-user-text { display: flex; flex-direction: column; line-height: 1.2; text-align: left; }
+        .ef-user-text b { font-size: 13.5px; font-weight: 600; color: #1e293b; text-transform: capitalize; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ef-user-text small { font-size: 11px; color: #94a3b8; text-transform: capitalize; }
+        .ef-user .ef-caret { font-size: 20px; color: #94a3b8 !important; transition: transform .25s ease; }
+        .ef-user[aria-expanded="true"] .ef-caret { transform: rotate(180deg); }
+        .ef-topbar .dropdown-menu.ef-menu {
+            min-width: 230px; padding: 8px; margin-top: 10px !important; border: 1px solid #e8edf5; border-radius: 14px;
+            box-shadow: 0 18px 40px -18px rgba(15, 23, 42, .35);
+            transform-origin: top right;
+        }
+        .ef-topbar .dropdown-menu.ef-menu.show { animation: efMenuIn .2s ease-out both; }
+        .ef-menu-head { padding: 8px 10px 10px; border-bottom: 1px solid #eef2f7; margin-bottom: 6px; }
+        .ef-menu-head b { display: block; font-size: 13.5px; color: #1e293b; text-transform: capitalize; }
+        .ef-menu-head small { font-size: 11.5px; color: #94a3b8; word-break: break-all; }
+        .ef-topbar .ef-menu .dropdown-item {
+            display: flex; align-items: center; gap: 10px; border-radius: 10px; padding: 9px 10px; font-size: 13px; color: #334155;
+            transition: background-color .2s ease, color .2s ease, padding-left .2s ease;
+        }
+        .ef-topbar .ef-menu .dropdown-item i { font-size: 18px; }
+        .ef-topbar .ef-menu .dropdown-item.ef-logout:hover { background: #fef2f2 !important; color: #dc2626 !important; padding-left: 14px; box-shadow: none; }
+
+        @keyframes efTopIn { from { transform: translateY(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+        @keyframes efLogoIn { from { opacity: 0; transform: translateX(-12px) scale(.96); } to { opacity: 1; transform: none; } }
+        @keyframes efFadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        @keyframes efShine { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+        @keyframes efLine { to { background-position: 300% 0; } }
+        @keyframes efPulse { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } 80%, 100% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); } }
+        @keyframes efMenuIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+        @media (max-width: 991px) {
+            .ef-brand-divider, .ef-brand-meta, .ef-user-text { display: none; }
+            .ef-topbar>.container-fluid { padding: 0 12px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .ef-topbar, .ef-topbar *, .ef-topbar::after, .ef-brand-logo::after, .ef-avatar::after { animation: none !important; transition: none !important; }
+        }
+
         /* Google Font Import - Poppins */
         @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 
@@ -2858,20 +2953,23 @@
     </nav>
     <div class="main-panel">
         <!-- Navbar -->
-        <nav class="navbar navbar-expand-lg navbar-transparent navbar-absolute fixed-top ">
-            <div class="container-fluid" style="background: transparent; !important">
-                <div class="new_demo">
-                    <!-- <img class="rounded ml-2 iconimg" alt="Blueneba" src="{!! asset('assets/img/bnt_logo.png') !!}?" width="120"> -->
-                    <img class="rounded ml-2  iconimg" src="{!! asset('assets/img/elofic.png') !!}" width="100">
-                </div>
-                <!-- <img src="{!! asset('assets/img/logo.png') !!}" width="50"> -->
-                <div class="navbar-wrapper">
-                    <div class="navbar-minimize">
-                        <!--               <button id="minimizeSidebar" class="btn btn-just-icon btn-white btn-fab btn-round">
-                           <i class="material-icons text_align-center visible-on-sidebar-regular">more_vert</i>
-                           <i class="material-icons design_bullet-list-67 visible-on-sidebar-mini">view_list</i>
-                           <div class="ripple-container"></div></button> -->
+        <nav class="navbar navbar-expand-lg navbar-transparent navbar-absolute fixed-top ef-topbar">
+            <div class="container-fluid">
+                <div class="ef-brand">
+                    <a class="ef-brand-logo" href="{{ url('/') }}" title="elofic">
+                        <img src="{!! asset('assets/img/elofic.png') !!}" alt="elofic - Engineering Purity">
+                    </a>
+                    @auth
+                    @php
+                        $efHour = (int) now()->format('G');
+                        $efGreeting = $efHour < 12 ? 'Good morning' : ($efHour < 17 ? 'Good afternoon' : 'Good evening');
+                    @endphp
+                    <span class="ef-brand-divider"></span>
+                    <div class="ef-brand-meta">
+                        <b>{{ $efGreeting }}, {{ \Illuminate\Support\Str::of(auth()->user()->name)->trim()->explode(' ')->first() }}</b>
+                        <span><i class="material-icons">calendar_today</i>{{ now()->format('l, d M Y') }}</span>
                     </div>
+                    @endauth
                 </div>
                 <button class="navbar-toggler" type="button" data-toggle="collapse" aria-controls="navigation-index"
                     aria-expanded="false" aria-label="Toggle navigation">
@@ -2881,49 +2979,41 @@
                     <span class="navbar-toggler-icon icon-bar"></span>
                 </button>
                 @auth
+                @php
+                    $efUser = auth()->user();
+                    $efInitials = collect(preg_split('/\s+/', trim((string) $efUser->name)))->filter()->take(2)
+                        ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') ?: 'U';
+                    $efRole = method_exists($efUser, 'getRoleNames') ? str_replace(['_', '-'], ' ', (string) $efUser->getRoleNames()->first()) : '';
+                    $efPhoto = $efUser->getMedia('profile_image')->count() > 0 && file_exists($efUser->getMedia('profile_image')[0]->getPath())
+                        ? $efUser->getMedia('profile_image')[0]->getFullUrl() : null;
+                @endphp
                 <div class="collapse navbar-collapse justify-content-end">
                     <ul class="navbar-nav">
-                        <!-- <li class="nav-item dropdown">
-                           <a class="nav-link" href="http://example.com" id="navbarDropdownMenuLink" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                             <i class="material-icons">notifications</i>
-                             <span class="notification">5</span>
-                             <p class="d-lg-none d-md-block">
-                               Some Actions
-                             </p>
-                           </a>
-                           <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdownMenuLink">
-                             @if(auth()->user()->can('visitor_log_access'))
-                             <a href="{{route('visitor')}}" class="btn btn-info btn-sm float-right">Visitor Logs</a>
-                             @endif
-                             <a class="dropdown-item" href="#">Mike John responded to your email</a>
-                             <a class="dropdown-item" href="#">You have 5 new tasks</a>
-                             <a class="dropdown-item" href="#">You're now friend with Andrew</a>
-                             <a class="dropdown-item" href="#">Another Notification</a>
-                             <a class="dropdown-item" href="#">Another One</a>
-                           </div>
-                           </li> -->
-                        <li class="nav-item dropdown d-flex" style="align-items: center;">
-                            <p class="m-0" style="font-weight: bold;">{{ auth()->user()->name }}</p>
-                            <a class="nav-link" href="javascript:;" id="navbarDropdownProfile" data-toggle="dropdown"
+                        <li class="nav-item dropdown">
+                            <a class="nav-link ef-user" href="javascript:;" id="navbarDropdownProfile" data-toggle="dropdown"
                                 aria-haspopup="true" aria-expanded="false">
-                                @if (auth()->user()->getMedia('profile_image')->count() > 0 &&
-                                file_exists(auth()->user()->getMedia('profile_image')[0]->getPath()))
-                                <img src="{{ auth()->user()->getMedia('profile_image')[0]->getFullUrl() }}" border="0"
-                                    width="40" class="rounded-circle" />
-                                @else
-                                <i class="material-icons">person</i>
-                                @endif
-                                <p class="d-lg-none d-md-block">
-                                    Account
-                                </p>
+                                <span class="ef-avatar">
+                                    @if ($efPhoto)
+                                    <img src="{{ $efPhoto }}" alt="{{ $efUser->name }}">
+                                    @else
+                                    {{ $efInitials }}
+                                    @endif
+                                </span>
+                                <span class="ef-user-text">
+                                    <b>{{ $efUser->name }}</b>
+                                    <small>{{ $efRole !== '' ? $efRole : 'Signed in' }}</small>
+                                </span>
+                                <i class="material-icons ef-caret">expand_more</i>
                             </a>
-                            @auth
-                            <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdownProfile">
-                                <!-- <a class="dropdown-item" href="{{ url('change-password') }}">Change Password</a> -->
-                                <!-- <div class="dropdown-divider"></div> -->
-                                <a class="dropdown-item" href="{{ url('logout') }}">Log out</a>
+                            <div class="dropdown-menu dropdown-menu-right ef-menu" aria-labelledby="navbarDropdownProfile">
+                                <div class="ef-menu-head">
+                                    <b>{{ $efUser->name }}</b>
+                                    @if (!empty($efUser->email))
+                                    <small>{{ $efUser->email }}</small>
+                                    @endif
+                                </div>
+                                <a class="dropdown-item ef-logout" href="{{ url('logout') }}"><i class="material-icons">logout</i>Log out</a>
                             </div>
-                            @endauth
                         </li>
                     </ul>
                 </div>
