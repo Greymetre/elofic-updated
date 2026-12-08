@@ -1532,7 +1532,7 @@ class DashboardController extends Controller
             ->filter(fn ($r) => (float) $r->value > 0)
             ->map(fn ($r) => [
                 'id' => $r->id ? (string) $r->id : null,
-                'label' => $r->id ? (string) $r->state_name : 'Unmapped',
+                'label' => $r->id ? $this->eloficStateLabel($r->state_name) : 'Unmapped',
                 'value' => (float) $r->value,
                 'orders' => (int) $r->orders,
                 'customers' => (int) $r->customers,
@@ -1564,6 +1564,13 @@ class DashboardController extends Controller
                 'stateWiseSales' => $stateWiseSales,
             ],
         ];
+    }
+
+    /** Display name of a state: SAP / master data mixes "MAHARASHTRA" and "Gujarat", show both as "Maharashtra", "Gujarat". */
+    private function eloficStateLabel(?string $name): string
+    {
+        $label = mb_convert_case(mb_strtolower(trim((string) $name)), MB_CASE_TITLE, 'UTF-8');
+        return preg_replace_callback('/(?<=\s)(And|Of|The)(?=\s)/u', fn ($m) => strtolower($m[1]), $label);
     }
 
     /** Secondary order lines whose buyer is a secondary customer, with the customer's state (states.id via sc.state_id). */
@@ -1609,7 +1616,7 @@ class DashboardController extends Controller
             $value = (float) optional($row)->value;
             return [
                 'id' => (string) $st->id,
-                'label' => $st->state_name,
+                'label' => $this->eloficStateLabel($st->state_name),
                 'code' => 'State',
                 'segment' => $value > 0
                     ? 'Rs. ' . number_format($value, 0) . ' · ' . (int) $row->customers . ' buying customers'
@@ -1663,7 +1670,7 @@ class DashboardController extends Controller
         return response()->json([
             'periodLabel' => $periodLabel,
             'granularity' => $daily ? 'day' : 'month',
-            'item' => ['id' => (string) $stateId, 'label' => $stateName, 'code' => 'Secondary sales (buyer state)'],
+            'item' => ['id' => (string) $stateId, 'label' => $this->eloficStateLabel($stateName), 'code' => 'Secondary sales (buyer state)'],
             'points' => $points->values(),
             'summary' => [
                 'value' => $total,
@@ -2320,7 +2327,7 @@ class DashboardController extends Controller
             $value = (float) optional($row)->value;
             return [
                 'id' => (string) $name,
-                'label' => (string) $name,
+                'label' => $this->eloficStateLabel($name),
                 'code' => 'State',
                 'segment' => $value > 0
                     ? 'Rs. ' . number_format($value, 0) . ' · ' . (int) $row->distributors . ' distributors'
@@ -2373,7 +2380,7 @@ class DashboardController extends Controller
         return response()->json([
             'periodLabel' => $periodLabel,
             'granularity' => $daily ? 'day' : 'month',
-            'item' => ['id' => $state, 'label' => $state, 'code' => 'Primary sales (SAP customer state)'],
+            'item' => ['id' => $state, 'label' => $this->eloficStateLabel($state), 'code' => 'Primary sales (SAP customer state)'],
             'points' => $points->values(),
             'summary' => [
                 'value' => $total,
@@ -2568,7 +2575,7 @@ class DashboardController extends Controller
             ->filter(fn ($r) => (float) $r->value > 0)
             ->map(fn ($r) => [
                 'id' => $r->state !== '' ? (string) $r->state : null,
-                'label' => $r->state !== '' ? (string) $r->state : 'Unmapped',
+                'label' => $r->state !== '' ? $this->eloficStateLabel($r->state) : 'Unmapped',
                 'value' => (float) $r->value,
                 'orders' => (int) $r->orders,
                 'distributors' => (int) $r->distributors,

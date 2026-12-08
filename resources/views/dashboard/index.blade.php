@@ -268,6 +268,36 @@
         .ef-pthead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
         .ef-ptpick { position: relative; width: 340px; max-width: 100%; }
         .ef-ptpick .ef-psearch { margin: 0; }
+        /* ===== All-states bar chart (secondary / primary) ===== */
+        .ef-stctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+        .ef-stnav { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--txt2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: border-color .2s, color .2s, background .2s, opacity .2s; }
+        .ef-stnav i { font-size: 16px; }
+        .ef-stnav:hover:not(:disabled) { border-color: var(--tone); color: var(--tone); background: var(--tone-bg); }
+        .ef-stnav:disabled { opacity: .35; cursor: default; }
+        .ef-ststats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+        .ef-ststats:empty { display: none; }
+        .ef-ststat { position: relative; padding: 11px 14px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); min-width: 0; animation: efStUp .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+        .ef-ststat > span { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase; letter-spacing: .04em; }
+        .ef-ststat > span i { font-size: 13px; }
+        .ef-ststat b { display: block; font-size: 18px; font-weight: 700; color: var(--txt1); margin-top: 4px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+        .ef-ststat small { display: block; font-size: 11px; color: var(--txt3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ef-ststat.hl { background: var(--tone-bg); border-color: transparent; }
+        .ef-ststat.hl b, .ef-ststat.hl > span { color: var(--tone); }
+        .ef-stmeter { height: 5px; border-radius: 5px; background: var(--surface3); margin-top: 7px; overflow: hidden; }
+        .ef-stmeter i { display: block; height: 100%; width: 0; background: var(--tone); border-radius: 5px; transition: width .9s cubic-bezier(.2,.8,.2,1); }
+        .ef-stwrap { position: relative; }
+        .ef-stwrap::before, .ef-stwrap::after { content: ""; position: absolute; top: 0; bottom: 12px; width: 44px; pointer-events: none; z-index: 2; opacity: 0; transition: opacity .25s; }
+        .ef-stwrap::before { left: 0; background: linear-gradient(90deg, var(--surface), rgba(255,255,255,0)); }
+        .ef-stwrap::after { right: 0; background: linear-gradient(-90deg, var(--surface), rgba(255,255,255,0)); }
+        .ef-stwrap.more-left::before, .ef-stwrap.more-right::after { opacity: 1; }
+        .ef-stscroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 8px; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        .ef-stscroll::-webkit-scrollbar { height: 8px; }
+        .ef-stscroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+        .ef-stscroll::-webkit-scrollbar-thumb:hover { background: var(--tone); }
+        .ef-stinner { position: relative; height: 340px; min-width: 100%; }
+        @keyframes efStUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+        @media (max-width: 900px) { .ef-ststats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (prefers-reduced-motion: reduce) { .ef-ststat { animation: none; } .ef-stmeter i { transition: none; } }
         /* search box with a browse-all dropdown toggle (state picker) */
         .ef-psearch.has-toggle input { padding-right: 60px; cursor: pointer; }
         .ef-psearch.has-toggle input:focus { cursor: text; }
@@ -812,10 +842,19 @@
                         <div class="ef-canvas tall"><canvas id="sRegion"></canvas></div>
                     </div>
                 </div>
-                <div class="ef-card ef-chart ef-reveal" id="sStatesCard" style="--d:.05s;margin-top:12px">
-                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-chart-bar"></i></span><span>All states &ndash; secondary sales<small>Every state by sale value &middot; click a bar to see that state's trend</small></span></span><span class="ef-badge" data-badge></span></div>
+                <div class="ef-card ef-chart ef-reveal ef-stcard" id="sStatesCard" style="--d:.05s;margin-top:12px;--tone:#0891b2;--tone-bg:#ecfeff;">
+                    <div class="ef-chtitle">
+                        <span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-map-2"></i></span><span>All states &ndash; secondary sales<small>Sale by state &middot; click a bar to open its trend below</small></span></span>
+                        <span class="ef-stctl">
+                            <span class="ef-sortbar"><button type="button" class="ef-chip active" data-st-sort="value">Top sale</button><button type="button" class="ef-chip" data-st-sort="name">A&ndash;Z</button></span>
+                            <button type="button" class="ef-stnav" data-st-nav="-1" title="Scroll left" aria-label="Scroll states left" disabled><i class="ti ti-chevron-left"></i></button>
+                            <button type="button" class="ef-stnav" data-st-nav="1" title="Scroll right" aria-label="Scroll states right" disabled><i class="ti ti-chevron-right"></i></button>
+                            <span class="ef-badge" data-badge></span>
+                        </span>
+                    </div>
+                    <div class="ef-ststats" data-st-stats></div>
                     <div class="ef-empty" data-empty="sStates">No state-wise secondary sales found for this period</div>
-                    <div class="ef-canvas tall"><canvas id="sStates"></canvas></div>
+                    <div class="ef-stwrap"><div class="ef-stscroll"><div class="ef-stinner"><canvas id="sStates"></canvas></div></div></div>
                 </div>
                 <div class="ef-card ef-chart ef-reveal ef-ptcard" id="stTrendCard" style="--d:.05s;margin-top:12px">
                     <div class="ef-chtitle ef-pthead">
@@ -949,10 +988,19 @@
                         <div class="ef-canvas tall"><canvas id="prRegion"></canvas></div>
                     </div>
                 </div>
-                <div class="ef-card ef-chart ef-reveal" id="prStatesCard" style="--d:.05s;margin-top:12px">
-                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#fff7ed;color:#ea580c;"><i class="ti ti-chart-bar"></i></span><span>All states &ndash; primary sales<small>Every state by sale value &middot; click a bar to see that state's trend</small></span></span><span class="ef-badge" data-badge></span></div>
+                <div class="ef-card ef-chart ef-reveal ef-stcard" id="prStatesCard" style="--d:.05s;margin-top:12px;--tone:#ea580c;--tone-bg:#fff7ed;">
+                    <div class="ef-chtitle">
+                        <span class="ef-tleft"><span class="ef-chicon" style="background:#fff7ed;color:#ea580c;"><i class="ti ti-map-2"></i></span><span>All states &ndash; primary sales<small>Sale by state &middot; click a bar to open its trend below</small></span></span>
+                        <span class="ef-stctl">
+                            <span class="ef-sortbar"><button type="button" class="ef-chip active" data-st-sort="value">Top sale</button><button type="button" class="ef-chip" data-st-sort="name">A&ndash;Z</button></span>
+                            <button type="button" class="ef-stnav" data-st-nav="-1" title="Scroll left" aria-label="Scroll states left" disabled><i class="ti ti-chevron-left"></i></button>
+                            <button type="button" class="ef-stnav" data-st-nav="1" title="Scroll right" aria-label="Scroll states right" disabled><i class="ti ti-chevron-right"></i></button>
+                            <span class="ef-badge" data-badge></span>
+                        </span>
+                    </div>
+                    <div class="ef-ststats" data-st-stats></div>
                     <div class="ef-empty" data-empty="prStates">No state-wise primary sales found for this period</div>
-                    <div class="ef-canvas tall"><canvas id="prStates"></canvas></div>
+                    <div class="ef-stwrap"><div class="ef-stscroll"><div class="ef-stinner"><canvas id="prStates"></canvas></div></div></div>
                 </div>
                 <div class="ef-card ef-chart ef-reveal ef-ptcard" id="pstTrendCard" style="--d:.05s;margin-top:12px">
                     <div class="ef-chtitle ef-pthead">
@@ -1709,8 +1757,7 @@
                 updateBadges(data.periodLabel);
                 // state trend follows the secondary filters; starts with the top-selling state unless the user picked one
                 stateTrend.refresh(data.topState || null);
-                stateBars('sStates', (data.charts || {}).stateWiseSales, stateTrend, 'stTrendCard', ['#a5f3fc', '#0891b2'],
-                    r => ` Orders: ${compact(r.orders)} · Buying customers: ${compact(r.customers)}`);
+                secondaryStateBars.render((data.charts || {}).stateWiseSales);
                 const k = data.kpis;
                 const pct = Number(k.overallAchievementPercent || 0);
                 const pctFmt = v => Number(v).toFixed(1).replace(/\.0$/, '') + '%';
@@ -2117,6 +2164,7 @@
                 const pick = (o, auto = false) => {
                     if (!o) return;
                     pt.item = o;
+                    if (cfg.onPick) cfg.onPick(o);
                     pt.auto = auto;
                     pt.input.value = o.label;
                     pt.clear.hidden = false;
@@ -2207,6 +2255,7 @@
             });
             const stateTrend = makeTrendPicker({
                 prefix: 'stTrend', noun: 'state', idParam: 'state_id',
+                onPick: o => secondaryStateBars.highlight(o.id),
                 searchUrl: root.dataset.stateSearchUrl,
                 trendUrl: root.dataset.stateTrendUrl,
                 series: points => [{ label: 'Secondary sale', values: points.map(p => Number(p.value || 0)), color: '#0891b2' }],
@@ -2222,6 +2271,7 @@
             });
             const primaryStateTrend = makeTrendPicker({
                 prefix: 'pstTrend', noun: 'state', idParam: 'state',
+                onPick: o => primaryStateBars.highlight(o.id),
                 searchUrl: root.dataset.pstateSearchUrl,
                 trendUrl: root.dataset.pstateTrendUrl,
                 series: points => [{ label: 'Primary sale (after discount)', values: points.map(p => Number(p.value || 0)), color: '#ea580c' }],
@@ -2235,37 +2285,154 @@
                     [day ? 'Peak day' : 'Peak month', s.peakLabel ? s.peakLabel + ' · ' + trendRupee(s.peakValue) : '-'],
                 ],
             });
-            // All-states horizontal bar chart (secondary / primary); a bar click opens that state in the trend card
-            const stateBars = (id, rows, picker, cardId, tone, info) => {
-                const list = (rows || []).filter(r => Number(r.value) > 0);
-                if (empty(id, list, ['value'])) return;
-                document.getElementById(id).parentElement.style.height = Math.max(240, list.length * 26 + 50) + 'px';
-                const total = list.reduce((t, r) => t + Number(r.value || 0), 0);
-                const sc = moneyScale(Math.max(...list.map(r => Number(r.value || 0))));
-                const scaled = v => Number((Number(v || 0) / sc.div).toFixed(2));
-                const share = r => total > 0 ? Number(r.value || 0) / total * 100 : 0;
-                const fill = grad(tone[0], tone[1], true);
-                const cfg = withPad(scaledChartOptions(sc.unit, 'y', { font: { size: 10, weight: '600', family: 'Inter, sans-serif' }, color: '#475569' }), { right: 110 });
-                cfg.options.interaction = { mode: 'nearest', axis: 'y', intersect: false };
-                cfg.options.plugins.tooltip.callbacks = {
-                    title: items => list[items[0]?.dataIndex]?.label || '',
-                    label: c => ` Sale: ${scaledMoney(c.parsed.x, sc.unit)} · ${share(list[c.dataIndex]).toFixed(1)}% of total`,
-                    afterLabel: c => info(list[c.dataIndex] || {}),
-                    footer: items => list[items[0]?.dataIndex]?.id ? 'Click to see this state\'s trend' : 'State not mapped on these records',
-                };
-                cfg.options.onHover = (e, els) => { e.native.target.style.cursor = els.length && list[els[0].index]?.id ? 'pointer' : 'default'; };
-                cfg.options.onClick = (e, els) => {
-                    const r = list[els[0]?.index];
-                    if (!r || !r.id) return;
-                    picker.select({ id: r.id, label: r.label, code: 'State' });
-                    document.getElementById(cardId)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
-                };
-                bar(id, list.map(r => shortLabel(r.label, 22)), [{
-                    label: 'Sale', data: list.map(r => scaled(r.value)),
-                    backgroundColor: ctx => list[ctx.dataIndex]?.id ? fill(ctx) : '#cbd5e1',
-                    borderRadius: 6, borderSkipped: false, maxBarThickness: 16, categoryPercentage: .8, barPercentage: .9,
-                }], Object.assign(cfg, { plugins: [endLabels(i => list[i] ? scaledMoney(scaled(list[i].value), sc.unit) + ' · ' + share(list[i]).toFixed(1) + '%' : '')] }));
+            // All-states bar chart (secondary / primary): vertical bars in a horizontal scroller.
+            // The state shown in the trend card below is highlighted; a bar click opens that state there.
+            const shortRupee = v => { const sc = moneyScale(Math.abs(Number(v || 0))); return scaledMoney(Number((Number(v || 0) / sc.div).toFixed(2)), sc.unit); };
+            const wrapLabel = (txt, n = 12) => {
+                const words = String(txt || '').split(/\s+/).filter(Boolean);
+                const lines = [];
+                words.forEach(w => { const last = lines[lines.length - 1]; if (last && (last + ' ' + w).length <= n) lines[lines.length - 1] = last + ' ' + w; else lines.push(w); });
+                return lines.length > 2 ? [lines[0], shortLabel(lines.slice(1).join(' '), n)] : lines;
             };
+            const makeStateBars = (cfg) => {
+                const card = document.getElementById(cfg.id + 'Card');
+                const wrap = card.querySelector('.ef-stwrap');
+                const scroller = card.querySelector('.ef-stscroll');
+                const inner = card.querySelector('.ef-stinner');
+                const statsEl = card.querySelector('[data-st-stats]');
+                const emptyEl = card.querySelector(`[data-empty="${cfg.id}"]`);
+                const navs = card.querySelectorAll('[data-st-nav]');
+                const st = { rows: [], sort: 'value', sel: null };
+                const syncNav = () => {
+                    const max = scroller.scrollWidth - scroller.clientWidth;
+                    const l = scroller.scrollLeft > 4, r = scroller.scrollLeft < max - 4;
+                    wrap.classList.toggle('more-left', l);
+                    wrap.classList.toggle('more-right', r);
+                    navs.forEach(b => { b.disabled = Number(b.dataset.stNav) < 0 ? !l : !r; });
+                };
+                scroller.addEventListener('scroll', syncNav, { passive: true });
+                navs.forEach(b => b.addEventListener('click', () => scroller.scrollBy({ left: Number(b.dataset.stNav) * scroller.clientWidth * .8, behavior: reduceMotion ? 'auto' : 'smooth' })));
+                card.querySelectorAll('[data-st-sort]').forEach(b => b.addEventListener('click', () => {
+                    if (st.sort === b.dataset.stSort) return;
+                    card.querySelectorAll('[data-st-sort]').forEach(x => x.classList.toggle('active', x === b));
+                    st.sort = b.dataset.stSort;
+                    draw();
+                }));
+                let resizeTimer = null;
+                window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (st.rows.length) draw(false); }, 200); });
+
+                const renderStats = (named, total, unmapped) => {
+                    const byValue = named.slice().sort((a, b) => b.value - a.value);
+                    const top = byValue[0];
+                    const top5 = byValue.slice(0, 5).reduce((t, r) => t + r.value, 0);
+                    const top5Pct = total > 0 ? top5 / total * 100 : 0;
+                    const vals = byValue.map(r => r.value);
+                    const mid = Math.floor(vals.length / 2);
+                    const median = vals.length ? (vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2) : 0;
+                    const tiles = [
+                        ['hl', 'ti-coin-rupee', cfg.totalLabel, shortRupee(total), `${named.length} state${named.length === 1 ? '' : 's'}${unmapped > 0 ? ' · ' + shortRupee(unmapped) + ' unmapped' : ''}`],
+                        ['', 'ti-trophy', 'Top state', top ? top.label : '-', top ? `${shortRupee(top.value)} · ${(total > 0 ? top.value / total * 100 : 0).toFixed(1)}% share` : ''],
+                        ['', 'ti-chart-pie', 'Top 5 states', top5Pct.toFixed(1) + '%', 'of total sale', top5Pct],
+                        ['', 'ti-scale', 'Avg per state', shortRupee(named.length ? named.reduce((t, r) => t + r.value, 0) / named.length : 0), `Median ${shortRupee(median)}`],
+                    ];
+                    statsEl.innerHTML = tiles.map(([cls, icon, k, v, sub, meter], i) => `<div class="ef-ststat ${cls}" style="--i:${i}"><span><i class="ti ${icon}"></i>${esc(k)}</span><b title="${esc(v)}">${esc(v)}</b><small title="${esc(sub)}">${esc(sub)}</small>${meter != null ? `<div class="ef-stmeter"><i data-w="${Math.min(100, meter).toFixed(1)}"></i></div>` : ''}</div>`).join('');
+                    requestAnimationFrame(() => statsEl.querySelectorAll('.ef-stmeter i').forEach(el => { el.style.width = el.dataset.w + '%'; }));
+                };
+
+                const draw = (resetScroll = true) => {
+                    const rows = st.rows;
+                    const named = rows.filter(r => r.id);
+                    const unmapped = rows.filter(r => !r.id).reduce((t, r) => t + r.value, 0);
+                    const total = rows.reduce((t, r) => t + r.value, 0);
+                    const ranked = named.slice().sort((a, b) => b.value - a.value);
+                    const rankOf = new Map(ranked.map((r, i) => [String(r.id), i + 1]));
+                    const list = st.sort === 'name'
+                        ? named.slice().sort((a, b) => a.label.localeCompare(b.label)).concat(rows.filter(r => !r.id))
+                        : rows.slice().sort((a, b) => (!a.id) - (!b.id) || b.value - a.value);
+
+                    const has = list.length > 0;
+                    setVisible(emptyEl, !has);
+                    wrap.style.display = has ? '' : 'none';
+                    if (!has) { statsEl.innerHTML = ''; destroy(cfg.id); syncNav(); return; }
+                    renderStats(named, total, unmapped);
+
+                    const slot = 84;
+                    inner.style.width = Math.max(scroller.clientWidth || 0, list.length * slot + 16) + 'px';
+                    if (resetScroll) scroller.scrollLeft = 0;
+
+                    const sc = moneyScale(Math.max(...list.map(r => r.value), 0));
+                    const scaled = v => Number((Number(v || 0) / sc.div).toFixed(2));
+                    const share = r => total > 0 ? r.value / total * 100 : 0;
+                    const strong = grad(cfg.tone[1], cfg.tone[2]);
+                    const soft = grad(cfg.tone[0], cfg.tone[1]);
+                    const isSel = r => st.sel != null ? String(r.id) === String(st.sel) : rankOf.get(String(r.id)) === 1;
+
+                    bar(cfg.id, list.map(r => wrapLabel(r.label, 12)), [{
+                        label: 'Sale', data: list.map(r => scaled(r.value)),
+                        backgroundColor: ctx => { const r = list[ctx.dataIndex]; if (!r) return cfg.tone[1]; if (!r.id) return '#e2e8f0'; return isSel(r) ? strong(ctx) : soft(ctx); },
+                        hoverBackgroundColor: ctx => { const r = list[ctx.dataIndex]; return r && r.id ? cfg.tone[2] : '#cbd5e1'; },
+                        borderRadius: { topLeft: 8, topRight: 8 }, borderSkipped: 'bottom', maxBarThickness: 42, categoryPercentage: .74, barPercentage: .92,
+                    }], {
+                        options: {
+                            layout: { padding: { top: 26, left: 4, right: 4 } },
+                            interaction: { mode: 'index', intersect: false },
+                            animation: reduceMotion ? false : { duration: 800, easing: 'easeOutQuart', delay: c => (c.type === 'data' && c.mode === 'default') ? Math.min(c.dataIndex * 35, 700) : 0 },
+                            onHover: (e, els) => { e.native.target.style.cursor = els.length && list[els[0].index]?.id ? 'pointer' : 'default'; },
+                            onClick: (e, els) => {
+                                const r = list[els[0]?.index];
+                                if (!r || !r.id) return;
+                                cfg.picker.select({ id: r.id, label: r.label, code: 'State' });
+                                document.getElementById(cfg.trendCard)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    padding: 12, displayColors: false,
+                                    callbacks: {
+                                        title: items => list[items[0]?.dataIndex]?.label || '',
+                                        label: c => { const r = list[c.dataIndex]; return r ? `Sale: ${shortRupee(r.value)} · ${share(r).toFixed(1)}% of total` : ''; },
+                                        afterLabel: c => {
+                                            const r = list[c.dataIndex];
+                                            if (!r) return '';
+                                            return r.id ? [`Rank: #${rankOf.get(String(r.id))} of ${named.length}`, cfg.info(r)] : [cfg.info(r), 'State not mapped on these records'];
+                                        },
+                                        footer: items => list[items[0]?.dataIndex]?.id ? 'Click to view this state\'s trend' : '',
+                                    },
+                                },
+                            },
+                            scales: {
+                                x: { ticks: { font: { size: 10, family: 'Inter, sans-serif', weight: '600' }, color: '#475569', autoSkip: false, maxRotation: 0 }, grid: { display: false }, border: { display: false } },
+                                y: { display: false, beginAtZero: true, grace: '6%' },
+                            },
+                        },
+                        plugins: [endLabels(i => list[i] ? scaledMoney(scaled(list[i].value), sc.unit) : '')],
+                    });
+                    requestAnimationFrame(syncNav);
+                };
+
+                return {
+                    render: (rows) => {
+                        st.rows = (rows || []).map(r => Object.assign({}, r, { value: Number(r.value || 0) })).filter(r => r.value > 0);
+                        draw();
+                    },
+                    // the trend card picked a state: highlight its bar
+                    highlight: (id) => {
+                        st.sel = id;
+                        const ch = charts[cfg.id];
+                        if (ch) ch.update('none');
+                    },
+                };
+            };
+            const secondaryStateBars = makeStateBars({
+                id: 'sStates', picker: stateTrend, trendCard: 'stTrendCard', totalLabel: 'Secondary sale',
+                tone: ['#cffafe', '#22b8d4', '#0e7490'],
+                info: r => `Orders: ${compact(r.orders)} · Buying customers: ${compact(r.customers)}`,
+            });
+            const primaryStateBars = makeStateBars({
+                id: 'prStates', picker: primaryStateTrend, trendCard: 'pstTrendCard', totalLabel: 'Primary sale',
+                tone: ['#ffedd5', '#fb923c', '#c2410c'],
+                info: r => `Invoices: ${compact(r.orders)} · Distributors: ${compact(r.distributors)}`,
+            });
             const distributorTrend = makeTrendPicker({
                 prefix: 'dTrend', noun: 'distributor', idParam: 'dealer_code',
                 searchUrl: root.dataset.distSearchUrl,
@@ -2534,8 +2701,7 @@
                 distributorTrend.refresh(data.topDistributor || null);
                 // state trend follows the primary filters; starts with the top-selling state unless the user picked one
                 primaryStateTrend.refresh(data.topState || null);
-                stateBars('prStates', (data.charts || {}).stateWiseSales, primaryStateTrend, 'pstTrendCard', ['#fed7aa', '#ea580c'],
-                    r => ` Invoices: ${compact(r.orders)} · Distributors: ${compact(r.distributors)}`);
+                primaryStateBars.render((data.charts || {}).stateWiseSales);
                 updateBadges(data.periodLabel);
                 const k = data.kpis || {};
                 const ach = Number(k.primarySalesAchievement || 0);
