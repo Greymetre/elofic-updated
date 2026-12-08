@@ -1565,7 +1565,8 @@ class DashboardController extends Controller
     public function eloficSecondaryStateSearch(Request $request)
     {
         $term = trim((string) $request->input('q', ''));
-        if (mb_strlen($term) < 2) {
+        $all = $request->boolean('all'); // dropdown: every state, highest secondary sale first
+        if (!$all && mb_strlen($term) < 2) {
             return response()->json(['results' => []]);
         }
         [$fromdate, $todate] = $this->eloficDashboardPeriod($request);
@@ -1574,10 +1575,10 @@ class DashboardController extends Controller
 
         $states = DB::table('states')
             ->whereNull('deleted_at')
-            ->where('state_name', 'like', $like)
-            ->orderByRaw('CASE WHEN state_name LIKE ? THEN 0 ELSE 1 END', [$term . '%'])
+            ->when(!$all, fn ($q) => $q->where('state_name', 'like', $like)
+                ->orderByRaw('CASE WHEN state_name LIKE ? THEN 0 ELSE 1 END', [$term . '%'])
+                ->limit(10))
             ->orderBy('state_name')
-            ->limit(10)
             ->get(['id', 'state_name']);
         if ($states->isEmpty()) {
             return response()->json(['results' => []]);

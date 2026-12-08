@@ -268,6 +268,13 @@
         .ef-pthead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
         .ef-ptpick { position: relative; width: 340px; max-width: 100%; }
         .ef-ptpick .ef-psearch { margin: 0; }
+        /* search box with a browse-all dropdown toggle (state picker) */
+        .ef-psearch.has-toggle input { padding-right: 60px; cursor: pointer; }
+        .ef-psearch.has-toggle input:focus { cursor: text; }
+        .ef-psearch.has-toggle .ef-ptclear { right: 32px; }
+        .ef-psearch .ef-pttoggle i { font-size: 16px; transition: transform .2s ease; }
+        .ef-psearch .ef-pttoggle[aria-expanded="true"] i { transform: rotate(180deg); }
+        .ef-ptopt.sel b::after { content: "✓"; margin-left: 6px; color: #0891b2; }
         .ef-ptdrop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 300px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-h); padding: 4px; }
         .ef-ptopt { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 9px; border-radius: 7px; cursor: pointer; font-family: inherit; }
         .ef-ptopt:hover, .ef-ptopt.on { background: var(--surface2); }
@@ -809,10 +816,11 @@
                     <div class="ef-chtitle ef-pthead">
                         <span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-map-pin"></i></span><span><span id="stTrendTitle">State-wise secondary sales</span><small id="stTrendSub">Search a state to see its secondary sale trend</small></span></span>
                         <div class="ef-ptpick">
-                            <div class="ef-psearch">
+                            <div class="ef-psearch has-toggle">
                                 <i class="ti ti-search"></i>
-                                <input type="search" id="stTrendSearch" placeholder="Search state…" autocomplete="off" aria-label="Search state for secondary sales trend" role="combobox" aria-expanded="false" aria-controls="stTrendDrop">
-                                <button type="button" id="stTrendClear" title="Clear" hidden><i class="ti ti-x"></i></button>
+                                <input type="search" id="stTrendSearch" placeholder="Select or search state…" autocomplete="off" aria-label="Select or search state for secondary sales trend" role="combobox" aria-expanded="false" aria-controls="stTrendDrop">
+                                <button type="button" id="stTrendClear" class="ef-ptclear" title="Clear" hidden><i class="ti ti-x"></i></button>
+                                <button type="button" id="stTrendToggle" class="ef-pttoggle" title="Show all states" aria-label="Show all states" aria-expanded="false"><i class="ti ti-chevron-down"></i></button>
                             </div>
                             <div class="ef-ptdrop" id="stTrendDrop" role="listbox" hidden></div>
                         </div>
@@ -1992,27 +2000,36 @@
             const makeTrendPicker = (cfg) => {
                 const $ = id => document.getElementById(cfg.prefix + id);
                 const pt = {
-                    input: $('Search'), clear: $('Clear'), drop: $('Drop'), sum: $('Sum'),
+                    input: $('Search'), clear: $('Clear'), drop: $('Drop'), sum: $('Sum'), toggle: $('Toggle'),
                     empty: $('Empty'), box: $('Box'), title: $('Title'), sub: $('Sub'),
                     item: null, options: [], active: -1, timer: null, seq: 0, loadSeq: 0, auto: true,
                 };
                 const canvasId = cfg.prefix;
                 const json = (url) => fetch(url, { headers: { 'Accept': 'application/json' } }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
-                const showDrop = (on) => { pt.drop.hidden = !on; pt.input.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+                const showDrop = (on) => {
+                    pt.drop.hidden = !on;
+                    pt.input.setAttribute('aria-expanded', on ? 'true' : 'false');
+                    if (pt.toggle) pt.toggle.setAttribute('aria-expanded', on ? 'true' : 'false');
+                };
                 const renderOptions = () => {
                     if (!pt.options.length) { pt.drop.innerHTML = `<div class="ef-psmsg" style="padding:14px">No ${esc(cfg.noun)} found</div>`; showDrop(true); return; }
-                    pt.drop.innerHTML = pt.options.map((o, i) => `<button type="button" role="option" class="ef-ptopt ${i === pt.active ? 'on' : ''}" data-pt-index="${i}"><b>${esc(o.label)}</b><small>${esc([o.code, o.segment].filter(Boolean).join(' · '))}</small></button>`).join('');
+                    pt.drop.innerHTML = pt.options.map((o, i) => `<button type="button" role="option" class="ef-ptopt ${i === pt.active ? 'on' : ''} ${pt.item && String(pt.item.id) === String(o.id) ? 'sel' : ''}" data-pt-index="${i}"><b>${esc(o.label)}</b><small>${esc([o.code, o.segment].filter(Boolean).join(' · '))}</small></button>`).join('');
                     showDrop(true);
+                    const on = pt.drop.querySelector('.ef-ptopt.on');
+                    if (on) on.scrollIntoView({ block: 'nearest' });
                 };
-                const search = async () => {
-                    const term = pt.input.value.trim();
-                    if (term.length < 2) { showDrop(false); return; }
+                // browse mode (toggle present): an empty term lists every option
+                const search = async (all = false) => {
+                    const term = all ? '' : pt.input.value.trim();
+                    const browse = !!pt.toggle && term === '';
+                    if (term.length < 2 && !browse) { showDrop(false); return; }
                     const seq = ++pt.seq;
                     try {
-                        const res = await json(cfg.searchUrl + '?lite=1' + (cfg.extra ? cfg.extra() : '') + '&q=' + encodeURIComponent(term));
+                        const res = await json(cfg.searchUrl + '?lite=1' + (cfg.extra ? cfg.extra() : '') + (browse ? '&all=1' : '') + '&q=' + encodeURIComponent(term));
                         if (seq !== pt.seq) return;
                         pt.options = res.results || [];
-                        pt.active = pt.options.length ? 0 : -1;
+                        const selIdx = pt.item ? pt.options.findIndex(o => String(o.id) === String(pt.item.id)) : -1;
+                        pt.active = selIdx >= 0 ? selIdx : (pt.options.length ? 0 : -1);
                         renderOptions();
                     } catch (e) {
                         if (seq === pt.seq) { pt.drop.innerHTML = '<div class="ef-psmsg" style="padding:14px">Search failed</div>'; showDrop(true); }
@@ -2100,6 +2117,16 @@
                     if (pt.item && !pt.input.value.trim()) pt.input.value = pt.item.label;
                 }, 120));
                 pt.clear.addEventListener('click', () => { pt.input.value = ''; pt.clear.hidden = true; showDrop(false); pt.input.focus(); });
+                if (pt.toggle) {
+                    pt.toggle.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the input
+                    pt.toggle.addEventListener('click', () => {
+                        if (!pt.drop.hidden) { showDrop(false); return; }
+                        pt.input.focus();
+                        search(true);
+                    });
+                    // clicking the box opens the full list, like a dropdown
+                    pt.input.addEventListener('click', () => { if (pt.drop.hidden && (!pt.input.value || (pt.item && pt.input.value === pt.item.label))) search(true); });
+                }
 
                 return {
                     // forget the chosen item (next refresh starts with the default again)
