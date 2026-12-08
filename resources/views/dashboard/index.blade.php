@@ -533,6 +533,61 @@
             .ef-hero-stat .ef-htile b { font-size: 18px; }
         }
         @media (prefers-reduced-motion: reduce) { .ef-dashboard .ef-reveal { opacity: 1 !important; transform: none !important; } }
+
+        /* ===================== KPI cards v3 ===================== */
+        .ef-kgrid, .ef-emp-summary { gap: 14px; }
+        .ef-kcard { display: flex; flex-direction: column; padding: 18px 20px 16px; min-height: 178px; isolation: isolate; }
+        .ef-kcard::before { display: block; content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; width: auto; bottom: auto; z-index: 2;
+            background: linear-gradient(90deg, var(--tone), color-mix(in srgb, var(--tone) 35%, #fff)); transform-origin: left; transform: scaleX(.22); transition: transform .6s var(--ease); }
+        .ef-kcard:hover::before { transform: scaleX(1); }
+        .ef-kcard::after { right: -40px; top: -60px; bottom: auto; width: 190px; height: 190px; opacity: .9; z-index: 0;
+            background: radial-gradient(circle, color-mix(in srgb, var(--tone) 13%, transparent), transparent 68%); transition: transform .6s var(--ease), opacity .4s; }
+        .ef-kcard:hover::after { transform: scale(1.35); opacity: 1; }
+        .ef-kcard:hover { border-color: color-mix(in srgb, var(--tone) 30%, #e6eaf2); box-shadow: 0 24px 44px -22px color-mix(in srgb, var(--tone) 55%, transparent), 0 2px 6px rgba(11,19,36,.04); }
+        .ef-khead { gap: 11px; margin-bottom: 16px; }
+        .ef-kcard .ef-kicon { width: 40px; height: 40px; border-radius: 12px; font-size: 19px; color: #fff;
+            background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 70%, #fff), var(--tone));
+            box-shadow: 0 10px 18px -8px color-mix(in srgb, var(--tone) 80%, transparent), inset 0 1px 0 rgba(255,255,255,.35); }
+        .ef-kcard .ef-klabel { font-size: 10.5px; color: var(--txt2); letter-spacing: .08em; }
+        .ef-kcard .ef-kval { font-size: 32px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; }
+        .ef-kcard .ef-ksub { font-size: 11px; margin-top: 7px; color: var(--txt3); }
+        .ef-kcard .ef-trend { margin-top: auto; padding-top: 12px; border-top: 1px dashed #e6eaf2; font-size: 11px; gap: 7px; }
+        .ef-kcard .ef-ksub + .ef-trend, .ef-kcard .ef-ach + .ef-trend { margin-top: auto; }
+        .ef-kcard > .ef-ksub:last-child, .ef-kcard > .ef-mini:last-child { margin-bottom: 2px; }
+        .ef-kcard .ef-trend > i { width: 22px; height: 22px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: var(--tone-bg); flex-shrink: 0; }
+        .ef-kcard .ef-trend::after { content: ''; flex: 1; }
+        .ef-kcard .ef-khead + .ef-kval, .ef-kcard .ef-khead + .ef-ach { margin-top: 2px; }
+        .ef-kcard .ef-khead + .ef-kval ~ .ef-trend, .ef-kcard .ef-ach ~ .ef-trend { margin-top: auto; }
+        .ef-kcard .ef-kval + .ef-ksub { margin-bottom: 14px; }
+        /* achievement / target boxes */
+        .ef-target-row { gap: 10px; margin-top: 0; }
+        .ef-target-box { padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #edf1f7; transition: border-color .3s, transform .3s var(--ease); }
+        .ef-target-box:first-child { background: color-mix(in srgb, var(--tone) 7%, #fff); border-color: color-mix(in srgb, var(--tone) 22%, #fff); }
+        .ef-target-box:first-child .ef-target-val { color: color-mix(in srgb, var(--tone) 80%, #0f172a); }
+        .ef-kcard:hover .ef-target-box { transform: translateY(-1px); }
+        .ef-target-lbl { font-size: 9.5px; letter-spacing: .08em; display: flex; align-items: center; gap: 5px; }
+        .ef-target-box:first-child .ef-target-lbl::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--tone); }
+        .ef-target-val { font-size: 17px; margin-top: 4px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+        .ef-kprog { position: relative; height: 7px; margin: 14px 0 2px; border-radius: 7px; background: #eef2f7; overflow: hidden; }
+        .ef-kprog > div { height: 100%; border-radius: 7px; background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 45%, #fff), var(--tone)); animation: efGrow 1.2s var(--ease) both .2s; position: relative; overflow: hidden; }
+        .ef-kprog > div::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: translateX(-100%); animation: efShine 2.8s ease-in-out infinite 1.4s; }
+        .ef-kprog-l { display: flex; justify-content: space-between; font-size: 10px; font-weight: 600; color: var(--txt3); margin-top: 5px; }
+        .ef-kprog-l b { color: var(--txt1); font-weight: 700; }
+        .ef-kcard [data-kpi="targetGap"], .ef-kcard [data-pr-kpi="targetGap"] { margin-top: auto; }
+        .ef-kcard .ef-pill { margin-top: 10px; padding: 5px 10px; font-size: 10.5px; border-radius: 9px; }
+        .ef-pill.warn { background: #fff7ed; color: #c2410c; box-shadow: inset 0 0 0 1px #fed7aa; }
+        .ef-pill.ok { background: #f0fdf4; color: #15803d; box-shadow: inset 0 0 0 1px #bbf7d0; }
+        /* progress ring */
+        .ef-ach { align-items: center; }
+        .ef-ring { width: 84px; height: 84px; }
+        .ef-ring svg { width: 84px; height: 84px; overflow: visible; }
+        .ef-ring .bg { stroke: color-mix(in srgb, var(--tone) 12%, #f1f5f9); }
+        .ef-ring .fg { filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--tone) 55%, transparent)); }
+        .ef-ring i { inset: 17px; border-radius: 50%; font-size: 21px; background: var(--tone-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 15%, transparent); transition: transform .5s var(--ease); }
+        .ef-kcard:hover .ef-ring i { transform: scale(1.1) rotate(-8deg); }
+        .ef-kcard .ef-mini { height: 7px; margin-top: auto; }
+        .ef-kcard .ef-ksub + .ef-mini { margin-top: 14px; }
+        @media (max-width: 640px) { .ef-kcard { min-height: 0; } .ef-kcard .ef-kval { font-size: 28px; } }
     </style>
 
     <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-seg-search-url="{{ route('dashboard.segments.search') }}" data-seg-trend-url="{{ route('dashboard.segments.trend') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
@@ -1498,16 +1553,19 @@
             // Target gap pill + animated achievement ring (shared by Secondary & Primary)
             const renderAchievement = (attr, ach, target, pct) => {
                 const q = key => document.querySelector(`[${attr}="${key}"]`);
-                q('targetGap').innerHTML = !target
+                const fill = target ? Math.min(ach / target * 100, 100) : 0;
+                const prog = target ? `<div class="ef-kprog"><div style="width:${fill.toFixed(1)}%"></div></div><div class="ef-kprog-l"><span>Progress</span><b>${(ach / target * 100).toFixed(1)}%</b></div>` : '';
+                q('targetGap').innerHTML = prog + (!target
                     ? `<span class="ef-pill warn"><i class="ti ti-alert-circle"></i>No target set for this period</span>`
                     : (ach >= target
                         ? `<span class="ef-pill ok"><i class="ti ti-circle-check"></i>Target exceeded by ${esc(money(ach - target))}</span>`
-                        : `<span class="ef-pill warn"><i class="ti ti-trending-down"></i>${esc(money(target - ach))} short &middot; ${(100 - pct).toFixed(1)}% gap</span>`);
+                        : `<span class="ef-pill warn"><i class="ti ti-trending-down"></i>${esc(money(target - ach))} short &middot; ${(100 - pct).toFixed(1)}% gap</span>`));
                 const card = q('achCard');
                 const tone = pct >= 100 ? 'green' : pct >= 75 ? '' : pct >= 50 ? 'amber' : 'purple';
                 card.classList.remove('green', 'amber', 'purple');
                 if (tone) card.classList.add(tone);
                 const ring = q('ring');
+                ring.style.opacity = pct > 0 ? 1 : 0; // a zero-length round cap would show as a stray dot
                 const circ = 2 * Math.PI * 31;
                 ring.style.strokeDashoffset = circ;
                 requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = circ * (1 - Math.min(pct, 100) / 100); }));
