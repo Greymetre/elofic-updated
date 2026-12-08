@@ -1521,19 +1521,31 @@ class DashboardController extends Controller
 
         $zoneWiseTarget = $zoneWiseSales;
 
-        // default state for the state-wise trend card: highest secondary sale in the period
-        $topState = $this->eloficSecondaryStateBase($fromdate, $todate, $zoneId)
+        // all states by secondary sale (buyer's state); orders without a mapped state go to "Unmapped"
+        $stateWiseSales = $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId)
+            ->leftJoin('secondary_customers as sc', 'sc.id', '=', 'o.buyer_id')
+            ->leftJoin('states as st', 'st.id', '=', 'sc.state_id')
             ->groupBy('st.id', 'st.state_name')
-            ->selectRaw('st.id, st.state_name, SUM(od.line_total) as value')
+            ->selectRaw('st.id, st.state_name, SUM(od.line_total) as value, COUNT(DISTINCT o.id) as orders, COUNT(DISTINCT o.buyer_id) as customers')
             ->orderByDesc('value')
-            ->first();
+            ->get()
+            ->filter(fn ($r) => (float) $r->value > 0)
+            ->map(fn ($r) => [
+                'id' => $r->id ? (string) $r->id : null,
+                'label' => $r->id ? (string) $r->state_name : 'Unmapped',
+                'value' => (float) $r->value,
+                'orders' => (int) $r->orders,
+                'customers' => (int) $r->customers,
+            ])
+            ->values();
+
+        // default state for the state-wise trend card: highest secondary sale in the period
+        $topState = $stateWiseSales->first(fn ($r) => $r['id'] !== null);
 
         return [
             'periodLabel' => $periodLabel,
             'source' => 'orders + order_details.line_total',
-            'topState' => $topState && (float) $topState->value > 0
-                ? ['id' => (string) $topState->id, 'label' => $topState->state_name, 'code' => 'State']
-                : null,
+            'topState' => $topState ? ['id' => $topState['id'], 'label' => $topState['label'], 'code' => 'State'] : null,
             'filter' => compact('fromdate', 'todate', 'zoneId'),
             'kpis' => [
                 'totalRegistrations' => $totalRegistrations,
@@ -1549,6 +1561,7 @@ class DashboardController extends Controller
                 'salesTrend' => $salesTrend,
                 'yoyGrowth' => $yoyGrowth,
                 'regionWiseSales' => $zoneWiseSales,
+                'stateWiseSales' => $stateWiseSales,
             ],
         ];
     }
@@ -2546,16 +2559,25 @@ class DashboardController extends Controller
             ->first();
         $topDistributor = $top ? ['id' => (string) $top->dealer_code, 'label' => $top->dealer ?: (string) $top->dealer_code, 'code' => (string) $top->dealer_code] : null;
 
-        // top state of the period = default of the state-wise primary trend chart
-        $topStateRow = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
-            ->whereNotNull('state')->whereRaw("TRIM(state) <> ''")
-            ->groupBy(DB::raw('TRIM(state)'))
-            ->selectRaw('TRIM(state) as state, SUM(net_amount) as value')
+        // all states by primary sale (SAP customer_state); blank state goes to "Unmapped"
+        $primaryStateWise = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
+            ->groupBy(DB::raw("COALESCE(NULLIF(TRIM(state), ''), '')"))
+            ->selectRaw("COALESCE(NULLIF(TRIM(state), ''), '') as state, SUM(net_amount) as value, COUNT(DISTINCT invoiceno) as orders, COUNT(DISTINCT dealer_code) as distributors")
             ->orderByDesc('value')
-            ->first();
-        $topState = $topStateRow && (float) $topStateRow->value > 0
-            ? ['id' => (string) $topStateRow->state, 'label' => (string) $topStateRow->state, 'code' => 'State']
-            : null;
+            ->get()
+            ->filter(fn ($r) => (float) $r->value > 0)
+            ->map(fn ($r) => [
+                'id' => $r->state !== '' ? (string) $r->state : null,
+                'label' => $r->state !== '' ? (string) $r->state : 'Unmapped',
+                'value' => (float) $r->value,
+                'orders' => (int) $r->orders,
+                'distributors' => (int) $r->distributors,
+            ])
+            ->values();
+
+        // top state of the period = default of the state-wise primary trend chart
+        $topStateRow = $primaryStateWise->first(fn ($r) => $r['id'] !== null);
+        $topState = $topStateRow ? ['id' => $topStateRow['id'], 'label' => $topStateRow['label'], 'code' => 'State'] : null;
 
         $topDealers = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
             ->selectRaw("COALESCE(NULLIF(dealer, ''), 'Unassigned') as label, COALESCE(MAX(NULLIF(state, '')), '-') as state, COALESCE(MAX(NULLIF(city, '')), '') as city, SUM(net_amount) as value, COUNT(DISTINCT invoiceno) as orders")
@@ -2578,6 +2600,7 @@ class DashboardController extends Controller
                 'totalInvoices' => $totalInvoices,
             ],
             'charts' => [
+                'stateWiseSales' => $primaryStateWise,
                 'topDealers' => $topDealers,
                 'salesVsTarget' => $salesVsTarget,
                 'salesTrend' => $salesTrend,

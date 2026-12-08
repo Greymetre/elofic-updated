@@ -812,6 +812,11 @@
                         <div class="ef-canvas tall"><canvas id="sRegion"></canvas></div>
                     </div>
                 </div>
+                <div class="ef-card ef-chart ef-reveal" id="sStatesCard" style="--d:.05s;margin-top:12px">
+                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-chart-bar"></i></span><span>All states &ndash; secondary sales<small>Every state by sale value &middot; click a bar to see that state's trend</small></span></span><span class="ef-badge" data-badge></span></div>
+                    <div class="ef-empty" data-empty="sStates">No state-wise secondary sales found for this period</div>
+                    <div class="ef-canvas tall"><canvas id="sStates"></canvas></div>
+                </div>
                 <div class="ef-card ef-chart ef-reveal ef-ptcard" id="stTrendCard" style="--d:.05s;margin-top:12px">
                     <div class="ef-chtitle ef-pthead">
                         <span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-map-pin"></i></span><span><span id="stTrendTitle">State-wise secondary sales</span><small id="stTrendSub">Search a state to see its secondary sale trend</small></span></span>
@@ -943,6 +948,11 @@
                         <div class="ef-empty" data-empty="prRegion">No primary zone-wise sales found for this period</div>
                         <div class="ef-canvas tall"><canvas id="prRegion"></canvas></div>
                     </div>
+                </div>
+                <div class="ef-card ef-chart ef-reveal" id="prStatesCard" style="--d:.05s;margin-top:12px">
+                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#fff7ed;color:#ea580c;"><i class="ti ti-chart-bar"></i></span><span>All states &ndash; primary sales<small>Every state by sale value &middot; click a bar to see that state's trend</small></span></span><span class="ef-badge" data-badge></span></div>
+                    <div class="ef-empty" data-empty="prStates">No state-wise primary sales found for this period</div>
+                    <div class="ef-canvas tall"><canvas id="prStates"></canvas></div>
                 </div>
                 <div class="ef-card ef-chart ef-reveal ef-ptcard" id="pstTrendCard" style="--d:.05s;margin-top:12px">
                     <div class="ef-chtitle ef-pthead">
@@ -1699,6 +1709,8 @@
                 updateBadges(data.periodLabel);
                 // state trend follows the secondary filters; starts with the top-selling state unless the user picked one
                 stateTrend.refresh(data.topState || null);
+                stateBars('sStates', (data.charts || {}).stateWiseSales, stateTrend, 'stTrendCard', ['#a5f3fc', '#0891b2'],
+                    r => ` Orders: ${compact(r.orders)} · Buying customers: ${compact(r.customers)}`);
                 const k = data.kpis;
                 const pct = Number(k.overallAchievementPercent || 0);
                 const pctFmt = v => Number(v).toFixed(1).replace(/\.0$/, '') + '%';
@@ -2146,6 +2158,8 @@
                 }
 
                 return {
+                    // pick an item from outside the picker (e.g. a click on the all-states bar chart)
+                    select: (o) => pick(o, false),
                     // forget the chosen item (next refresh starts with the default again)
                     reset: () => { pt.item = null; pt.auto = true; pt.loadSeq++; pt.input.value = ''; pt.clear.hidden = true; showDrop(false); },
                     // tab data (re)loaded for a new filter: keep the user's choice, else start with `first`
@@ -2221,6 +2235,37 @@
                     [day ? 'Peak day' : 'Peak month', s.peakLabel ? s.peakLabel + ' · ' + trendRupee(s.peakValue) : '-'],
                 ],
             });
+            // All-states horizontal bar chart (secondary / primary); a bar click opens that state in the trend card
+            const stateBars = (id, rows, picker, cardId, tone, info) => {
+                const list = (rows || []).filter(r => Number(r.value) > 0);
+                if (empty(id, list, ['value'])) return;
+                document.getElementById(id).parentElement.style.height = Math.max(240, list.length * 26 + 50) + 'px';
+                const total = list.reduce((t, r) => t + Number(r.value || 0), 0);
+                const sc = moneyScale(Math.max(...list.map(r => Number(r.value || 0))));
+                const scaled = v => Number((Number(v || 0) / sc.div).toFixed(2));
+                const share = r => total > 0 ? Number(r.value || 0) / total * 100 : 0;
+                const fill = grad(tone[0], tone[1], true);
+                const cfg = withPad(scaledChartOptions(sc.unit, 'y', { font: { size: 10, weight: '600', family: 'Inter, sans-serif' }, color: '#475569' }), { right: 110 });
+                cfg.options.interaction = { mode: 'nearest', axis: 'y', intersect: false };
+                cfg.options.plugins.tooltip.callbacks = {
+                    title: items => list[items[0]?.dataIndex]?.label || '',
+                    label: c => ` Sale: ${scaledMoney(c.parsed.x, sc.unit)} · ${share(list[c.dataIndex]).toFixed(1)}% of total`,
+                    afterLabel: c => info(list[c.dataIndex] || {}),
+                    footer: items => list[items[0]?.dataIndex]?.id ? 'Click to see this state\'s trend' : 'State not mapped on these records',
+                };
+                cfg.options.onHover = (e, els) => { e.native.target.style.cursor = els.length && list[els[0].index]?.id ? 'pointer' : 'default'; };
+                cfg.options.onClick = (e, els) => {
+                    const r = list[els[0]?.index];
+                    if (!r || !r.id) return;
+                    picker.select({ id: r.id, label: r.label, code: 'State' });
+                    document.getElementById(cardId)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+                };
+                bar(id, list.map(r => shortLabel(r.label, 22)), [{
+                    label: 'Sale', data: list.map(r => scaled(r.value)),
+                    backgroundColor: ctx => list[ctx.dataIndex]?.id ? fill(ctx) : '#cbd5e1',
+                    borderRadius: 6, borderSkipped: false, maxBarThickness: 16, categoryPercentage: .8, barPercentage: .9,
+                }], Object.assign(cfg, { plugins: [endLabels(i => list[i] ? scaledMoney(scaled(list[i].value), sc.unit) + ' · ' + share(list[i]).toFixed(1) + '%' : '')] }));
+            };
             const distributorTrend = makeTrendPicker({
                 prefix: 'dTrend', noun: 'distributor', idParam: 'dealer_code',
                 searchUrl: root.dataset.distSearchUrl,
@@ -2489,6 +2534,8 @@
                 distributorTrend.refresh(data.topDistributor || null);
                 // state trend follows the primary filters; starts with the top-selling state unless the user picked one
                 primaryStateTrend.refresh(data.topState || null);
+                stateBars('prStates', (data.charts || {}).stateWiseSales, primaryStateTrend, 'pstTrendCard', ['#fed7aa', '#ea580c'],
+                    r => ` Invoices: ${compact(r.orders)} · Distributors: ${compact(r.distributors)}`);
                 updateBadges(data.periodLabel);
                 const k = data.kpis || {};
                 const ach = Number(k.primarySalesAchievement || 0);
