@@ -254,6 +254,8 @@ Route::group(['middleware' => ['auth']], function () {
     Route::post('activityDashboardCount', [DashboardController::class, 'activityDashboardCount']);
     Route::post('secondarySalesKpiData', [DashboardController::class, 'secondarySalesKpiData']);
     Route::get('dashboard/secondary-sales', [DashboardController::class, 'eloficSecondarySalesDashboard'])->name('dashboard.secondary-sales');
+    Route::get('dashboard/secondary-states/search', [DashboardController::class, 'eloficSecondaryStateSearch'])->name('dashboard.secondary-states.search');
+    Route::get('dashboard/secondary-states/trend', [DashboardController::class, 'eloficSecondaryStateTrend'])->name('dashboard.secondary-states.trend');
     Route::get('dashboard/products', [DashboardController::class, 'eloficProductDashboard'])->name('dashboard.products');
     Route::get('dashboard/products/search', [DashboardController::class, 'eloficProductSearch'])->name('dashboard.products.search');
     Route::get('dashboard/products/trend', [DashboardController::class, 'eloficProductTrend'])->name('dashboard.products.trend');

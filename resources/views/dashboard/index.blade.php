@@ -628,7 +628,7 @@
         .ef-sortbar { padding: 3px; border-radius: 10px; background: #f1f5f9; box-shadow: inset 0 0 0 1px #e9eef5; }
     </style>
 
-    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-seg-search-url="{{ route('dashboard.segments.search') }}" data-seg-trend-url="{{ route('dashboard.segments.trend') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
+    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-seg-search-url="{{ route('dashboard.segments.search') }}" data-state-search-url="{{ route('dashboard.secondary-states.search') }}" data-state-trend-url="{{ route('dashboard.secondary-states.trend') }}" data-seg-trend-url="{{ route('dashboard.segments.trend') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
         <div class="ef-loadbar"></div>
         @php
             $efUser = auth()->user();
@@ -804,6 +804,22 @@
                         <div class="ef-empty" data-empty="sRegion">No zone-wise sales found for this period</div>
                         <div class="ef-canvas tall"><canvas id="sRegion"></canvas></div>
                     </div>
+                </div>
+                <div class="ef-card ef-chart ef-reveal ef-ptcard" id="stTrendCard" style="--d:.05s;margin-top:12px">
+                    <div class="ef-chtitle ef-pthead">
+                        <span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-map-pin"></i></span><span><span id="stTrendTitle">State-wise secondary sales</span><small id="stTrendSub">Search a state to see its secondary sale trend</small></span></span>
+                        <div class="ef-ptpick">
+                            <div class="ef-psearch">
+                                <i class="ti ti-search"></i>
+                                <input type="search" id="stTrendSearch" placeholder="Search state…" autocomplete="off" aria-label="Search state for secondary sales trend" role="combobox" aria-expanded="false" aria-controls="stTrendDrop">
+                                <button type="button" id="stTrendClear" title="Clear" hidden><i class="ti ti-x"></i></button>
+                            </div>
+                            <div class="ef-ptdrop" id="stTrendDrop" role="listbox" hidden></div>
+                        </div>
+                    </div>
+                    <div class="ef-ptsum" id="stTrendSum"></div>
+                    <div class="ef-empty" id="stTrendEmpty" style="display:flex">Search a state above – the trend follows the MTD / YTD / date and zone filters</div>
+                    <div class="ef-canvas tall" id="stTrendBox" style="display:none"><canvas id="stTrend"></canvas></div>
                 </div>
             </div>
 
@@ -1656,6 +1672,8 @@
             };
             const renderSecondary = (data) => {
                 updateBadges(data.periodLabel);
+                // state trend follows the secondary filters; starts with the top-selling state unless the user picked one
+                stateTrend.refresh(data.topState || null);
                 const k = data.kpis;
                 const pct = Number(k.overallAchievementPercent || 0);
                 const pctFmt = v => Number(v).toFixed(1).replace(/\.0$/, '') + '%';
@@ -2126,6 +2144,21 @@
                     ['Units', compact(s.qty)],
                     ['Products sold', compact(s.items)],
                     ['Distributors', compact(s.distributors)],
+                    [day ? 'Peak day' : 'Peak month', s.peakLabel ? s.peakLabel + ' · ' + trendRupee(s.peakValue) : '-'],
+                ],
+            });
+            const stateTrend = makeTrendPicker({
+                prefix: 'stTrend', noun: 'state', idParam: 'state_id',
+                searchUrl: root.dataset.stateSearchUrl,
+                trendUrl: root.dataset.stateTrendUrl,
+                series: points => [{ label: 'Secondary sale', values: points.map(p => Number(p.value || 0)), color: '#0891b2' }],
+                tooltip: p => `Orders: ${compact(p.orders)} · Buying customers: ${compact(p.customers)} · Units: ${compact(p.qty)}`,
+                summary: (s, day) => [
+                    ['Secondary sale', trendRupee(s.value), 'hl'],
+                    ['Share of secondary', Number(s.share || 0).toFixed(1) + '%'],
+                    ['Orders', compact(s.orders)],
+                    ['Buying customers', compact(s.customers)],
+                    [day ? 'Avg / day' : 'Avg / month', trendRupee(s.average)],
                     [day ? 'Peak day' : 'Peak month', s.peakLabel ? s.peakLabel + ' · ' + trendRupee(s.peakValue) : '-'],
                 ],
             });

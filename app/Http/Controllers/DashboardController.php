@@ -1521,9 +1521,19 @@ class DashboardController extends Controller
 
         $zoneWiseTarget = $zoneWiseSales;
 
+        // default state for the state-wise trend card: highest secondary sale in the period
+        $topState = $this->eloficSecondaryStateBase($fromdate, $todate, $zoneId)
+            ->groupBy('st.id', 'st.state_name')
+            ->selectRaw('st.id, st.state_name, SUM(od.line_total) as value')
+            ->orderByDesc('value')
+            ->first();
+
         return [
             'periodLabel' => $periodLabel,
             'source' => 'orders + order_details.line_total',
+            'topState' => $topState && (float) $topState->value > 0
+                ? ['id' => (string) $topState->id, 'label' => $topState->state_name, 'code' => 'State']
+                : null,
             'filter' => compact('fromdate', 'todate', 'zoneId'),
             'kpis' => [
                 'totalRegistrations' => $totalRegistrations,
@@ -1541,6 +1551,117 @@ class DashboardController extends Controller
                 'regionWiseSales' => $zoneWiseSales,
             ],
         ];
+    }
+
+    /** Secondary order lines whose buyer is a secondary customer, with the customer's state (states.id via sc.state_id). */
+    private function eloficSecondaryStateBase(string $fromdate, string $todate, ?int $zoneId = null)
+    {
+        return $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId)
+            ->join('secondary_customers as sc', 'sc.id', '=', 'o.buyer_id')
+            ->join('states as st', 'st.id', '=', 'sc.state_id');
+    }
+
+    /** State picker for the state-wise secondary trend: states by name, with their secondary sale in the selected period. */
+    public function eloficSecondaryStateSearch(Request $request)
+    {
+        $term = trim((string) $request->input('q', ''));
+        if (mb_strlen($term) < 2) {
+            return response()->json(['results' => []]);
+        }
+        [$fromdate, $todate] = $this->eloficDashboardPeriod($request);
+        $zoneId = $this->eloficDashboardZoneId($request);
+        $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
+
+        $states = DB::table('states')
+            ->whereNull('deleted_at')
+            ->where('state_name', 'like', $like)
+            ->orderByRaw('CASE WHEN state_name LIKE ? THEN 0 ELSE 1 END', [$term . '%'])
+            ->orderBy('state_name')
+            ->limit(10)
+            ->get(['id', 'state_name']);
+        if ($states->isEmpty()) {
+            return response()->json(['results' => []]);
+        }
+
+        $sales = $this->eloficSecondaryStateBase($fromdate, $todate, $zoneId)
+            ->whereIn('st.id', $states->pluck('id')->all())
+            ->groupBy('st.id')
+            ->selectRaw('st.id, SUM(od.line_total) as value, COUNT(DISTINCT o.buyer_id) as customers')
+            ->get()
+            ->keyBy('id');
+
+        return response()->json(['results' => $states->map(function ($st) use ($sales) {
+            $row = $sales->get($st->id);
+            $value = (float) optional($row)->value;
+            return [
+                'id' => (string) $st->id,
+                'label' => $st->state_name,
+                'code' => 'State',
+                'segment' => $value > 0
+                    ? 'Rs. ' . number_format($value, 0) . ' · ' . (int) $row->customers . ' buying customers'
+                    : 'No secondary sale in this period',
+                'value' => $value,
+            ];
+        })->sortByDesc('value')->values()]);
+    }
+
+    /** Secondary sale trend of one state (buyer's state): day-wise up to 62 days, else month-wise. */
+    public function eloficSecondaryStateTrend(Request $request)
+    {
+        $stateId = (int) $request->input('state_id');
+        $stateName = $stateId ? DB::table('states')->where('id', $stateId)->value('state_name') : null;
+        abort_if($stateName === null, 404, 'State not found');
+
+        [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
+        $zoneId = $this->eloficDashboardZoneId($request);
+        $from = Carbon::parse($fromdate);
+        $to = Carbon::parse($todate);
+        $daily = $from->diffInDays($to) < 62;
+        $format = $daily ? '%Y-%m-%d' : '%Y-%m';
+
+        $base = fn () => $this->eloficSecondaryStateBase($fromdate, $todate, $zoneId)->where('sc.state_id', $stateId);
+        $rows = $base()
+            ->selectRaw("DATE_FORMAT(o.order_date, '{$format}') as bucket, SUM(od.line_total) as value, SUM(od.quantity) as qty, COUNT(DISTINCT o.id) as orders, COUNT(DISTINCT o.buyer_id) as customers")
+            ->groupBy('bucket')
+            ->get()
+            ->keyBy('bucket');
+        $info = $base()->selectRaw('COUNT(DISTINCT o.buyer_id) as customers, COUNT(DISTINCT o.id) as orders')->first();
+        $allSecondary = (float) $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId)->sum('od.line_total');
+
+        $point = function (string $k, string $label) use ($rows) {
+            $r = $rows[$k] ?? null;
+            return ['label' => $label, 'value' => (float) ($r->value ?? 0), 'qty' => (float) ($r->qty ?? 0), 'orders' => (int) ($r->orders ?? 0), 'customers' => (int) ($r->customers ?? 0)];
+        };
+        $points = collect();
+        if ($daily) {
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $points->push($point($d->format('Y-m-d'), $d->format('d M')));
+            }
+        } else {
+            foreach ($this->eloficMonthlyBuckets($fromdate, $todate) as $b) {
+                $points->push($point(substr($b['from'], 0, 7), $b['label']));
+            }
+        }
+
+        $total = (float) $points->sum('value');
+        $peak = $points->sortByDesc('value')->first();
+
+        return response()->json([
+            'periodLabel' => $periodLabel,
+            'granularity' => $daily ? 'day' : 'month',
+            'item' => ['id' => (string) $stateId, 'label' => $stateName, 'code' => 'Secondary sales (buyer state)'],
+            'points' => $points->values(),
+            'summary' => [
+                'value' => $total,
+                'share' => $allSecondary > 0 ? round($total / $allSecondary * 100, 2) : 0,
+                'qty' => (float) $points->sum('qty'),
+                'orders' => (int) ($info->orders ?? 0),
+                'customers' => (int) ($info->customers ?? 0),
+                'average' => $points->count() ? round($total / $points->count(), 2) : 0,
+                'peakLabel' => $peak && $peak['value'] > 0 ? $peak['label'] : null,
+                'peakValue' => $peak['value'] ?? 0,
+            ],
+        ]);
     }
 
     /** Product tab on secondary orders (orders / order_details). */
