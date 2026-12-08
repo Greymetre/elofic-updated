@@ -2792,7 +2792,8 @@ class DashboardController extends Controller
 
     private function eloficPrimarySalesBase(string $fromdate, string $todate, ?string $branchName = null)
     {
-        $query = SapPrimarySale::dashboardQuery()
+        // date range is applied inside the source as well, on the indexed posting_date (see dashboardQuery)
+        $query = SapPrimarySale::dashboardQuery($fromdate, $todate)
             ->whereBetween('invoice_date', [$fromdate, $todate]);
 
         if ($branchName) {

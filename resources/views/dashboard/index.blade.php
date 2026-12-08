@@ -1359,19 +1359,22 @@
                 error.style.display = msg && isError ? 'block' : 'none';
                 error.textContent = isError ? msg : '';
             };
-            const params = () => {
-                const query = new URLSearchParams({ filterType: state.filterType });
-                if (state.filterType === 'CUSTOM') {
-                    query.set('fromDate', state.fromDate);
-                    query.set('toDate', state.toDate);
+            // query string for the current filters, or for the current filters with some overridden (prefetch)
+            const paramsFor = (over = {}) => {
+                const f = Object.assign({ filterType: state.filterType, fromDate: state.fromDate, toDate: state.toDate, zoneId: state.zoneId }, over);
+                const query = new URLSearchParams({ filterType: f.filterType });
+                if (f.filterType === 'CUSTOM') {
+                    query.set('fromDate', f.fromDate);
+                    query.set('toDate', f.toDate);
                 }
-                if (state.zoneId) {
-                    query.set('zoneId', state.zoneId);
+                if (f.zoneId) {
+                    query.set('zoneId', f.zoneId);
                 }
                 return query.toString();
             };
-            const fetchJson = async (url) => {
-                const res = await fetch(url + '?' + params(), { headers: { 'Accept': 'application/json' } });
+            const params = () => paramsFor();
+            const fetchJson = async (url, qs = params(), opts = {}) => {
+                const res = await fetch(url + '?' + qs + (opts.refresh ? '&refresh=1' : ''), { headers: { 'Accept': 'application/json' }, signal: opts.signal });
                 if (!res.ok) throw new Error('Dashboard API failed with HTTP ' + res.status);
                 return res.json();
             };
@@ -1560,6 +1563,7 @@
                 document.querySelectorAll('[data-badge]').forEach(el => el.textContent = label);
             };
             const resetLoaded = () => {
+                stopPrefetch(); // runs only from filter handlers, after stopPrefetch is defined
                 Object.keys(state.loaded).forEach(key => { state.loaded[key] = false; });
             };
             const renderBreakdown = (rows) => {
@@ -2816,35 +2820,48 @@
             // Secondary Product / Primary Product share one panel: remember which tab drew it last
             const panelOf = (tab) => (document.querySelector(`.ef-tab[data-tab="${tab}"]`)?.dataset.panel) || tab;
             const panelShownBy = {};
-            const CLIENT_TTL = 2 * 60 * 1000;
+            const CLIENT_TTL = 5 * 60 * 1000; // same as the server-side cache
             const dataCache = new Map(); // "tab|params" -> { at, promise }
             const renderedKey = {};      // tab -> "tab|params" currently drawn
             let loadSeq = 0;
-            const cacheKey = (tab) => tab + '|' + params();
-            const getData = (tab) => {
-                const key = cacheKey(tab);
+            const cacheKey = (tab, qs = params()) => tab + '|' + qs;
+            const getData = (tab, qs = params(), opts = {}) => {
+                const key = cacheKey(tab, qs);
                 const hit = dataCache.get(key);
-                if (hit && Date.now() - hit.at < CLIENT_TTL) return hit.promise;
-                const promise = fetchJson(urls[tab]).catch(e => { dataCache.delete(key); throw e; });
+                if (!opts.refresh && hit && Date.now() - hit.at < CLIENT_TTL) return hit.promise;
+                const promise = fetchJson(urls[tab], qs, opts).catch(e => { if (dataCache.get(key)?.promise === promise) dataCache.delete(key); throw e; });
                 dataCache.set(key, { at: Date.now(), promise });
                 return promise;
             };
-            // Warm the other tabs one by one so switching tabs is instant (data only; charts draw when the tab opens)
+            // Background warm-up, one request at a time so it never competes with what the user is waiting for:
+            //  1. the other tabs for the current filters (switching tab is instant)
+            //  2. the open tab for the other preset periods MTD / YTD (switching period is instant)
+            // A filter change aborts whatever warm-up is still running for the old filters.
+            let prefetchCtl = null;
+            const stopPrefetch = () => { if (prefetchCtl) { prefetchCtl.abort(); prefetchCtl = null; } };
             const prefetchOthers = () => {
+                stopPrefetch();
+                const ctl = prefetchCtl = ('AbortController' in window) ? new AbortController() : { signal: undefined, abort() {}, aborted: false };
                 const snapshot = params();
+                const active = state.activeTab;
+                const jobs = Object.keys(renderers).filter(tab => tab !== active).map(tab => [tab, snapshot]);
+                ['MTD', 'YTD'].filter(p => p !== state.filterType).forEach(p => jobs.push([active, paramsFor({ filterType: p })]));
                 const run = async () => {
-                    for (const tab of Object.keys(renderers)) {
-                        if (tab === state.activeTab || params() !== snapshot) continue;
-                        try { await getData(tab); } catch (e) { /* shown when the tab is opened */ }
+                    for (const [tab, qs] of jobs) {
+                        if (prefetchCtl !== ctl || params() !== snapshot) return;
+                        const hit = dataCache.get(cacheKey(tab, qs));
+                        if (hit && Date.now() - hit.at < CLIENT_TTL) continue;
+                        try { await getData(tab, qs, { signal: ctl.signal }); } catch (e) { /* shown when the tab is opened */ }
                     }
                 };
-                (window.requestIdleCallback || ((cb) => setTimeout(cb, 300)))(run);
+                if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1500 }); else setTimeout(run, 300);
             };
             const load = async (force = false) => {
                 const tab = state.activeTab;
                 if (!renderers[tab]) return;
                 const key = cacheKey(tab);
                 if (force) dataCache.delete(key);
+                if (force || !dataCache.has(key)) stopPrefetch(); // free the connection for the request the user waits on
                 const seq = ++loadSeq; // invalidates any older in-flight load
                 if (!force && state.loaded[tab] && renderedKey[tab] === key && panelShownBy[panelOf(tab)] === tab) {
                     setStatus('');
@@ -2852,7 +2869,7 @@
                 }
                 setStatus('Loading dashboard data...');
                 try {
-                    const data = await getData(tab);
+                    const data = await getData(tab, params(), { refresh: force });
                     // user switched tab / filter while this was in flight: a newer load owns the screen
                     if (seq !== loadSeq || tab !== state.activeTab) return;
                     renderers[tab](data);
@@ -2863,6 +2880,7 @@
                     setStatus('');
                     prefetchOthers();
                 } catch (e) {
+                    if (e && e.name === 'AbortError') return; // a cancelled warm-up request, a newer load takes over
                     if (seq === loadSeq) setStatus(e.message || 'Unable to load dashboard data.', true);
                 }
             };

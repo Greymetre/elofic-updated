@@ -107,13 +107,18 @@ class SapPrimarySale extends Model
      *   emp_code / sales_person / final_branch = executive (and their branch) of the Bill to code:
      *   master_distributors.distributor_code (first sales executive), else customers.sap_code.
      * Use as DB::table-like builder: SapPrimarySale::dashboardQuery()->where(...)->sum('net_amount').
+     *
+     * Pass $from / $to (Y-m-d) when the caller filters on invoice_date: the range is then applied on the
+     * indexed sps.posting_date *inside* the derived table, so the executive / branch lookups only run for
+     * the rows of that period instead of the whole table (MySQL 5.7 / MariaDB do not push an outer WHERE
+     * into a grouped derived table). Rows returned are the same; callers may still filter invoice_date.
      */
-    public static function dashboardQuery()
+    public static function dashboardQuery(?string $from = null, ?string $to = null)
     {
-        return DB::query()->fromSub(self::dashboardSource(), 'primary_sales');
+        return DB::query()->fromSub(self::dashboardSource($from, $to), 'primary_sales');
     }
 
-    public static function dashboardSource()
+    public static function dashboardSource(?string $from = null, ?string $to = null)
     {
         $has = Cache::remember('sap_primary_sales:link_columns', 3600, fn () => [
             'sap_code' => Schema::hasColumn('customers', 'sap_code'),
@@ -129,6 +134,9 @@ class SapPrimarySale extends Model
                 sps.customer_state as state, sps.city as city, sps.customer_state as branch,
                 sps.item_code as item_code, sps.item_description as item_description,
                 sps.material_group_1 as material_group_1, sps.material_group_desc as material_group_desc');
+        if ($from !== null && $to !== null) {
+            $query->whereBetween('sps.posting_date', [$from, $to]);
+        }
 
         // executive of the Bill to code: master_distributors (first sales executive), else customers.sap_code
         $exec = [];
