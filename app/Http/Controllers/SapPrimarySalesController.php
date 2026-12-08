@@ -57,7 +57,15 @@ class SapPrimarySalesController extends Controller
 
         $states = SapPrimarySale::whereNotNull('customer_state')->distinct()->orderBy('customer_state')->pluck('customer_state');
 
-        return view('sap_primary_sales.index', compact('states'));
+        // financial years (Apr - Mar) from the oldest posting date to today, newest first: [2026 => 'FY 26-27', ...]
+        $fyStart = fn ($date) => $date->month >= 4 ? $date->year : $date->year - 1;
+        $currentFy = $fyStart(now());
+        $oldest = SapPrimarySale::min('posting_date');
+        $firstFy = $oldest ? min($fyStart(\Carbon\Carbon::parse($oldest)), $currentFy) : $currentFy;
+        $financialYears = collect(range($currentFy, max($firstFy, $currentFy - 10)))
+            ->mapWithKeys(fn ($y) => [$y => 'FY ' . substr((string) $y, -2) . '-' . substr((string) ($y + 1), -2)]);
+
+        return view('sap_primary_sales.index', compact('states', 'financialYears', 'currentFy'));
     }
 
     public function upload(Request $request)

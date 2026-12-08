@@ -63,6 +63,12 @@
         <p class="ps-hint">Import the SAP billing file as it is (same columns as the template). Every line gets a <b>System ID</b>. To delete or correct lines: Export, put <b>Y</b> in the last column <b>Delete (Y/N)</b> (or change values), and import that file back. A fresh SAP file replaces the old lines of its invoices. <b>Value after discount</b> = Basic Value − Trade Dis value − Trade Dis Manual.</p>
 
         <div class="ps-filters">
+          <div class="ps-f"><label for="psFy">Financial year</label>
+            <select id="psFy" class="form-control">
+              <option value="">All years</option>
+              @foreach($financialYears as $fy => $fyLabel)<option value="{{ $fy }}">{{ $fyLabel }}{{ $fy === $currentFy ? ' (current)' : '' }}</option>@endforeach
+            </select>
+          </div>
           <div class="ps-f"><label for="psFrom">From date</label><input type="date" id="psFrom" class="form-control"></div>
           <div class="ps-f"><label for="psTo">To date</label><input type="date" id="psTo" class="form-control"></div>
           <div class="ps-f"><label for="psState">State</label>
@@ -160,9 +166,26 @@ $(function () {
   });
 
   let timer;
-  $('#psFrom, #psTo, #psState').on('change', () => table.draw());
+  // Financial year fills From / To with 01 Apr - 31 Mar; editing the dates by hand switches it back to "All years"
+  const fyRange = y => [`${y}-04-01`, `${Number(y) + 1}-03-31`];
+  $('#psFy').on('change', function () {
+    const y = $(this).val();
+    const [from, to] = y ? fyRange(y) : ['', ''];
+    $('#psFrom').val(from);
+    $('#psTo').val(to);
+    table.draw();
+  });
+  $('#psFrom, #psTo').on('change', () => {
+    const y = $('#psFy').val();
+    if (y) {
+      const [from, to] = fyRange(y);
+      if ($('#psFrom').val() !== from || $('#psTo').val() !== to) $('#psFy').val('');
+    }
+    table.draw();
+  });
+  $('#psState').on('change', () => table.draw());
   $('#psKeyword').on('input', () => { clearTimeout(timer); timer = setTimeout(() => table.draw(), 400); });
-  $('#psReset').on('click', () => { $('#psFrom, #psTo, #psKeyword').val(''); $('#psState').val(''); table.draw(); });
+  $('#psReset').on('click', () => { $('#psFrom, #psTo, #psKeyword').val(''); $('#psState, #psFy').val(''); table.draw(); });
 
   // Import: one button – pick the file, confirm, upload.
   $('#psChoose').on('click', () => $('#psFile').trigger('click'));
