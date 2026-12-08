@@ -385,63 +385,246 @@
 
         @media (max-width: 640px) { .ef-hero-stat { width: 100%; justify-content: space-between; } .ef-hero-stat div { text-align: left; } }
         @media (prefers-reduced-motion: reduce) { .ef-dashboard *, .ef-dashboard *::before, .ef-dashboard *::after { animation: none !important; transition: none !important; } }
+
+        /* ===================== Premium layout v3 ===================== */
+        .ef-dashboard { --ink: #0b1324; --ink2: #131d33; --glow: #3b82f6; --ease: cubic-bezier(.22,1,.36,1);
+            --shadow: 0 1px 2px rgba(11,19,36,.04), 0 10px 26px -14px rgba(11,19,36,.14);
+            --shadow-h: 0 22px 44px -18px rgba(37,99,235,.30), 0 2px 6px rgba(11,19,36,.05);
+            background: radial-gradient(1100px 420px at 8% -12%, rgba(59,130,246,.09), transparent 60%), radial-gradient(900px 380px at 100% -5%, rgba(99,102,241,.07), transparent 60%), #f4f6fb; }
+        .ef-content { padding: 20px 26px 34px; }
+        @keyframes efFadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        @keyframes efPanelIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+        @keyframes efSpin { to { transform: rotate(360deg); } }
+        @keyframes efShine { 0%, 62% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+        @keyframes efDot { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--glow) 60%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+        @keyframes efReveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+        @keyframes efFloat { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-18px, 12px); } }
+
+        /* ---- top bar: main tabs (left) + filters (right) ---- */
+        .ef-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+        .ef-tabs { position: relative; margin: 0; gap: 4px; padding: 5px; border-radius: 14px; border-color: #e3e8f1; box-shadow: var(--shadow); }
+        .ef-ink { position: absolute; left: 0; top: 5px; bottom: 5px; width: 0; border-radius: 10px; background: var(--ink); box-shadow: 0 8px 18px -8px rgba(11,19,36,.65); transition: transform .5s var(--ease), width .5s var(--ease); z-index: 0; pointer-events: none; }
+        .ef-tabs:not(.has-ink) .ef-ink, .ef-seg:not(.has-ink) .ef-ink { opacity: 0; }
+        .ef-mtab { position: relative; z-index: 1; padding: 9px 17px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: var(--txt2); transition: color .35s var(--ease), background .2s; }
+        .ef-mtab i { font-size: 16px; transition: color .35s, transform .35s var(--ease); }
+        .ef-tabs.has-ink .ef-mtab.active { background: transparent; }
+        .ef-mtab.active { color: #fff; }
+        .ef-mtab.active i { color: #60a5fa; transform: scale(1.08); }
+        .ef-mtab:not(.active):hover { background: var(--surface3); color: var(--txt1); }
+
+        .ef-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .ef-seg { position: relative; display: flex; gap: 2px; padding: 4px; background: #fff; border: 1px solid #e3e8f1; border-radius: 12px; box-shadow: var(--shadow); }
+        .ef-seg .ef-ink { top: 4px; bottom: 4px; border-radius: 9px; background: linear-gradient(135deg, #2563eb, #4f46e5); box-shadow: 0 8px 16px -8px rgba(37,99,235,.8); }
+        .ef-seg .ef-btn { position: relative; z-index: 1; border: 0; background: transparent; padding: 7px 14px; border-radius: 9px; font-size: 11.5px; color: var(--txt2); transition: color .35s var(--ease); }
+        .ef-seg .ef-btn:hover { color: var(--txt1); border: 0; }
+        .ef-seg .ef-btn.active { background: transparent; color: #fff; border: 0; }
+        .ef-seg:not(.has-ink) .ef-btn.active { background: #2563eb; }
+        .ef-zone { position: relative; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 30px 0 12px; background: #fff; border: 1px solid #e3e8f1; border-radius: 12px; box-shadow: var(--shadow); transition: border-color .2s, box-shadow .2s; }
+        .ef-zone:hover, .ef-zone:focus-within { border-color: #93c5fd; box-shadow: 0 0 0 4px rgba(59,130,246,.12); }
+        .ef-zone > i { color: var(--txt3); font-size: 15px; pointer-events: none; }
+        .ef-zone > .chev { position: absolute; right: 10px; font-size: 14px; transition: transform .25s; }
+        .ef-zone:focus-within > .chev { transform: rotate(180deg); color: #2563eb; }
+        .ef-zone select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; height: 100%; padding: 0; outline: none; cursor: pointer; font: 600 12px 'Inter', sans-serif; color: var(--txt1); max-width: 190px; }
+
+        /* ---- greeting row ---- */
+        .ef-greet { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; animation: efFadeIn .6s var(--ease) both; }
+        .ef-greet-l { display: flex; align-items: center; gap: 13px; min-width: 0; }
+        .ef-avatar { position: relative; width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #1e3a8a, #3b82f6 60%, #818cf8); box-shadow: 0 0 0 3px #fff, 0 0 0 4px #dbeafe, 0 10px 20px -10px rgba(37,99,235,.7); }
+        .ef-avatar::after { content: ''; position: absolute; right: 0; bottom: 1px; width: 11px; height: 11px; border-radius: 50%; background: #22c55e; border: 2px solid #fff; }
+        .ef-hello { font-size: 12px; color: var(--txt3); font-weight: 500; line-height: 1.2; }
+        .ef-hello b { display: block; font-size: 19px; color: var(--txt1); font-weight: 700; margin-top: 2px; }
+        .ef-greet-sub { font-size: 11px; color: var(--txt3); font-weight: 500; margin-top: 3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .ef-role { font-size: 10px; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #dbeafe; padding: 1px 8px; border-radius: 20px; text-transform: capitalize; }
+        .ef-greet-r { display: flex; align-items: center; gap: 10px; }
+        .ef-updated { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: var(--txt3); font-weight: 500; }
+        .ef-updated b { color: var(--txt2); font-weight: 600; }
+        .ef-live { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; animation: efPulse 2s infinite; }
+        .ef-iconbtn { width: 36px; height: 36px; border-radius: 11px; border: 1px solid #e3e8f1; background: #fff; color: var(--txt2); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; box-shadow: var(--shadow); transition: color .2s, border-color .2s, transform .2s; }
+        .ef-iconbtn:hover { color: #2563eb; border-color: #93c5fd; transform: translateY(-1px); }
+        .ef-iconbtn.spin i { animation: efSpin .8s linear infinite; }
+
+        /* ---- sub bar: sub-tabs (left) + period chip / custom dates (right) ---- */
+        .ef-subbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; min-height: 40px; }
+        .ef-subtabs { margin: 0; gap: 8px; }
+        .ef-subtabs:not([hidden]) .ef-tab { animation: efFadeIn .45s var(--ease) both; }
+        .ef-subtabs .ef-tab:nth-child(2) { animation-delay: .06s; }
+        .ef-subtabs .ef-tab { padding: 9px 16px; border-radius: 11px; border: 1px solid #e3e8f1; background: #fff; color: var(--txt2); font-size: 12px; font-weight: 600; box-shadow: var(--shadow); transition: background .3s var(--ease), color .3s, border-color .3s, box-shadow .3s, transform .3s var(--ease); }
+        .ef-subtabs .ef-tab i { font-size: 15px; transition: color .3s; }
+        .ef-subtabs .ef-tab:not(.active):hover { background: #fff; color: var(--txt1); border-color: var(--border2); transform: translateY(-2px); }
+        .ef-subtabs .ef-tab.active { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: 0 10px 20px -10px rgba(11,19,36,.7); }
+        .ef-subtabs .ef-tab.active i { color: #60a5fa; }
+        .ef-subbar-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+        .ef-ptag { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px; background: #fff; border: 1px solid #e3e8f1; border-radius: 11px; box-shadow: var(--shadow); font-size: 11.5px; font-weight: 600; color: var(--txt2); white-space: nowrap; }
+        .ef-ptag i { color: #2563eb; font-size: 15px; }
+        #efCustomDates { animation: efFadeIn .35s var(--ease) both; }
+        #efCustomDates .ef-date { height: 38px; border-radius: 11px; border-color: #e3e8f1; padding: 0 10px; font-weight: 600; box-shadow: var(--shadow); }
+        #efCustomDates .ef-date:focus { border-color: #93c5fd; box-shadow: 0 0 0 4px rgba(59,130,246,.12); }
+        .ef-apply { height: 38px; padding: 0 16px; border-radius: 11px; background: linear-gradient(135deg, #2563eb, #4f46e5); box-shadow: 0 8px 16px -8px rgba(37,99,235,.8); transition: transform .2s, box-shadow .2s; }
+        .ef-apply:hover { transform: translateY(-1px); box-shadow: 0 12px 20px -8px rgba(37,99,235,.8); }
+
+        /* ---- panels ---- */
+        .ef-panel.active { animation: efPanelIn .55s var(--ease) both; }
+        .ef-panel.active .ef-reveal { animation: none; }
+        .ef-panel.active .ef-reveal:not(.in) { opacity: 0; transform: translateY(18px); }
+        .ef-panel.active .ef-reveal.in:not(.done) { animation: efUp .75s var(--ease) both; animation-delay: var(--d, 0s); }
+        .ef-dashboard.no-io .ef-panel.active .ef-reveal:not(.in) { opacity: 1; transform: none; }
+
+        /* ---- dark hero ---- */
+        .ef-hero, .ef-hero.green, .ef-hero.purple, .ef-hero.cyan {
+            display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: stretch;
+            padding: 22px 24px; margin-bottom: 20px; border-radius: 20px; color: #fff; border: 1px solid rgba(255,255,255,.06);
+            background: radial-gradient(620px 280px at 12% 125%, color-mix(in srgb, var(--glow) 38%, transparent), transparent 70%),
+                        radial-gradient(520px 300px at 105% -25%, color-mix(in srgb, var(--glow) 24%, transparent), transparent 70%),
+                        linear-gradient(135deg, #0b1324 0%, #111b31 55%, #0c1427 100%);
+            box-shadow: 0 28px 50px -28px rgba(11,19,36,.75);
+        }
+        .ef-hero.green { --glow: #22c55e; }
+        .ef-hero.purple { --glow: #a855f7; }
+        .ef-hero.cyan { --glow: #06b6d4; }
+        .ef-hero::after { right: 0; top: 0; inset: 0; width: auto; height: auto; border-radius: 0; pointer-events: none;
+            background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+            background-size: 30px 30px; -webkit-mask-image: radial-gradient(ellipse 70% 90% at 75% 0%, #000, transparent 75%); mask-image: radial-gradient(ellipse 70% 90% at 75% 0%, #000, transparent 75%); }
+        .ef-hero::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.07) 50%, transparent 62%); animation: efShine 8s ease-in-out infinite 1.2s; }
+        .ef-hero-orb { position: absolute; width: 220px; height: 220px; border-radius: 50%; right: 34%; bottom: -120px; background: radial-gradient(circle, color-mix(in srgb, var(--glow) 40%, transparent), transparent 70%); filter: blur(10px); animation: efFloat 9s ease-in-out infinite; pointer-events: none; }
+        .ef-hero-main { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; }
+        .ef-eyebrow { display: flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: color-mix(in srgb, var(--glow) 55%, #fff); }
+        .ef-eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--glow); animation: efDot 2.2s infinite; }
+        .ef-hero-big { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+        .ef-hero-big b { font-size: 40px; font-weight: 700; line-height: 1; color: #fff; letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-shadow: 0 6px 24px color-mix(in srgb, var(--glow) 45%, transparent); }
+        .ef-hero-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 20px; font-size: 10.5px; font-weight: 700; color: color-mix(in srgb, var(--glow) 45%, #fff); background: color-mix(in srgb, var(--glow) 16%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 35%, transparent); }
+        .ef-hero p, .ef-hero.green p, .ef-hero.purple p { margin: 9px 0 0; font-size: 11.5px; color: #94a3b8; font-weight: 500; }
+        .ef-spark { display: block; width: 100%; height: 74px; margin-top: auto; padding-top: 12px; color: var(--glow); overflow: visible; filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--glow) 45%, transparent)); }
+        .ef-spark.play { animation: efReveal 1.6s cubic-bezier(.65,0,.35,1) both .15s; }
+        .ef-hero-stat { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .ef-hero-stat div.ef-htile { text-align: left; }
+        .ef-htile { position: relative; overflow: hidden; min-width: 0; padding: 14px 15px; border-radius: 14px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: transform .35s var(--ease), background .35s, border-color .35s; }
+        .ef-htile::after { content: ''; position: absolute; width: 120px; height: 120px; right: -50px; top: -50px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--glow) 30%, transparent), transparent 70%); opacity: 0; transition: opacity .35s; }
+        .ef-htile:hover { transform: translateY(-3px); background: rgba(255,255,255,.075); border-color: color-mix(in srgb, var(--glow) 45%, transparent); }
+        .ef-htile:hover::after { opacity: 1; }
+        .ef-hero-stat .ef-htile span.lbl, .ef-hero.green .ef-hero-stat span.lbl, .ef-hero.purple .ef-hero-stat span.lbl { display: block; padding-right: 32px; font-size: 9.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #94a3b8; }
+        .ef-hero-stat .ef-htile b { display: block; margin-top: 8px; font-size: 22px; font-weight: 700; color: #fff; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+        .ef-htile small { display: block; margin-top: 4px; font-size: 10px; color: #64748b; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ef-htile .ic { position: absolute; right: 12px; top: 12px; width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: color-mix(in srgb, var(--glow) 50%, #fff); background: color-mix(in srgb, var(--glow) 16%, transparent); z-index: 1; }
+        .ef-dashboard.is-loading .ef-panel.active .ef-hero b { color: transparent; border-radius: 6px; background: linear-gradient(90deg, rgba(255,255,255,.06) 0, rgba(255,255,255,.16) 40%, rgba(255,255,255,.06) 80%); background-size: 800px 100%; animation: efShimmer 1.2s linear infinite; text-shadow: none; }
+
+        /* ---- cards ---- */
+        .ef-card { border-radius: 16px; border-color: #e6eaf2; transition: box-shadow .35s var(--ease), transform .35s var(--ease), border-color .35s; }
+        .ef-card:hover { transform: translateY(-3px); border-color: #cddaf3; background-image: radial-gradient(460px circle at var(--mx, 50%) var(--my, 0), rgba(59,130,246,.07), transparent 45%); }
+        .ef-kicon { border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 14%, transparent); transition: transform .35s var(--ease); }
+        .ef-card:hover .ef-kicon, .ef-card:hover .ef-chicon { transform: scale(1.08) rotate(-4deg); }
+        .ef-chicon { border-radius: 10px; transition: transform .35s var(--ease); }
+        .ef-kval { font-size: 30px; letter-spacing: -.01em; }
+        .ef-slabel { margin: 28px 0 14px; font-size: 11px; color: var(--txt2); letter-spacing: .14em; }
+        .ef-slabel::before { content: ''; width: 16px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #2563eb, #818cf8); flex-shrink: 0; }
+        .ef-slabel::after { background: linear-gradient(90deg, #e2e8f0, transparent); }
+        .ef-chip.active { box-shadow: 0 2px 8px -2px rgba(11,19,36,.18); }
+        .ef-loadbar { height: 3px; background: linear-gradient(90deg, #60a5fa, #6366f1, #a855f7); box-shadow: 0 0 12px rgba(99,102,241,.6); }
+
+        @media (max-width: 1100px) {
+            .ef-hero, .ef-hero.green, .ef-hero.purple, .ef-hero.cyan { grid-template-columns: 1fr; }
+            .ef-hero-big b { font-size: 34px; }
+        }
+        @media (max-width: 640px) {
+            .ef-content { padding: 14px 12px 24px; }
+            .ef-top, .ef-filters { width: 100%; }
+            .ef-tabs { width: 100%; }
+            .ef-hero, .ef-hero.green, .ef-hero.purple, .ef-hero.cyan { padding: 18px; }
+            .ef-hero-big b { font-size: 28px; }
+            .ef-hero-stat .ef-htile b { font-size: 18px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .ef-dashboard .ef-reveal { opacity: 1 !important; transform: none !important; } }
     </style>
 
     <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-seg-search-url="{{ route('dashboard.segments.search') }}" data-seg-trend-url="{{ route('dashboard.segments.trend') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
         <div class="ef-loadbar"></div>
-        <div class="ef-fbar">
-            <span class="ef-label">Period</span>
-            <button type="button" class="ef-btn active" data-filter="MTD">MTD</button>
-            <button type="button" class="ef-btn" data-filter="YTD">YTD (Apr-Mar)</button>
-            <button type="button" class="ef-btn" data-filter="CUSTOM">Custom</button>
-            <div class="ef-sep"></div>
-            <div id="efCustomDates" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
-                <input type="date" id="efFrom" class="ef-date" value="{{ now()->startOfMonth()->format('Y-m-d') }}">
-                <span style="font-size:11px;color:var(--txt3);">to</span>
-                <input type="date" id="efTo" class="ef-date" value="{{ now()->format('Y-m-d') }}">
-                <button type="button" class="ef-apply" id="efApply">Apply</button>
-            </div>
-            <div class="ef-sep"></div>
-            <span class="ef-label">Zone</span>
-            <select id="efZone" class="ef-date">
-                <option value="">All Zones</option>
-                @foreach(($dashboardZones ?? collect()) as $zone)
-                    <option value="{{ $zone->id }}">{{ $zone->branch_name }}</option>
-                @endforeach
-            </select>
-            <div class="ef-sep"></div>
-            <span class="ef-tag" id="efPeriodTag">MTD</span>
-        </div>
-
+        @php
+            $efUser = auth()->user();
+            $efName = trim((string) ($efUser->name ?? '')) ?: 'there';
+            $efParts = preg_split('/\s+/', $efName) ?: [$efName];
+            $efFirst = \Illuminate\Support\Str::title($efParts[0]);
+            $efInitials = collect($efParts)->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
+            $efRole = ($efUser && method_exists($efUser, 'getRoleNames')) ? $efUser->getRoleNames()->first() : null;
+        @endphp
         <div class="ef-content">
+            <div class="ef-top">
+                <div class="ef-tabs" id="efMainTabs" role="tablist">
+                    <span class="ef-ink" aria-hidden="true"></span>
+                    <button type="button" class="ef-mtab active" data-group="sales"><i class="ti ti-chart-line"></i>Sales</button>
+                    <button type="button" class="ef-mtab" data-group="product"><i class="ti ti-package"></i>Product</button>
+                    <button type="button" class="ef-mtab" data-group="employees" data-tab="employees"><i class="ti ti-users"></i>Employees</button>
+                    <!-- <button type="button" class="ef-tab" data-tab="heatmap"><i class="ti ti-map"></i>Customer Map</button> -->
+                </div>
+                <div class="ef-filters">
+                    <div class="ef-seg" id="efPeriodSeg">
+                        <span class="ef-ink" aria-hidden="true"></span>
+                        <button type="button" class="ef-btn active" data-filter="MTD">MTD</button>
+                        <button type="button" class="ef-btn" data-filter="YTD">YTD (Apr-Mar)</button>
+                        <button type="button" class="ef-btn" data-filter="CUSTOM">Custom</button>
+                    </div>
+                    <label class="ef-zone" title="Zone">
+                        <i class="ti ti-map-2"></i>
+                        <select id="efZone" aria-label="Zone">
+                            <option value="">All Zones</option>
+                            @foreach(($dashboardZones ?? collect()) as $zone)
+                                <option value="{{ $zone->id }}">{{ $zone->branch_name }}</option>
+                            @endforeach
+                        </select>
+                        <i class="ti ti-chevron-down chev"></i>
+                    </label>
+                </div>
+            </div>
+
+            <div class="ef-greet">
+                <div class="ef-greet-l">
+                    <span class="ef-avatar">{{ $efInitials ?: 'U' }}</span>
+                    <div>
+                        <div class="ef-hello"><span id="efHello">Welcome back</span>,<b>{{ $efFirst }}</b></div>
+                        <div class="ef-greet-sub">@if($efRole)<span class="ef-role">{{ $efRole }}</span>@endif<span id="efToday">{{ now()->format('l, d M Y') }}</span></div>
+                    </div>
+                </div>
+                <div class="ef-greet-r">
+                    <span class="ef-updated"><span class="ef-live"></span>Updated <b id="efUpdated">just now</b></span>
+                    <button type="button" class="ef-iconbtn" id="efRefresh" title="Refresh data" aria-label="Refresh data"><i class="ti ti-refresh"></i></button>
+                </div>
+            </div>
+
+            <div class="ef-subbar">
+                <div class="ef-subtabs" data-group="sales">
+                    <button type="button" class="ef-tab active" data-tab="secondary"><i class="ti ti-trending-up"></i>Secondary Sales</button>
+                    <button type="button" class="ef-tab" data-tab="primary"><i class="ti ti-chart-bar"></i>Primary Sales</button>
+                </div>
+                <div class="ef-subtabs" data-group="product" hidden>
+                    <button type="button" class="ef-tab active" data-tab="product" data-panel="product"><i class="ti ti-package"></i>Secondary Product</button>
+                    <button type="button" class="ef-tab" data-tab="productPrimary" data-panel="product"><i class="ti ti-package-import"></i>Primary Product</button>
+                </div>
+                <div class="ef-subbar-r">
+                    <div id="efCustomDates" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <input type="date" id="efFrom" class="ef-date" value="{{ now()->startOfMonth()->format('Y-m-d') }}">
+                        <span style="font-size:11px;color:var(--txt3);">to</span>
+                        <input type="date" id="efTo" class="ef-date" value="{{ now()->format('Y-m-d') }}">
+                        <button type="button" class="ef-apply" id="efApply">Apply</button>
+                    </div>
+                    <span class="ef-ptag"><i class="ti ti-calendar-event"></i><span id="efPeriodTag">MTD</span></span>
+                </div>
+            </div>
+
             <div id="efLoading" class="ef-state">Loading dashboard data...</div>
             <div id="efError" class="ef-state error"></div>
 
-            <div class="ef-tabs">
-                <button type="button" class="ef-mtab active" data-group="sales"><i class="ti ti-chart-line"></i>Sales</button>
-                <button type="button" class="ef-mtab" data-group="product"><i class="ti ti-package"></i>Product</button>
-                <button type="button" class="ef-mtab" data-group="employees" data-tab="employees"><i class="ti ti-users"></i>Employees</button>
-                <!-- <button type="button" class="ef-tab" data-tab="heatmap"><i class="ti ti-map"></i>Customer Map</button> -->
-            </div>
-            <div class="ef-subtabs" data-group="sales">
-                <button type="button" class="ef-tab active" data-tab="secondary"><i class="ti ti-trending-up"></i>Secondary Sales</button>
-                <button type="button" class="ef-tab" data-tab="primary"><i class="ti ti-chart-bar"></i>Primary Sales</button>
-            </div>
-            <div class="ef-subtabs" data-group="product" hidden>
-                <button type="button" class="ef-tab active" data-tab="product" data-panel="product"><i class="ti ti-package"></i>Secondary Product</button>
-                <button type="button" class="ef-tab" data-tab="productPrimary" data-panel="product"><i class="ti ti-package-import"></i>Primary Product</button>
-            </div>
-
             <div id="ef-secondary" class="ef-panel active">
                 <div class="ef-hero ef-reveal">
-                    <div style="position:relative;z-index:1;">
-                        <h2>Secondary Sales Overview</h2>
-                        <p>Retailer, mechanic, garage &amp; workshop performance for <span data-badge>-</span></p>
+                    <span class="ef-hero-orb"></span>
+                    <div class="ef-hero-main">
+                        <div class="ef-eyebrow"><span class="dot"></span>elofic &middot; Secondary Sales</div>
+                        <div class="ef-hero-big"><b data-hero="sales">-</b><span class="ef-hero-chip"><i class="ti ti-calendar"></i><span data-badge>-</span></span></div>
+                        <p>Retailer, mechanic, garage &amp; workshop performance</p>
+                        <svg class="ef-spark" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"></svg>
                     </div>
                     <div class="ef-hero-stat">
-                        <div><b data-hero="sales">-</b><span>Sales</span></div>
-                        <div><b data-hero="orders">-</b><span>Top 10 orders</span></div>
-                        <div><b data-hero="states">-</b><span>States (Top 10)</span></div>
+                        <div class="ef-htile"><span class="lbl">Achievement</span><i class="ti ti-target-arrow ic"></i><b data-mirror='[data-kpi="overallAchievementPercent"]'>-</b><small>of secondary target</small></div>
+                        <div class="ef-htile"><span class="lbl">Active customers</span><i class="ti ti-user-check ic"></i><b data-mirror='[data-kpi="activeCustomers"]'>-</b><small>ordered in last 12 months</small></div>
+                        <div class="ef-htile"><span class="lbl">Top 10 orders</span><i class="ti ti-shopping-cart ic"></i><b data-hero="orders">-</b><small>from top 10 customers</small></div>
+                        <div class="ef-htile"><span class="lbl">States (Top 10)</span><i class="ti ti-map-pin ic"></i><b data-hero="states">-</b><small>covered by top customers</small></div>
                     </div>
                 </div>
 
@@ -533,14 +716,18 @@
 
             <div id="ef-primary" class="ef-panel ef-tone-green">
                 <div class="ef-hero green ef-reveal">
-                    <div style="position:relative;z-index:1;">
-                        <h2>Primary Sales Overview</h2>
-                        <p>Dealer invoicing &amp; branch performance for <span data-badge>-</span></p>
+                    <span class="ef-hero-orb"></span>
+                    <div class="ef-hero-main">
+                        <div class="ef-eyebrow"><span class="dot"></span>elofic &middot; Primary Sales</div>
+                        <div class="ef-hero-big"><b data-pr-hero="sales">-</b><span class="ef-hero-chip"><i class="ti ti-calendar"></i><span data-badge>-</span></span></div>
+                        <p>Dealer invoicing &amp; branch performance &middot; net sales</p>
+                        <svg class="ef-spark" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"></svg>
                     </div>
                     <div class="ef-hero-stat">
-                        <div><b data-pr-hero="sales">-</b><span>Net Sales</span></div>
-                        <div><b data-pr-hero="invoices">-</b><span>Invoices</span></div>
-                        <div><b data-pr-hero="states">-</b><span>States (Top 10)</span></div>
+                        <div class="ef-htile"><span class="lbl">Achievement</span><i class="ti ti-target-arrow ic"></i><b data-mirror='[data-pr-kpi="percent"]'>-</b><small>of primary target</small></div>
+                        <div class="ef-htile"><span class="lbl">Invoices</span><i class="ti ti-file-invoice ic"></i><b data-pr-hero="invoices">-</b><small>unique invoice numbers</small></div>
+                        <div class="ef-htile"><span class="lbl">Quantity</span><i class="ti ti-packages ic"></i><b data-mirror='[data-pr-kpi="qty"]'>-</b><small>units invoiced (Nos)</small></div>
+                        <div class="ef-htile"><span class="lbl">States (Top 10)</span><i class="ti ti-map-pin ic"></i><b data-pr-hero="states">-</b><small>covered by top dealers</small></div>
                     </div>
                 </div>
 
@@ -660,14 +847,18 @@
 
             <div id="ef-product" class="ef-panel">
                 <div class="ef-hero purple ef-reveal">
-                    <div style="position:relative;z-index:1;">
-                        <h2>Product Analytics</h2>
-                        <p>SKU, segment &amp; movement insights from <span data-pd-src>secondary orders</span> for <span data-badge>-</span></p>
+                    <span class="ef-hero-orb"></span>
+                    <div class="ef-hero-main">
+                        <div class="ef-eyebrow"><span class="dot"></span>elofic &middot; Product Analytics</div>
+                        <div class="ef-hero-big"><b data-pd-hero="sales">-</b><span class="ef-hero-chip"><i class="ti ti-calendar"></i><span data-badge>-</span></span></div>
+                        <p>SKU, segment &amp; movement insights from <span data-pd-src>secondary orders</span></p>
+                        <svg class="ef-spark" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"></svg>
                     </div>
                     <div class="ef-hero-stat">
-                        <div><b data-pd-hero="sales">-</b><span>Product Sales</span></div>
-                        <div><b data-pd-hero="qty">-</b><span>Units Sold</span></div>
-                        <div><b data-pd-hero="sold">-</b><span>SKUs Sold</span></div>
+                        <div class="ef-htile"><span class="lbl">Units sold</span><i class="ti ti-packages ic"></i><b data-pd-hero="qty">-</b><small>total quantity (Nos)</small></div>
+                        <div class="ef-htile"><span class="lbl">SKUs sold</span><i class="ti ti-barcode ic"></i><b data-pd-hero="sold">-</b><small>distinct SKUs moving</small></div>
+                        <div class="ef-htile"><span class="lbl">NPD sales</span><i class="ti ti-sparkles ic"></i><b data-mirror='[data-pd-npd="sales"]'>-</b><small>new products, last 12 months</small></div>
+                        <div class="ef-htile"><span class="lbl">Top segment</span><i class="ti ti-category ic"></i><b data-mirror='[data-pd-kpi="topSegment"]'>-</b><small>by product sales</small></div>
                     </div>
                 </div>
 
@@ -814,15 +1005,19 @@
             </div>
 
             <div id="ef-employees" class="ef-panel">
-                <div class="ef-hero ef-reveal">
-                    <div style="position:relative;z-index:1;">
-                        <h2>Team Performance</h2>
-                        <p>Field attendance today &amp; employee target achievement for <span data-badge>-</span></p>
+                <div class="ef-hero cyan ef-reveal">
+                    <span class="ef-hero-orb"></span>
+                    <div class="ef-hero-main">
+                        <div class="ef-eyebrow"><span class="dot"></span>elofic &middot; Team Performance</div>
+                        <div class="ef-hero-big"><b data-emp-hero="value">-</b><span class="ef-hero-chip"><i class="ti ti-calendar"></i><span data-badge>-</span></span></div>
+                        <p>Team order value &middot; field attendance today &amp; target achievement</p>
+                        <svg class="ef-spark" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"></svg>
                     </div>
                     <div class="ef-hero-stat">
-                        <div><b data-emp-hero="market">-</b><span>On Market Today</span></div>
-                        <div><b data-emp-hero="value">-</b><span>Team Order Value</span></div>
-                        <div><b data-emp-hero="onTarget">-</b><span>On Target (90%+)</span></div>
+                        <div class="ef-htile"><span class="lbl">On market today</span><i class="ti ti-map-pin ic"></i><b data-emp-hero="market">-</b><small>punched in, in the field</small></div>
+                        <div class="ef-htile"><span class="lbl">On target (90%+)</span><i class="ti ti-award ic"></i><b data-emp-hero="onTarget">-</b><small>employees with a target</small></div>
+                        <div class="ef-htile"><span class="lbl">Total employees</span><i class="ti ti-users ic"></i><b data-mirror='[data-emp-kpi="totalEmployees"]'>-</b><small>active strength</small></div>
+                        <div class="ef-htile"><span class="lbl">On leave today</span><i class="ti ti-calendar-off ic"></i><b data-mirror='[data-emp-kpi="todayOnLeave"]'>-</b><small>of active strength</small></div>
                     </div>
                 </div>
 
@@ -2523,6 +2718,7 @@
                     // user switched tab / filter while this was in flight: a newer load owns the screen
                     if (seq !== loadSeq || tab !== state.activeTab) return;
                     renderers[tab](data);
+                    afterRender(tab);
                     panelShownBy[panelOf(tab)] = tab;
                     state.loaded[tab] = true;
                     renderedKey[tab] = key;
@@ -2571,6 +2767,127 @@
                 tab.parentElement.querySelectorAll('.ef-tab').forEach(t => t.classList.toggle('active', t === tab));
                 showTab(tab.dataset.tab);
             }));
+
+            // ================= Premium UI layer (visual only, no data logic) =================
+            const mainTabsEl = document.getElementById('efMainTabs');
+            const periodSegEl = document.getElementById('efPeriodSeg');
+            // sliding "ink" pill behind the active main tab / period button
+            const moveInk = (wrap, btn, instant) => {
+                const ink = wrap && wrap.querySelector('.ef-ink');
+                if (!ink || !btn || !btn.offsetWidth) return;
+                if (instant) ink.style.transition = 'none';
+                ink.style.width = btn.offsetWidth + 'px';
+                ink.style.transform = `translateX(${btn.offsetLeft}px)`;
+                wrap.classList.add('has-ink');
+                if (instant) { void ink.offsetWidth; ink.style.transition = ''; }
+            };
+            const syncInks = (instant = false) => {
+                moveInk(mainTabsEl, mainTabsEl.querySelector('.ef-mtab.active'), instant);
+                moveInk(periodSegEl, periodSegEl.querySelector('.ef-btn.active'), instant);
+            };
+            syncInks(true);
+            window.addEventListener('resize', () => syncInks(true));
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => syncInks(true));
+            periodSegEl.querySelectorAll('.ef-btn').forEach(b => b.addEventListener('click', () => syncInks()));
+
+            // greeting by local time
+            const hour = new Date().getHours();
+            document.getElementById('efHello').textContent = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+            document.getElementById('efToday').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+
+            // scroll-in reveal: cards animate when they enter the viewport, replayed on tab switch
+            const io = ('IntersectionObserver' in window && !reduceMotion)
+                ? new IntersectionObserver(entries => entries.forEach(e => {
+                    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+                }), { threshold: 0.06, rootMargin: '0px 0px -30px 0px' })
+                : null;
+            if (!io) root.classList.add('no-io');
+            const armReveals = (panel, replay = false) => {
+                if (!io || !panel) return;
+                panel.querySelectorAll('.ef-reveal').forEach(el => {
+                    if (replay) el.classList.remove('in', 'done');
+                    if (!el.classList.contains('in')) io.observe(el);
+                });
+            };
+            root.addEventListener('animationend', (e) => {
+                if (e.animationName === 'efUp' && e.target.classList.contains('ef-reveal')) e.target.classList.add('done');
+            });
+
+            // hero tiles that mirror a KPI elsewhere on the panel (follows its count-up animation)
+            document.querySelectorAll('[data-mirror]').forEach(el => {
+                const src = document.querySelector(el.dataset.mirror);
+                if (!src) return;
+                const copy = () => { el.textContent = src.textContent; };
+                copy();
+                new MutationObserver(copy).observe(src, { childList: true, characterData: true, subtree: true });
+            });
+
+            // hero sparkline drawn from the panel's own trend chart (decorative wave when there is no series)
+            const sparkSources = { secondary: ['sTrend', 'sTarget'], primary: ['prTrend', 'prTarget'], employees: ['empVisits'] };
+            const smoothPath = (pts) => pts.reduce((d, p, i, a) => {
+                if (!i) return `M${p[0]},${p[1]}`;
+                const p0 = a[i - 2] || a[i - 1], p1 = a[i - 1], p2 = p, p3 = a[i + 1] || p;
+                const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+                const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+                return d + ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+            }, '');
+            const playSpark = (svg) => { if (!svg || reduceMotion) return; svg.classList.remove('play'); void svg.getBoundingClientRect(); svg.classList.add('play'); };
+            const drawSpark = (tab) => {
+                const panel = document.getElementById('ef-' + panelOf(tab));
+                const svg = panel && panel.querySelector('.ef-spark');
+                if (!svg) return;
+                let vals = null;
+                for (const id of (sparkSources[tab] || [])) {
+                    const ds = charts[id] && charts[id].data.datasets[0];
+                    const d = ds ? ds.data.map(v => Number(v) || 0) : [];
+                    if (d.length >= 2 && d.some(v => v > 0)) { vals = d; break; }
+                }
+                if (!vals) vals = [3, 4.2, 3.6, 5.1, 4.4, 6.2, 5.6, 7.4, 6.6, 8.2];
+                const W = 600, H = 80, pad = 8;
+                const max = Math.max(...vals), min = Math.min(...vals), range = (max - min) || 1;
+                const pts = vals.map((v, i) => [i / (vals.length - 1) * W, H - pad - (v - min) / range * (H - pad * 2)]);
+                const d = smoothPath(pts);
+                const gid = 'efsg-' + panel.id;
+                svg.innerHTML = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".38"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>`
+                    + `<line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" stroke="rgba(255,255,255,.12)" stroke-dasharray="4 6" vector-effect="non-scaling-stroke"/>`
+                    + `<path d="${d} L${W},${H} L0,${H} Z" fill="url(#${gid})"/>`
+                    + `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+                playSpark(svg);
+            };
+
+            const fmtTime = (d) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+            const afterRender = (tab) => {
+                document.getElementById('efUpdated').textContent = fmtTime(new Date());
+                drawSpark(tab);
+                armReveals(document.getElementById('ef-' + panelOf(tab)));
+            };
+
+            // replay entrance animations + move the ink whenever the visible tab changes
+            document.querySelectorAll('.ef-mtab, .ef-subtabs .ef-tab').forEach(btn => btn.addEventListener('click', () => {
+                syncInks();
+                const panel = document.querySelector('.ef-panel.active');
+                armReveals(panel, true);
+                playSpark(panel && panel.querySelector('.ef-spark'));
+            }));
+
+            // manual refresh (bypasses the 2-minute client cache for the open tab)
+            const refreshBtn = document.getElementById('efRefresh');
+            refreshBtn.addEventListener('click', async () => {
+                if (refreshBtn.classList.contains('spin')) return;
+                refreshBtn.classList.add('spin');
+                try { await load(true); } finally { refreshBtn.classList.remove('spin'); }
+            });
+
+            // soft spotlight that follows the cursor on cards
+            root.addEventListener('pointermove', (e) => {
+                const card = e.target.closest && e.target.closest('.ef-card');
+                if (!card) return;
+                const r = card.getBoundingClientRect();
+                card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+                card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+            }, { passive: true });
+
+            armReveals(document.querySelector('.ef-panel.active'));
             load();
         })();
     </script>
