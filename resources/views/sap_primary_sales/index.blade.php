@@ -14,6 +14,9 @@
   .ps-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
   .ps-actions form{display:flex;align-items:center;gap:8px;margin:0}
   .ps-actions .ps-round{border-radius:50% !important;margin:0}
+  .ps-export{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:-4px 0 16px;padding:10px 12px;border:1px dashed #d5dbe7;border-radius:10px;background:#fafbfd}
+  .ps-export .ps-f{flex:0 1 200px;min-width:150px}
+  .ps-export .ps-x-note{font-size:12.5px;color:#6b7385;align-self:center;margin-left:auto}
   .ps-file{font-size:13px;color:#6b7385;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #primarySalesTable td.num, #primarySalesTable th.num{text-align:right;white-space:nowrap}
 </style>
@@ -80,6 +83,22 @@
           <div class="ps-f" style="flex-grow:2"><label for="psKeyword">Search</label><input type="text" id="psKeyword" class="form-control" placeholder="Invoice, customer, item code…"></div>
           <div><button type="button" id="psReset" class="btn btn-sm btn-outline-secondary" style="height:38px;margin:0">Reset</button></div>
         </div>
+
+        @if(auth()->user()->can('primary_sales_download'))
+        <div class="ps-export ps-filters">
+          <div class="ps-f"><label for="psPerPage">Rows per download</label>
+            <select id="psPerPage" class="form-control">
+              <option value="">All rows (one file)</option>
+              @foreach([1000, 5000, 10000, 20000] as $size)<option value="{{ $size }}">{{ number_format($size) }} rows</option>@endforeach
+            </select>
+          </div>
+          <div class="ps-f" id="psPartWrap" style="display:none"><label for="psPart">Part</label>
+            <select id="psPart" class="form-control"></select>
+          </div>
+          <div><button type="button" id="psDownload" class="btn btn-sm btn-theme" style="height:38px;margin:0"><i class="material-icons" style="font-size:18px;vertical-align:middle">cloud_download</i> Download</button></div>
+          <span class="ps-x-note" id="psExportNote"></span>
+        </div>
+        @endif
 
         <div class="ps-totals">
           <div class="ps-tile"><span>Invoices</span><b id="tInvoices">–</b></div>
@@ -155,7 +174,33 @@ $(function () {
     ],
   });
 
+  // Download in parts: rows per file + which part, built from the filtered row count
+  let filteredRows = 0;
+  const nf = n => Number(n).toLocaleString('en-IN');
+  const renderParts = () => {
+    const size = Number($('#psPerPage').val()) || 0;
+    const $part = $('#psPart');
+    const keep = $part.val();
+    if (!size) {
+      $('#psPartWrap').hide();
+      $('#psExportNote').text(filteredRows ? `${nf(filteredRows)} rows will download in one file` : '');
+      return;
+    }
+    const parts = Math.max(1, Math.ceil(filteredRows / size));
+    $part.empty();
+    for (let i = 1; i <= parts; i++) {
+      const from = (i - 1) * size + 1, to = Math.min(i * size, filteredRows);
+      $part.append(new Option(filteredRows ? `Part ${i}: rows ${nf(from)} – ${nf(to)}` : 'Part 1: no rows', i));
+    }
+    if (keep && keep <= parts) $part.val(keep);
+    $('#psPartWrap').show();
+    $('#psExportNote').text(`${nf(filteredRows)} rows → ${parts} part${parts > 1 ? 's' : ''} of ${nf(size)} (oldest first)`);
+  };
+  $('#psPerPage').on('change', () => { $('#psPart').val(''); renderParts(); });
+
   table.on('xhr', function (e, settings, json) {
+    filteredRows = Number((json || {}).recordsFiltered) || 0;
+    renderParts();
     const t = (json || {}).totals;
     if (!t) return;
     $('#tInvoices').text(t.invoices.toLocaleString('en-IN'));
@@ -202,12 +247,16 @@ $(function () {
     }
   });
 
-  // Export uses the same filters as the list.
-  $('#psExport').on('click', function (e) {
+  // Export uses the same filters as the list (+ rows per download / part when chosen).
+  const exportNow = function (e) {
     e.preventDefault();
-    const q = $.param(Object.fromEntries(Object.entries(filters()).filter(([, v]) => v)));
+    const p = filters();
+    const size = $('#psPerPage').val();
+    if (size) { p.per_page = size; p.part = $('#psPart').val() || 1; }
+    const q = $.param(Object.fromEntries(Object.entries(p).filter(([, v]) => v)));
     window.location = "{{ route('primary-sales.download') }}" + (q ? '?' + q : '');
-  });
+  };
+  $('#psExport, #psDownload').on('click', exportNow);
 });
 </script>
 </x-app-layout>

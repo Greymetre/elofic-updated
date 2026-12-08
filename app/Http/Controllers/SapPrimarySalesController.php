@@ -106,10 +106,25 @@ class SapPrimarySalesController extends Controller
     {
         abort_if(Gate::denies('primary_sales_download'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
-        return Excel::download(
-            new SapPrimarySalesExport($this->filtered($request)),
-            'primary_sales_' . now()->format('d-m-Y') . '.xlsx'
-        );
+        $request->validate([
+            'per_page' => ['nullable', 'integer', 'in:1000,5000,10000,20000'],
+            'part' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $query = $this->filtered($request);
+        $name = 'primary_sales_' . now()->format('d-m-Y');
+
+        // Download in parts: "per_page" rows per file, "part" = which file (same order as the export: oldest first)
+        if ($perPage = (int) $request->input('per_page')) {
+            $part = max(1, (int) $request->input('part', 1));
+            $ids = $query->orderBy('posting_date')->orderBy('commercial_invoice_no')->orderBy('id')
+                ->forPage($part, $perPage)->pluck('id');
+            $query = SapPrimarySale::query()->whereIn('id', $ids);
+            $first = ($part - 1) * $perPage + 1;
+            $name .= '_rows_' . $first . '-' . ($first + max($ids->count(), 1) - 1);
+        }
+
+        return Excel::download(new SapPrimarySalesExport($query), $name . '.xlsx');
     }
 
     /** Filters shared by the list, totals and export. */
