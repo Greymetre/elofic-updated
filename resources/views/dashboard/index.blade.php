@@ -1429,12 +1429,12 @@
                 <div class="ef-slabel">Performance</div>
                 <div class="ef-g2">
                     <div class="ef-card ef-chart ef-reveal" style="--d:.05s">
-                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#fef3c7;color:#d97706;"><i class="ti ti-award"></i></span><span>Top 10 performers<small>Ranked by achievement % of target</small></span></span><span class="ef-badge" data-badge></span></div>
+                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#fef3c7;color:#d97706;"><i class="ti ti-award"></i></span><span>Top 10 performers<small data-emp-top-sub>Secondary sales · ranked by % of target</small></span></span><span class="ef-empctl"><span class="ef-sortbar"><button type="button" class="ef-chip active" data-emp-top-src="secondary">Secondary</button><button type="button" class="ef-chip" data-emp-top-src="primary">Primary</button></span><span class="ef-badge" data-badge></span></span></div>
                         <div class="ef-empty" data-empty="empTop">No employee achievement found for this period</div>
                         <div class="ef-lb" id="empTop"></div>
                     </div>
                     <div class="ef-card ef-chart ef-reveal" style="--d:.12s">
-                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-chart-donut-3"></i></span><span>Achievement distribution<small>Employees grouped by % of target achieved</small></span></span><span class="ef-badge" data-badge></span></div>
+                        <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-chart-donut-3"></i></span><span>Achievement distribution<small data-emp-dist-sub>Employees grouped by % of secondary target achieved</small></span></span><span class="ef-empctl"><span class="ef-sortbar"><button type="button" class="ef-chip active" data-emp-dist-src="secondary">Secondary</button><button type="button" class="ef-chip" data-emp-dist-src="primary">Primary</button></span><span class="ef-badge" data-badge></span></span></div>
                         <div class="ef-empty" data-empty="empDist">No employee targets found for this period</div>
                         <div class="ef-cat-wrap" id="empDistWrap">
                             <div class="ef-donut"><canvas id="empDist"></canvas><div class="ef-donut-c"><b data-emp-kpi="distTotal">-</b><span>Employees</span></div></div>
@@ -3354,6 +3354,80 @@
                 ev.sort = btn.dataset.evSort;
                 if (ev.data) renderEmpVisits();
             }));
+            // Top 10 performers + achievement distribution: each card has its own Secondary / Primary tab
+            let empTopSrc = 'secondary';
+            let empDistSrc = 'secondary';
+            const renderEmpTop = () => {
+                document.querySelector('[data-empty="empTop"]').textContent = empTopSrc === 'primary' ? 'No primary sale by employees with a primary target in this period' : 'No employee achievement found for this period';
+                document.querySelector('[data-emp-top-sub]').textContent = empTopSrc === 'primary' ? 'Primary sales · ranked by % of primary target' : 'Secondary sales · ranked by % of target (by value when no target)';
+                const srcRows = empTopSrc === 'primary' ? empPrimaryRows : empRows;
+                const withTarget = srcRows.filter(r => Number(r.target || 0) > 0);
+                const list = document.getElementById('empTop');
+                const ranked = (withTarget.length ? withTarget.slice().sort((a, b) => b.achievementPercent - a.achievementPercent) : srcRows.slice().sort((a, b) => b.achievement - a.achievement)).filter(r => Number(r.achievement || 0) > 0).slice(0, 10);
+                setVisible(document.querySelector('[data-empty="empTop"]'), !ranked.length);
+                list.style.display = ranked.length ? 'flex' : 'none';
+                const maxAch = Math.max(...ranked.map(r => Number(r.achievement || 0)), 1);
+                list.innerHTML = ranked.map((r, i) => {
+                    const hasT = Number(r.target || 0) > 0;
+                    // no target → neutral bar (ranked by value), not the red "below 60%" band
+                    const band = hasT ? empBand(r) : { color: '#0891b2', light: '#67e8f9' };
+                    const w = hasT ? Math.min(Number(r.achievementPercent || 0), 100) : Number(r.achievement || 0) / maxAch * 100;
+                    return `<div class="ef-lbrow" style="--i:${i};" title="${esc(r.name)}${r.code ? ' (' + esc(r.code) + ')' : ''}">
+                        <span class="ef-rank ${i < 3 ? 'r' + (i + 1) : ''}">${i + 1}</span>
+                        <div class="ef-lbmain">
+                            <div class="ef-lbhead"><span class="ef-lbname">${esc(r.name)}</span>${hasT ? `<span class="ef-pct" style="background:${band.color}1a;color:${band.color};">${pctLabel(r.achievementPercent)}</span>` : `<span class="ef-lbval">${esc(scaledMoney(lakh(r.achievement), 'L'))}</span>`}</div>
+                            <div class="ef-lbmeta">
+                                ${r.code ? `<span class="ef-lbcode">${esc(r.code)}</span>` : ''}
+                                <span class="ef-lbsub">${esc(scaledMoney(lakh(r.achievement), 'L'))}${hasT ? ' of ' + esc(scaledMoney(lakh(r.target), 'L')) : ''}</span>
+                            </div>
+                            <div class="ef-lbtrack"><div class="ef-lbfill" style="--w:${Math.max(w, 2).toFixed(1)}%;background:linear-gradient(90deg,${band.light},${band.color});"></div></div>
+                        </div>
+                    </div>`;
+                }).join('');
+
+            };
+            const renderEmpDist = () => {
+                document.querySelector('[data-empty="empDist"]').textContent = empDistSrc === 'primary' ? 'No employee has a primary target for this period' : 'No employee secondary targets found for this period';
+                document.querySelector('[data-emp-dist-sub]').textContent = empDistSrc === 'primary' ? 'Employees grouped by % of primary target achieved' : 'Employees grouped by % of secondary target achieved';
+                const q = key => document.querySelector(`[data-emp-kpi="${key}"]`);
+                const withTarget = (empDistSrc === 'primary' ? empPrimaryRows : empRows).filter(r => Number(r.target || 0) > 0);
+                const wrap = document.getElementById('empDistWrap');
+                const legend = document.getElementById('empDistLegend');
+                const attn = document.getElementById('empAttn');
+                const dist = empBands.map(b => ({ label: b.label, value: withTarget.filter(r => empBand(r) === b).length }));
+                if (!withTarget.length) {
+                    setVisible(document.querySelector('[data-empty="empDist"]'), true);
+                    wrap.style.display = 'none'; attn.style.display = 'none';
+                    destroy('empDist'); legend.innerHTML = '';
+                } else {
+                    setVisible(document.querySelector('[data-empty="empDist"]'), false);
+                    wrap.style.display = 'flex';
+                    q('distTotal').textContent = compact(withTarget.length);
+                    const maxD = Math.max(...dist.map(d => d.value), 1);
+                    legend.innerHTML = dist.map((d, i) => `<div class="ef-segrow" data-seg="${i}" style="--i:${i};">
+                        <div class="ef-segtop"><span class="ef-segname"><span class="ef-legsq" style="background:${empBands[i].color};"></span><span>${esc(d.label)}</span></span><span class="ef-segval">${d.value}<small>${(d.value / withTarget.length * 100).toFixed(0)}%</small></span></div>
+                        <div class="ef-segbar"><div style="width:${Math.max(d.value / maxD * 100, 1).toFixed(1)}%;background:${empBands[i].color};"></div></div>
+                    </div>`).join('');
+                    const highlight = idx => legend.querySelectorAll('.ef-segrow').forEach(el => el.classList.toggle('hl', Number(el.dataset.seg) === idx));
+                    doughnut('empDist', dist, highlight, empBands.map(b => b.color));
+                    charts.empDist.options.plugins.tooltip.callbacks.label = ctx => ` ${ctx.label}: ${ctx.parsed} employee${ctx.parsed === 1 ? '' : 's'}`;
+                    charts.empDist.update('none');
+                    const low = withTarget.filter(r => Number(r.achievementPercent || 0) < 60).sort((a, b) => a.achievementPercent - b.achievementPercent);
+                    attn.style.display = low.length ? 'block' : 'none';
+                    attn.innerHTML = low.length ? `<i class="ti ti-alert-triangle"></i> <b>${low.length}</b> employee${low.length > 1 ? 's are' : ' is'} below 60% of target<div class="names">${low.slice(0, 8).map(r => `<span title="${esc(pctLabel(r.achievementPercent))}">${esc(r.name)} &middot; ${esc(pctLabel(r.achievementPercent))}</span>`).join('')}${low.length > 8 ? `<span>+${low.length - 8} more</span>` : ''}</div>` : '';
+                }
+
+            };
+            document.querySelectorAll('[data-emp-top-src]').forEach(btn => btn.addEventListener('click', () => {
+                document.querySelectorAll('[data-emp-top-src]').forEach(b => b.classList.toggle('active', b === btn));
+                empTopSrc = btn.dataset.empTopSrc;
+                renderEmpTop();
+            }));
+            document.querySelectorAll('[data-emp-dist-src]').forEach(btn => btn.addEventListener('click', () => {
+                document.querySelectorAll('[data-emp-dist-src]').forEach(b => b.classList.toggle('active', b === btn));
+                empDistSrc = btn.dataset.empDistSrc;
+                renderEmpDist();
+            }));
             const renderEmployees = (data) => {
                 updateBadges(data.periodLabel);
                 // employee trend: keep the chosen employee, else start with the top achiever
@@ -3442,55 +3516,8 @@
                     ? `Sec ${onTarget}/${withTarget.length} · Pri ${priOn}/${priWithTarget.length}`
                     : 'employees with a target';
 
-                // Top 10 performers: by % where targets exist, otherwise by achievement value
-                const list = document.getElementById('empTop');
-                const ranked = (withTarget.length ? withTarget.slice().sort((a, b) => b.achievementPercent - a.achievementPercent) : empRows.slice().sort((a, b) => b.achievement - a.achievement)).filter(r => Number(r.achievement || 0) > 0).slice(0, 10);
-                setVisible(document.querySelector('[data-empty="empTop"]'), !ranked.length);
-                list.style.display = ranked.length ? 'flex' : 'none';
-                const maxAch = Math.max(...ranked.map(r => Number(r.achievement || 0)), 1);
-                list.innerHTML = ranked.map((r, i) => {
-                    const band = empBand(r);
-                    const hasT = Number(r.target || 0) > 0;
-                    const w = hasT ? Math.min(Number(r.achievementPercent || 0), 100) : Number(r.achievement || 0) / maxAch * 100;
-                    return `<div class="ef-lbrow" style="--i:${i};" title="${esc(r.name)}${r.code ? ' (' + esc(r.code) + ')' : ''}">
-                        <span class="ef-rank ${i < 3 ? 'r' + (i + 1) : ''}">${i + 1}</span>
-                        <div class="ef-lbmain">
-                            <div class="ef-lbhead"><span class="ef-lbname">${esc(r.name)}</span>${hasT ? `<span class="ef-pct" style="background:${band.color}1a;color:${band.color};">${pctLabel(r.achievementPercent)}</span>` : `<span class="ef-lbval">${esc(scaledMoney(lakh(r.achievement), 'L'))}</span>`}</div>
-                            <div class="ef-lbmeta">
-                                ${r.code ? `<span class="ef-lbcode">${esc(r.code)}</span>` : ''}
-                                <span class="ef-lbsub">${esc(scaledMoney(lakh(r.achievement), 'L'))}${hasT ? ' of ' + esc(scaledMoney(lakh(r.target), 'L')) : ''}</span>
-                            </div>
-                            <div class="ef-lbtrack"><div class="ef-lbfill" style="--w:${Math.max(w, 2).toFixed(1)}%;background:linear-gradient(90deg,${band.light},${band.color});"></div></div>
-                        </div>
-                    </div>`;
-                }).join('');
-
-                // Distribution donut
-                const wrap = document.getElementById('empDistWrap');
-                const legend = document.getElementById('empDistLegend');
-                const attn = document.getElementById('empAttn');
-                const dist = empBands.map(b => ({ label: b.label, value: withTarget.filter(r => empBand(r) === b).length }));
-                if (!withTarget.length) {
-                    setVisible(document.querySelector('[data-empty="empDist"]'), true);
-                    wrap.style.display = 'none'; attn.style.display = 'none';
-                    destroy('empDist'); legend.innerHTML = '';
-                } else {
-                    setVisible(document.querySelector('[data-empty="empDist"]'), false);
-                    wrap.style.display = 'flex';
-                    q('distTotal').textContent = compact(withTarget.length);
-                    const maxD = Math.max(...dist.map(d => d.value), 1);
-                    legend.innerHTML = dist.map((d, i) => `<div class="ef-segrow" data-seg="${i}" style="--i:${i};">
-                        <div class="ef-segtop"><span class="ef-segname"><span class="ef-legsq" style="background:${empBands[i].color};"></span><span>${esc(d.label)}</span></span><span class="ef-segval">${d.value}<small>${(d.value / withTarget.length * 100).toFixed(0)}%</small></span></div>
-                        <div class="ef-segbar"><div style="width:${Math.max(d.value / maxD * 100, 1).toFixed(1)}%;background:${empBands[i].color};"></div></div>
-                    </div>`).join('');
-                    const highlight = idx => legend.querySelectorAll('.ef-segrow').forEach(el => el.classList.toggle('hl', Number(el.dataset.seg) === idx));
-                    doughnut('empDist', dist, highlight, empBands.map(b => b.color));
-                    charts.empDist.options.plugins.tooltip.callbacks.label = ctx => ` ${ctx.label}: ${ctx.parsed} employee${ctx.parsed === 1 ? '' : 's'}`;
-                    charts.empDist.update('none');
-                    const low = withTarget.filter(r => Number(r.achievementPercent || 0) < 60).sort((a, b) => a.achievementPercent - b.achievementPercent);
-                    attn.style.display = low.length ? 'block' : 'none';
-                    attn.innerHTML = low.length ? `<i class="ti ti-alert-triangle"></i> <b>${low.length}</b> employee${low.length > 1 ? 's are' : ' is'} below 60% of target<div class="names">${low.slice(0, 8).map(r => `<span title="${esc(pctLabel(r.achievementPercent))}">${esc(r.name)} &middot; ${esc(pctLabel(r.achievementPercent))}</span>`).join('')}${low.length > 8 ? `<span>+${low.length - 8} more</span>` : ''}</div>` : '';
-                }
+                renderEmpTop();
+                renderEmpDist();
 
                 renderEmpChart();
                 visitData = (data.charts || {}).visits || null;
