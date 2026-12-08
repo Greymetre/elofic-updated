@@ -2082,81 +2082,60 @@ class DashboardController extends Controller
     }
 
     /**
-     * Sale of one product in one state: day-wise up to 62 days, else month-wise.
-     * Primary: state = SAP customer_state name. Secondary: state = states.id of the buyer (secondary customer).
-     * Params: source, product_id, state, plus the dashboard period / zone filters.
+     * One product's sale in every state, current period vs the previous comparable period (all-states bar chart).
+     * Primary: state = SAP customer_state. Secondary: state = buyer's states.id.
+     * Params: source, product_id, plus the dashboard period / zone filters.
      */
-    public function eloficProductStateTrend(Request $request)
+    public function eloficProductStates(Request $request)
     {
         $source = $this->eloficProductSource($request);
         $product = $this->eloficTrendProduct($source, trim((string) $request->input('product_id')));
         $pid = $product['id'];
-        $state = trim((string) $request->input('state'));
-        abort_if($state === '', 404, 'State not found');
-        if ($source === 'primary') {
-            $stateName = $state;
-        } else {
-            $stateName = DB::table('states')->where('id', (int) $state)->value('state_name');
-            abort_if($stateName === null, 404, 'State not found');
-            $state = (string) (int) $state;
-        }
 
         [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
+        [$prevFrom, $prevTo, $prevLabel] = $this->eloficPreviousPeriod($request, $fromdate, $todate);
         $zoneId = $this->eloficDashboardZoneId($request);
-        $from = Carbon::parse($fromdate);
-        $to = Carbon::parse($todate);
-        $daily = $from->diffInDays($to) < 62;
-        $format = $daily ? '%Y-%m-%d' : '%Y-%m';
 
-        $lines = fn () => $this->eloficProductLines($source, $fromdate, $todate, $zoneId);
-        $rows = $lines()->where('pid', $pid)->where('state', $state)
-            ->groupBy('bucket')
-            ->selectRaw("DATE_FORMAT(sale_date, '{$format}') as bucket, SUM(value) as value, SUM(qty) as qty, COUNT(DISTINCT doc) as orders, COUNT(DISTINCT buyer) as distributors")
-            ->get()->keyBy('bucket');
-        $info = $lines()->where('pid', $pid)->where('state', $state)
-            ->selectRaw('COUNT(DISTINCT doc) as orders, COUNT(DISTINCT buyer) as distributors')->first();
-        $productAll = (float) $lines()->where('pid', $pid)->sum('value');   // this product, all states
-        $stateAll = (float) $lines()->where('state', $state)->sum('value'); // this state, all products
+        $byState = fn (string $f, string $t) => $this->eloficProductLines($source, $f, $t, $zoneId)
+            ->where('pid', $pid)
+            ->groupBy(DB::raw("COALESCE(NULLIF(TRIM(state), ''), '')"))
+            ->selectRaw("COALESCE(NULLIF(TRIM(state), ''), '') as state, SUM(value) as value, SUM(qty) as qty, COUNT(DISTINCT doc) as orders, COUNT(DISTINCT buyer) as buyers")
+            ->get()
+            ->keyBy(fn ($r) => mb_strtolower((string) $r->state));
+        $cur = $byState($fromdate, $todate);
+        $prev = $byState($prevFrom, $prevTo);
 
-        $point = function (string $key, string $label) use ($rows) {
-            $r = $rows[$key] ?? null;
-            return ['label' => $label, 'value' => (float) ($r->value ?? 0), 'qty' => (float) ($r->qty ?? 0), 'orders' => (int) ($r->orders ?? 0), 'distributors' => (int) ($r->distributors ?? 0)];
-        };
-        $points = collect();
-        if ($daily) {
-            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
-                $points->push($point($d->format('Y-m-d'), $d->format('d M')));
-            }
-        } else {
-            foreach ($this->eloficMonthlyBuckets($fromdate, $todate) as $b) {
-                $points->push($point(substr($b['from'], 0, 7), $b['label']));
-            }
-        }
+        // secondary rows carry states.id: look the names up once
+        $names = $source === 'primary' ? collect() : DB::table('states')
+            ->whereIn('id', $cur->keys()->merge($prev->keys())->filter(fn ($k) => $k !== '')->map(fn ($k) => (int) $k)->unique()->values()->all())
+            ->pluck('state_name', 'id');
 
-        $total = (float) $points->sum('value');
-        $peak = $points->sortByDesc('value')->first();
-        $stateLabel = $this->eloficStateLabel($stateName);
+        $states = $cur->keys()->merge($prev->keys())->unique()
+            ->map(function ($key) use ($cur, $prev, $names, $source) {
+                $c = $cur->get($key);
+                $p = $prev->get($key);
+                $raw = (string) ($c ?? $p)->state;
+                $name = $source === 'primary' ? $raw : (string) ($names[(int) $raw] ?? '');
+                return [
+                    'id' => $raw !== '' && $name !== '' ? $raw : null,
+                    'label' => $raw !== '' && $name !== '' ? $this->eloficStateLabel($name) : 'Unmapped',
+                    'value' => (float) optional($c)->value,
+                    'prev' => (float) optional($p)->value,
+                    'qty' => (float) optional($c)->qty,
+                    'orders' => (int) optional($c)->orders,
+                    'buyers' => (int) optional($c)->buyers,
+                ];
+            })
+            ->filter(fn ($r) => $r['value'] > 0 || $r['prev'] > 0)
+            ->sortByDesc(fn ($r) => [$r['value'], $r['prev']])
+            ->values();
 
         return response()->json([
             'periodLabel' => $periodLabel,
+            'prevLabel' => $prevLabel,
             'mode' => $source,
-            'granularity' => $daily ? 'day' : 'month',
-            'item' => ['id' => $pid, 'label' => $product['label'] . ' · ' . $stateLabel, 'code' => $product['code']],
             'product' => $product,
-            'state' => ['id' => $state, 'label' => $stateLabel],
-            'points' => $points->values(),
-            'summary' => [
-                'value' => $total,
-                'qty' => (float) $points->sum('qty'),
-                'orders' => (int) ($info->orders ?? 0),
-                'distributors' => (int) ($info->distributors ?? 0),
-                'shareOfProduct' => $productAll > 0 ? round($total / $productAll * 100, 2) : 0,
-                'shareOfState' => $stateAll > 0 ? round($total / $stateAll * 100, 2) : 0,
-                'productAll' => $productAll,
-                'average' => $points->count() ? round($total / $points->count(), 2) : 0,
-                'peakLabel' => $peak && $peak['value'] > 0 ? $peak['label'] : null,
-                'peakValue' => $peak['value'] ?? 0,
-            ],
+            'states' => $states,
         ]);
     }
 

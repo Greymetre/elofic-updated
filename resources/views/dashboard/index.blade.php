@@ -268,9 +268,7 @@
         .ef-pthead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
         .ef-ptpick { position: relative; width: 340px; max-width: 100%; }
         .ef-ptpick .ef-psearch { margin: 0; }
-        .ef-ptpicks { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-        .ef-ptpicks .ef-ptpick { width: 300px; }
-        .ef-ptpicks .ef-ptpick.state { width: 220px; }
+        .ef-stctl .ef-ptpick { width: 300px; }
         /* ===== All-states bar chart (secondary / primary) ===== */
         .ef-stctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
         .ef-stnav { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--txt2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: border-color .2s, color .2s, background .2s, opacity .2s; }
@@ -668,7 +666,7 @@
         .ef-sortbar { padding: 3px; border-radius: 10px; background: #f1f5f9; box-shadow: inset 0 0 0 1px #e9eef5; }
     </style>
 
-    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-seg-search-url="{{ route('dashboard.segments.search') }}" data-state-search-url="{{ route('dashboard.secondary-states.search') }}" data-pstate-search-url="{{ route('dashboard.primary-states.search') }}" data-pstate-trend-url="{{ route('dashboard.primary-states.trend') }}" data-state-trend-url="{{ route('dashboard.secondary-states.trend') }}" data-seg-trend-url="{{ route('dashboard.segments.trend') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-product-state-trend-url="{{ route('dashboard.products.state-trend') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
+    <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-seg-search-url="{{ route('dashboard.segments.search') }}" data-state-search-url="{{ route('dashboard.secondary-states.search') }}" data-pstate-search-url="{{ route('dashboard.primary-states.search') }}" data-pstate-trend-url="{{ route('dashboard.primary-states.trend') }}" data-state-trend-url="{{ route('dashboard.secondary-states.trend') }}" data-seg-trend-url="{{ route('dashboard.segments.trend') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-product-states-url="{{ route('dashboard.products.states') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
         <div class="ef-loadbar"></div>
         @php
             $efUser = auth()->user();
@@ -1183,32 +1181,27 @@
                     <div class="ef-canvas tall" id="pTrendBox" style="display:none"><canvas id="pTrend"></canvas></div>
                 </div>
 
-                <div class="ef-card ef-chart ef-reveal ef-ptcard" id="ppsTrendCard" style="--d:.05s">
+                <div class="ef-card ef-chart ef-reveal ef-stcard" id="pStatesCard" style="--d:.05s;--tone:#7c3aed;--tone-bg:#f5f3ff;">
                     <div class="ef-chtitle ef-pthead">
-                        <span class="ef-tleft"><span class="ef-chicon" style="background:#fff7ed;color:#ea580c;"><i class="ti ti-map-pin"></i></span><span><span id="ppsTrendTitle">Product sale in a state</span><small id="ppsTrendSub">Pick a product and a state to see its primary sale trend</small></span></span>
-                        <div class="ef-ptpicks">
+                        <span class="ef-tleft"><span class="ef-chicon" style="background:#f5f3ff;color:#7c3aed;"><i class="ti ti-map-2"></i></span><span><span id="pStatesTitle">Product sale by state</span><small id="pStatesSub">Search a product to see its sale in every state</small></span></span>
+                        <span class="ef-stctl">
                             <div class="ef-ptpick">
                                 <div class="ef-psearch">
                                     <i class="ti ti-search"></i>
-                                    <input type="search" id="ppsTrendSearch" placeholder="Search product by name or code…" autocomplete="off" aria-label="Search product for state trend" role="combobox" aria-expanded="false" aria-controls="ppsTrendDrop">
-                                    <button type="button" id="ppsTrendClear" title="Clear" hidden><i class="ti ti-x"></i></button>
+                                    <input type="search" id="pStatesPickSearch" placeholder="Search product by name or code…" autocomplete="off" aria-label="Search product for state-wise sale" role="combobox" aria-expanded="false" aria-controls="pStatesPickDrop">
+                                    <button type="button" id="pStatesPickClear" title="Clear" hidden><i class="ti ti-x"></i></button>
                                 </div>
-                                <div class="ef-ptdrop" id="ppsTrendDrop" role="listbox" hidden></div>
+                                <div class="ef-ptdrop" id="pStatesPickDrop" role="listbox" hidden></div>
                             </div>
-                            <div class="ef-ptpick state">
-                                <div class="ef-psearch has-toggle">
-                                    <i class="ti ti-map-pin"></i>
-                                    <input type="search" id="ppsStateSearch" placeholder="Select state…" autocomplete="off" aria-label="Select or search state for product trend" role="combobox" aria-expanded="false" aria-controls="ppsStateDrop">
-                                    <button type="button" id="ppsStateClear" class="ef-ptclear" title="Clear" hidden><i class="ti ti-x"></i></button>
-                                    <button type="button" id="ppsStateToggle" class="ef-pttoggle" title="Show all states" aria-label="Show all states" aria-expanded="false"><i class="ti ti-chevron-down"></i></button>
-                                </div>
-                                <div class="ef-ptdrop" id="ppsStateDrop" role="listbox" hidden></div>
-                            </div>
-                        </div>
+                            <span class="ef-sortbar"><button type="button" class="ef-chip active" data-st-sort="value">Top sale</button><button type="button" class="ef-chip" data-st-sort="name">A&ndash;Z</button></span>
+                            <button type="button" class="ef-stnav" data-st-nav="-1" title="Scroll left" aria-label="Scroll states left" disabled><i class="ti ti-chevron-left"></i></button>
+                            <button type="button" class="ef-stnav" data-st-nav="1" title="Scroll right" aria-label="Scroll states right" disabled><i class="ti ti-chevron-right"></i></button>
+                        </span>
                     </div>
-                    <div class="ef-ptsum" id="ppsTrendSum"></div>
-                    <div class="ef-empty" id="ppsTrendEmpty" style="display:flex">Pick a product and a state above – the trend follows the MTD / YTD / date and zone filters</div>
-                    <div class="ef-canvas tall" id="ppsTrendBox" style="display:none"><canvas id="ppsTrend"></canvas></div>
+                    <div class="ef-ststats" data-st-stats></div>
+                    <div class="ef-legend" data-st-legend></div>
+                    <div class="ef-empty" data-empty="pStates" style="display:flex">Search a product above &ndash; its state-wise sale follows the MTD / YTD / date and zone filters</div>
+                    <div class="ef-stwrap" style="display:none"><div class="ef-stscroll"><div class="ef-stinner"><canvas id="pStates"></canvas></div></div></div>
                 </div>
 
                 <div class="ef-card ef-chart ef-reveal ef-ptcard" id="segTrendCard" style="--d:.05s;display:none">
@@ -2260,8 +2253,10 @@
                     reset: () => { pt.item = null; pt.auto = true; pt.loadSeq++; pt.input.value = ''; pt.clear.hidden = true; showDrop(false); },
                     // tab data (re)loaded for a new filter: keep the user's choice, else start with `first`
                     refresh: (first) => {
-                        if (pt.item && !pt.auto) { load(); return; }
-                        if (!first) { if (pt.item) load(); return; }
+                        // pick-only pickers have no trend of their own: tell the owner to reload instead
+                        const again = () => { if (cfg.pickOnly) { if (cfg.onPick) cfg.onPick(pt.item); } else load(); };
+                        if (pt.item && !pt.auto) { again(); return; }
+                        if (!first) { if (pt.item) again(); return; }
                         if (first.id) { pick(first, true); return; }
                         json(searchUrl() + '?lite=1&' + params() + (cfg.extra ? cfg.extra() : '') + '&q=' + encodeURIComponent(first.code || first.label))
                             .then(res => {
@@ -2286,48 +2281,6 @@
                     [day ? 'Peak day' : 'Peak month', s.peakLabel ? s.peakLabel + ' · ' + trendRupee(s.peakValue) : '-'],
                 ],
             });
-            // Product x State (Secondary / Primary Product tabs): state box only picks; the product picker draws the trend.
-            // Secondary states are states.id of the buyer, primary states are SAP customer_state names.
-            const ppsStateUrl = () => pdMode === 'primary' ? root.dataset.pstateSearchUrl : root.dataset.stateSearchUrl;
-            const ppsState = makeTrendPicker({
-                prefix: 'ppsState', noun: 'state', pickOnly: true,
-                searchUrl: ppsStateUrl,
-                onPick: () => productStateTrend.reload(),
-            });
-            const productStateTrend = makeTrendPicker({
-                prefix: 'ppsTrend', noun: 'product in this state', idParam: 'product_id',
-                extra: () => '&source=' + pdMode + '&state=' + encodeURIComponent((ppsState.current() || {}).id || ''),
-                ready: () => ppsState.current() ? '' : 'Select a state to see this product\'s trend there',
-                searchUrl: root.dataset.productSearchUrl,
-                trendUrl: root.dataset.productStateTrendUrl,
-                series: points => [pdMode === 'primary'
-                    ? { label: 'Primary sale (after discount)', values: points.map(p => Number(p.value || 0)), color: '#ea580c' }
-                    : { label: 'Secondary sale', values: points.map(p => Number(p.value || 0)), color: '#0891b2' }],
-                tooltip: p => pdMode === 'primary'
-                    ? `Units: ${compact(p.qty)} · Invoices: ${compact(p.orders)} · Distributors: ${compact(p.distributors)}`
-                    : `Units: ${compact(p.qty)} · Orders: ${compact(p.orders)} · Buying customers: ${compact(p.distributors)}`,
-                summary: (s, day) => [
-                    ['Sale in state', trendRupee(s.value), 'hl'],
-                    ['Share of product', Number(s.shareOfProduct || 0).toFixed(1) + '% of ' + trendRupee(s.productAll)],
-                    ['Share of state', Number(s.shareOfState || 0).toFixed(1) + '%'],
-                    ['Units', compact(s.qty)],
-                    [pdMode === 'primary' ? 'Distributors' : 'Buying customers', compact(s.distributors)],
-                    [day ? 'Peak day' : 'Peak month', s.peakLabel ? s.peakLabel + ' · ' + trendRupee(s.peakValue) : '-'],
-                ],
-            });
-            // default state = top primary state of the period (unless the user picked one)
-            const ppsDefaults = (topProduct) => {
-                const cur = ppsState.current();
-                const withState = () => productStateTrend.refresh(topProduct || null);
-                fetch(ppsStateUrl() + '?' + params() + '&all=1&q=', { headers: { 'Accept': 'application/json' } })
-                    .then(r => r.ok ? r.json() : { results: [] })
-                    .then(res => {
-                        const top = (res.results || []).find(o => Number(o.value) > 0);
-                        ppsState.refresh(top ? { id: top.id, label: top.label, code: 'State' } : (cur || null));
-                    })
-                    .catch(() => {})
-                    .finally(withState);
-            };
             const segmentTrend = makeTrendPicker({
                 prefix: 'segTrend', noun: 'segment / type', idParam: 'key',
                 searchUrl: root.dataset.segSearchUrl,
@@ -2485,6 +2438,7 @@
                             onClick: (e, els) => {
                                 const r = list[els[0]?.index];
                                 if (!r || !r.id) return;
+                                if (!cfg.picker) { st.sel = r.id; charts[cfg.id]?.update('none'); return; }
                                 cfg.picker.select({ id: r.id, label: r.label, code: 'State' });
                                 document.getElementById(cfg.trendCard)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
                             },
@@ -2507,7 +2461,7 @@
                                             const rank = rankOf.get(String(r.id));
                                             return [growthText(r), r.id ? (rank ? `Rank: #${rank} of ${ranked.length}` : 'No sale this period') : 'State not mapped on these records', cfg.info(r)].filter(Boolean);
                                         },
-                                        footer: items => list[items[0]?.dataIndex]?.id ? 'Click to view this state\'s trend' : '',
+                                        footer: items => list[items[0]?.dataIndex]?.id && cfg.picker ? 'Click to view this state\'s trend' : '',
                                     },
                                 },
                             },
@@ -2522,8 +2476,9 @@
                 };
 
                 return {
-                    render: (rows, prevLabel) => {
+                    render: (rows, prevLabel, resetSel = false) => {
                         st.prevLabel = prevLabel || '';
+                        if (resetSel) st.sel = null;
                         st.rows = (rows || []).map(r => Object.assign({}, r, { value: Number(r.value || 0), prev: Number(r.prev || 0) })).filter(r => r.value > 0 || r.prev > 0);
                         draw();
                     },
@@ -2544,6 +2499,38 @@
                 id: 'prStates', picker: primaryStateTrend, trendCard: 'pstTrendCard', totalLabel: 'Primary sale',
                 tone: ['#ffedd5', '#fb923c', '#c2410c'],
                 info: r => `Invoices: ${compact(r.orders)} · Distributors: ${compact(r.distributors)}`,
+            });
+            // Product tab: one product's sale in every state (current vs previous period), secondary or primary by tab
+            const productStateBars = makeStateBars({
+                id: 'pStates', totalLabel: 'Product sale',
+                tone: ['#ede9fe', '#a78bfa', '#6d28d9'],
+                info: r => pdMode === 'primary'
+                    ? `Units: ${compact(r.qty)} · Invoices: ${compact(r.orders)} · Distributors: ${compact(r.buyers)}`
+                    : `Units: ${compact(r.qty)} · Orders: ${compact(r.orders)} · Buying customers: ${compact(r.buyers)}`,
+            });
+            const pStatesSeq = { n: 0 };
+            const loadProductStates = async () => {
+                const item = productStatePick.current();
+                if (!item) return;
+                const seq = ++pStatesSeq.n;
+                const sub = document.getElementById('pStatesSub');
+                sub.textContent = 'Loading…';
+                try {
+                    const d = await fetchJson(root.dataset.productStatesUrl, params() + pdSrc() + '&product_id=' + encodeURIComponent(item.id));
+                    if (seq !== pStatesSeq.n) return;
+                    const prod = d.product || item;
+                    document.getElementById('pStatesTitle').textContent = (prod.label || item.label) + ' – sale by state';
+                    sub.textContent = `${d.mode === 'primary' ? 'Primary sale (after discount)' : 'Secondary sale'} · ${d.periodLabel || ''}${prod.code ? ' · ' + prod.code : ''}`;
+                    document.querySelector('[data-empty="pStates"]').textContent = `No sale of this product in any state for ${d.periodLabel || 'this period'}`;
+                    productStateBars.render(d.states || [], d.prevLabel, true);
+                } catch (e) {
+                    if (seq === pStatesSeq.n) sub.textContent = 'Could not load the state-wise sale, please try again.';
+                }
+            };
+            const productStatePick = makeTrendPicker({
+                prefix: 'pStatesPick', noun: 'product', pickOnly: true, extra: () => pdSrc(),
+                searchUrl: root.dataset.productSearchUrl,
+                onPick: () => loadProductStates(),
             });
             const distributorTrend = makeTrendPicker({
                 prefix: 'dTrend', noun: 'distributor', idParam: 'dealer_code',
@@ -2673,12 +2660,9 @@
                 document.querySelector('[data-pd-src-qty]').textContent = isPrimary ? 'Total billed quantity (Nos)' : 'Total ordered quantity (Nos)';
                 // segment / type trend exists only on the Primary Product tab; default = top segment
                 document.getElementById('segTrendCard').style.display = isPrimary ? '' : 'none';
-                if (modeChanged) { ppsState.reset(); productStateTrend.reset(); }
-                const ppsIcon = document.querySelector('#ppsTrendCard .ef-chicon');
-                ppsIcon.style.background = isPrimary ? '#fff7ed' : '#ecfeff';
-                ppsIcon.style.color = isPrimary ? '#ea580c' : '#0891b2';
-                if (!productStateTrend.current()) document.getElementById('ppsTrendSub').textContent = `Pick a product and a state to see its ${isPrimary ? 'primary' : 'secondary'} sale trend`;
-                ppsDefaults(((data.charts || {}).topProducts || [])[0]);
+                // product x state bars: product ids differ per source, so a mode switch starts afresh with the top product
+                if (modeChanged) productStatePick.reset();
+                productStatePick.refresh(((data.charts || {}).topProducts || [])[0] || null);
                 if (isPrimary) {
                     const topSeg = (data.charts.segmentWiseSales || []).find(r => r.label !== 'Unassigned' && Number(r.value) > 0);
                     segmentTrend.refresh(topSeg ? { id: 'segment:' + topSeg.label, label: topSeg.label, code: 'Segment' } : null);
