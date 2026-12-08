@@ -588,6 +588,44 @@
         .ef-kcard .ef-mini { height: 7px; margin-top: auto; }
         .ef-kcard .ef-ksub + .ef-mini { margin-top: 14px; }
         @media (max-width: 640px) { .ef-kcard { min-height: 0; } .ef-kcard .ef-kval { font-size: 28px; } }
+
+        /* ===================== Chart cards v3 ===================== */
+        .ef-chart { padding: 18px 20px 18px; display: flex; flex-direction: column; }
+        .ef-chtitle { margin: -2px 0 16px; padding-bottom: 14px; border-bottom: 1px dashed #e6eaf2; font-size: 13.5px; font-weight: 700; gap: 8px; }
+        .ef-chtitle > .ef-tleft { min-width: 0; }
+        .ef-chtitle small { font-size: 10.5px; margin-top: 3px; }
+        .ef-chicon { width: 36px; height: 36px; border-radius: 11px; font-size: 17px; margin-right: 11px; box-shadow: inset 0 0 0 1px rgba(15,23,42,.05), 0 6px 14px -8px rgba(15,23,42,.25); }
+        .ef-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; font-size: 10px; border-radius: 20px; white-space: nowrap; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent); }
+        .ef-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .7; }
+        .ef-legend { gap: 6px; margin-bottom: 12px; }
+        .ef-legend .ef-legitem { padding: 4px 10px 4px 8px; border-radius: 20px; background: #f8fafc; border: 1px solid #edf1f7; font-size: 10.5px; color: var(--txt2); transition: background .2s, border-color .2s; }
+        .ef-legend .ef-legitem:hover { background: #fff; border-color: var(--border2); }
+        .ef-legsq { width: 9px; height: 9px; border-radius: 3px; }
+        .ef-legend .ef-legitem[data-ev-scrollhint] { background: transparent; border-color: transparent; }
+        .ef-canvas { height: 220px; }
+        .ef-canvas.tall { height: 340px; }
+        .ef-chart > .ef-canvas:last-child, .ef-chart > .ef-canvas.tall { margin-top: auto; }
+        .ef-empty { min-height: 160px; flex-direction: column; gap: 8px; border-radius: 14px; border: 1.5px dashed #dbe3ef; background: repeating-linear-gradient(135deg, #f8fafc 0 10px, #f4f7fb 10px 20px); color: var(--txt3); }
+        .ef-empty::before { content: ''; width: 40px; height: 40px; border-radius: 12px; box-shadow: 0 8px 16px -10px rgba(15,23,42,.35), inset 0 0 0 1px #e6eaf2;
+            background: linear-gradient(#cbd5e1, #cbd5e1) 10px 24px / 5px 8px no-repeat, linear-gradient(#94a3b8, #94a3b8) 18px 16px / 5px 16px no-repeat, linear-gradient(#cbd5e1, #cbd5e1) 26px 20px / 5px 12px no-repeat, #fff; }
+        /* stacked cards next to a long list grow to fill the row, chart takes the spare height */
+        .ef-stack { display: flex; flex-direction: column; gap: 14px; }
+        .ef-stack > .ef-card { flex: 1 1 0; }
+        .ef-g2 { gap: 14px; margin-bottom: 14px; }
+        /* leaderboard rows */
+        .ef-lb { gap: 6px; }
+        .ef-lbrow { padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; transition: background .25s, border-color .25s, box-shadow .25s; }
+        .ef-lbrow:hover { background: #fff; border-color: #e6eaf2; box-shadow: 0 10px 22px -16px rgba(15,23,42,.35); }
+        .ef-rank { width: 30px; height: 30px; border-radius: 10px; font-size: 12px; box-shadow: inset 0 0 0 1px rgba(15,23,42,.06); }
+        .ef-rank.r1, .ef-rank.r2, .ef-rank.r3 { box-shadow: 0 6px 12px -6px rgba(15,23,42,.4); }
+        .ef-lbname { font-size: 12.5px; }
+        .ef-lbval { font-size: 12.5px; }
+        .ef-lbtrack { height: 6px; }
+        .ef-stchips { margin: -2px 0 12px; }
+        /* KPI money values must not wrap inside the small target boxes */
+        .ef-target-val { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ef-chip { padding: 5px 11px; border-radius: 7px; font-size: 10.5px; }
+        .ef-sortbar { padding: 3px; border-radius: 10px; background: #f1f5f9; box-shadow: inset 0 0 0 1px #e9eef5; }
     </style>
 
     <div class="ef-dashboard" data-secondary-url="{{ route('dashboard.secondary-sales') }}" data-product-url="{{ route('dashboard.products') }}" data-primary-products-url="{{ route('dashboard.primary-products') }}" data-dist-search-url="{{ route('dashboard.distributors.search') }}" data-seg-search-url="{{ route('dashboard.segments.search') }}" data-seg-trend-url="{{ route('dashboard.segments.trend') }}" data-dist-trend-url="{{ route('dashboard.distributors.trend') }}" data-product-search-url="{{ route('dashboard.products.search') }}" data-primary-url="{{ route('dashboard.primary-sales') }}" data-employees-url="{{ route('dashboard.employees') }}" data-emp-visits-url="{{ route('dashboard.employee-visits') }}" data-emp-search-url="{{ route('dashboard.employees.search') }}" data-emp-trend-url="{{ route('dashboard.employees.trend') }}">
@@ -740,13 +778,13 @@
                         <div class="ef-lb" id="sTop"></div>
                     </div>
                     <div class="ef-stack">
-                        <div class="ef-card ef-chart ef-reveal" style="--d:.12s">
+                        <div class="ef-card ef-chart ef-tcard ef-reveal" style="--d:.12s">
                             <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon"><i class="ti ti-target"></i></span><span>Sales vs target<small>Month-wise achievement against target</small></span></span><span class="ef-badge" data-badge></span></div>
                             <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(#3b82f6,#1d4ed8);"></span>Achievement</span><span class="ef-legitem"><span class="ef-legsq" style="background:#e2e8f0;border:1px solid #cbd5e1;"></span>Target</span></div>
                             <div class="ef-empty" data-empty="sTarget">No sales or target found for this period</div>
                             <div class="ef-canvas"><canvas id="sTarget"></canvas></div>
                         </div>
-                        <div class="ef-card ef-chart ef-reveal" style="--d:.19s">
+                        <div class="ef-card ef-chart ef-tcard ef-reveal" style="--d:.19s">
                             <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon" style="background:#ecfeff;color:#0891b2;"><i class="ti ti-chart-line"></i></span><span>Total sales trend<small>Secondary order value over the period</small></span></span><span class="ef-badge" data-badge></span></div>
                             <div class="ef-empty" data-empty="sTrend">No sales trend found for this period</div>
                             <div class="ef-canvas"><canvas id="sTrend"></canvas></div>
@@ -1291,23 +1329,23 @@
                         scales: {
                             [categoryAxis]: {
                                 ticks: Object.assign({
-                                    font: { size: 9, family: 'Inter' },
+                                    font: { size: 9, family: 'Inter, sans-serif' },
                                     color: '#94a3b8',
                                     autoSkip: false,
                                     maxRotation: 0,
                                     minRotation: 0
                                 }, categoryTicks),
                                 grid: { display: false },
-                                border: { display: false }
+                                border: { display: false, dash: [3, 4] }
                             },
                             [valueAxis]: {
                                 ticks: {
-                                    font: { size: 9, family: 'Inter' },
+                                    font: { size: 9, family: 'Inter, sans-serif' },
                                     color: '#94a3b8',
                                     callback: value => scaledMoney(value, unit)
                                 },
-                                grid: { color: 'rgba(0,0,0,.04)' },
-                                border: { display: false }
+                                grid: { color: '#e9eef5' },
+                                border: { display: false, dash: [3, 4] }
                             }
                         }
                     }
@@ -1355,6 +1393,48 @@
                 caretSize: 6, boxPadding: 4, usePointStyle: true, borderColor: 'rgba(147,197,253,.25)', borderWidth: 1
             });
             const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            Chart.defaults.font.size = 10.5;
+            Object.assign(Chart.defaults.plugins.tooltip, {
+                backgroundColor: 'rgba(11,19,36,.96)', padding: { x: 13, y: 11 }, cornerRadius: 12, caretSize: 7, caretPadding: 8,
+                titleMarginBottom: 7, bodySpacing: 5, boxWidth: 9, boxHeight: 9, boxPadding: 5, borderColor: 'rgba(96,165,250,.3)',
+                titleFont: { size: 12, weight: '700' }, bodyFont: { size: 11.5, weight: '500' }
+            });
+            Object.assign(Chart.defaults.elements.point, { hoverRadius: 7, hoverBorderWidth: 3 });
+            Chart.defaults.elements.bar.hoverBorderWidth = 0;
+            // soft column band under hovered bars, dashed crosshair on line charts
+            Chart.register({
+                id: 'efHover',
+                beforeDatasetsDraw(chart) {
+                    const act = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
+                    if (!act.length || chart.config.type !== 'bar') return;
+                    const { ctx, chartArea: a } = chart;
+                    const horizontal = chart.options.indexAxis === 'y';
+                    const scale = horizontal ? chart.scales.y : chart.scales.x;
+                    const n = (chart.data.labels || []).length || 1;
+                    const size = (horizontal ? a.bottom - a.top : a.right - a.left) / n;
+                    const el = act[0].element;
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(59,130,246,.07)';
+                    ctx.beginPath();
+                    const r = 8;
+                    if (horizontal) ctx.roundRect ? ctx.roundRect(a.left, el.y - size / 2 + 2, a.right - a.left, size - 4, r) : ctx.rect(a.left, el.y - size / 2, a.right - a.left, size);
+                    else ctx.roundRect ? ctx.roundRect(el.x - size / 2 + 3, a.top, size - 6, a.bottom - a.top, r) : ctx.rect(el.x - size / 2, a.top, size, a.bottom - a.top);
+                    ctx.fill();
+                    ctx.restore();
+                },
+                afterDatasetsDraw(chart) {
+                    const act = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
+                    if (!act.length || chart.config.type !== 'line') return;
+                    const { ctx, chartArea: a } = chart;
+                    const x = act[0].element.x;
+                    ctx.save();
+                    ctx.setLineDash([4, 4]);
+                    ctx.strokeStyle = 'rgba(100,116,139,.45)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke();
+                    ctx.restore();
+                }
+            });
             const staggered = reduceMotion ? false : {
                 duration: 900, easing: 'easeOutQuart',
                 delay: ctx => (ctx.type === 'data' && ctx.mode === 'default') ? ctx.dataIndex * 55 + ctx.datasetIndex * 140 : 0
@@ -1423,8 +1503,8 @@
                 indexAxis,
                 plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => money(indexAxis === 'y' ? ctx.parsed.x : ctx.parsed.y) } } },
                 scales: {
-                    x: { ticks: { font: { size: 9, family: 'Inter' }, color: '#94a3b8', callback: indexAxis === 'y' ? chartTick : undefined }, grid: { display: indexAxis === 'y', color: 'rgba(0,0,0,.04)' }, border: { display: false } },
-                    y: { ticks: { font: { size: 9, family: 'Inter' }, color: '#94a3b8', callback: indexAxis === 'y' ? undefined : chartTick }, grid: { color: 'rgba(0,0,0,.04)', display: indexAxis !== 'y' }, border: { display: false } }
+                    x: { ticks: { font: { size: 9, family: 'Inter, sans-serif' }, color: '#94a3b8', callback: indexAxis === 'y' ? chartTick : undefined }, grid: { display: indexAxis === 'y', color: 'rgba(0,0,0,.04)' }, border: { display: false, dash: [3, 4] } },
+                    y: { ticks: { font: { size: 9, family: 'Inter, sans-serif' }, color: '#94a3b8', callback: indexAxis === 'y' ? undefined : chartTick }, grid: { color: '#e9eef5', display: indexAxis !== 'y' }, border: { display: false, dash: [3, 4] } }
                 }
             });
             const bar = (id, labels, datasets, opts = {}) => {
@@ -1641,7 +1721,7 @@
                 if (!empty('sRegion', region, ['achievement', 'target'])) bar('sRegion', region.map(r => r.label), [
                     { label: 'Achievement', data: region.map(r => lakh(r.achievement)), backgroundColor: grad('#86efac', '#16a34a', true), borderRadius: 6, borderSkipped: false, maxBarThickness: 14, categoryPercentage: .75, barPercentage: .9 },
                     { label: 'Target', data: region.map(r => lakh(r.target)), backgroundColor: '#e2e8f0', hoverBackgroundColor: '#cbd5e1', borderRadius: 6, borderSkipped: false, maxBarThickness: 14, categoryPercentage: .75, barPercentage: .9 }
-                ], Object.assign(withPad(scaledChartOptions('L', 'y', { font: { size: 10, weight: '600', family: 'Inter' }, color: '#475569' }), { right: 44 }), {
+                ], Object.assign(withPad(scaledChartOptions('L', 'y', { font: { size: 10, weight: '600', family: 'Inter, sans-serif' }, color: '#475569' }), { right: 44 }), {
                     plugins: [endLabels(i => {
                         const r = region[i];
                         if (!r) return '';
@@ -1708,7 +1788,7 @@
                 const sc = moneyScale(Math.max(...rows.map(r => Number(r.value || 0)), 0));
                 const scaled = v => Number((Number(v || 0) / sc.div).toFixed(2));
                 const fmt = r => byQty ? compact(r.qty) + ' units' : scaledMoney(scaled(r.value), sc.unit);
-                const cfg = withPad(scaledChartOptions(sc.unit, 'y', { font: { size: 10, weight: '600', family: 'Inter' }, color: '#475569' }), { right: 70 });
+                const cfg = withPad(scaledChartOptions(sc.unit, 'y', { font: { size: 10, weight: '600', family: 'Inter, sans-serif' }, color: '#475569' }), { right: 70 });
                 if (byQty) cfg.options.scales.x.ticks.callback = v => compact(v);
                 cfg.options.plugins.tooltip.callbacks = {
                     title: items => rows[items[0]?.dataIndex]?.label || '',
@@ -1936,7 +2016,7 @@
                     const scaled = v => Number((Number(v || 0) / sc.div).toFixed(2));
                     const opts = scaledChartOptions(sc.unit, 'x');
                     opts.options.interaction = { mode: 'index', intersect: false };
-                    if (series.length > 1) opts.options.plugins.legend = { display: true, position: 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 10, family: 'Inter' } } };
+                    if (series.length > 1) opts.options.plugins.legend = { display: true, position: 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 10, family: 'Inter, sans-serif' } } };
                     opts.options.plugins.tooltip.callbacks = {
                         title: items => items[0]?.label || '',
                         label: ctx => ' ' + ctx.dataset.label + ': ' + scaledMoney(ctx.parsed.y, sc.unit),
@@ -2258,7 +2338,7 @@
                 };
 
                 if (!trendMode) {
-                    const cfg = withPad(scaledChartOptions(sc.unit, 'y', { font: { size: 10, weight: '600', family: 'Inter' }, color: '#475569' }), { right: 92 });
+                    const cfg = withPad(scaledChartOptions(sc.unit, 'y', { font: { size: 10, weight: '600', family: 'Inter, sans-serif' }, color: '#475569' }), { right: 92 });
                     cfg.options.plugins.tooltip.callbacks = {
                         title: items => rows[items[0]?.dataIndex]?.label || '',
                         label: ctx => ` Value: ${money(rows[ctx.dataIndex]?.value)}`,
@@ -2401,7 +2481,7 @@
                 if (!empty('prRegion', region, ['achievement', 'target'])) bar('prRegion', region.map(r => r.label), [
                     { label: 'Achievement', data: region.map(r => lakh(r.achievement)), backgroundColor: grad('#93c5fd', '#2563eb', true), borderRadius: 6, borderSkipped: false, maxBarThickness: 14, categoryPercentage: .75, barPercentage: .9 },
                     { label: 'Target', data: region.map(r => lakh(r.target)), backgroundColor: '#e2e8f0', hoverBackgroundColor: '#cbd5e1', borderRadius: 6, borderSkipped: false, maxBarThickness: 14, categoryPercentage: .75, barPercentage: .9 }
-                ], Object.assign(withPad(scaledChartOptions('L', 'y', { font: { size: 10, weight: '600', family: 'Inter' }, color: '#475569' }), { right: 44 }), {
+                ], Object.assign(withPad(scaledChartOptions('L', 'y', { font: { size: 10, weight: '600', family: 'Inter, sans-serif' }, color: '#475569' }), { right: 44 }), {
                     plugins: [endLabels(i => {
                         const r = region[i];
                         if (!r) return '';
@@ -2453,8 +2533,8 @@
                             }
                         },
                         scales: {
-                            x: { ticks: { font: { size: 9, family: 'Inter', weight: '600' }, color: '#64748b', autoSkip: false, maxRotation: 45, minRotation: 45 }, grid: { display: false }, border: { display: false } },
-                            y: { ticks: { font: { size: 9, family: 'Inter' }, color: '#94a3b8', callback: value => scaledMoney(value, 'L') }, grid: { color: 'rgba(0,0,0,.04)' }, border: { display: false } }
+                            x: { ticks: { font: { size: 9, family: 'Inter', weight: '600' }, color: '#64748b', autoSkip: false, maxRotation: 45, minRotation: 45 }, grid: { display: false }, border: { display: false, dash: [3, 4] } },
+                            y: { ticks: { font: { size: 9, family: 'Inter, sans-serif' }, color: '#94a3b8', callback: value => scaledMoney(value, 'L') }, grid: { color: '#e9eef5' }, border: { display: false, dash: [3, 4] } }
                         }
                     }
                 });
@@ -2494,8 +2574,8 @@
                             } }
                         },
                         scales: {
-                            x: { ticks: { font: { size: 9, family: 'Inter' }, color: '#94a3b8', autoSkip: true, maxTicksLimit: many ? 16 : 31, maxRotation: 0 }, grid: { display: false }, border: { display: false } },
-                            y: { beginAtZero: true, ticks: { font: { size: 9, family: 'Inter' }, color: '#94a3b8', precision: 0, callback: val => compact(val) }, grid: { color: 'rgba(0,0,0,.04)' }, border: { display: false } }
+                            x: { ticks: { font: { size: 9, family: 'Inter, sans-serif' }, color: '#94a3b8', autoSkip: true, maxTicksLimit: many ? 16 : 31, maxRotation: 0 }, grid: { display: false }, border: { display: false, dash: [3, 4] } },
+                            y: { beginAtZero: true, ticks: { font: { size: 9, family: 'Inter, sans-serif' }, color: '#94a3b8', precision: 0, callback: val => compact(val) }, grid: { color: '#e9eef5' }, border: { display: false, dash: [3, 4] } }
                         }
                     }
                 });
@@ -2584,8 +2664,8 @@
                             } }
                         },
                         scales: {
-                            x: { ticks: { font: { size: 9, family: 'Inter', weight: '600' }, color: '#64748b', autoSkip: false, maxRotation: 0 }, grid: { display: false }, border: { display: false } },
-                            y: { beginAtZero: true, ticks: { font: { size: 9, family: 'Inter' }, color: '#94a3b8', precision: 0, callback: val => compact(val) }, grid: { color: 'rgba(0,0,0,.04)' }, border: { display: false } }
+                            x: { ticks: { font: { size: 9, family: 'Inter', weight: '600' }, color: '#64748b', autoSkip: false, maxRotation: 0 }, grid: { display: false }, border: { display: false, dash: [3, 4] } },
+                            y: { beginAtZero: true, ticks: { font: { size: 9, family: 'Inter, sans-serif' }, color: '#94a3b8', precision: 0, callback: val => compact(val) }, grid: { color: '#e9eef5' }, border: { display: false, dash: [3, 4] } }
                         }
                     }
                 });
