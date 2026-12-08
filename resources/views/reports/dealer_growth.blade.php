@@ -1,132 +1,121 @@
 <x-app-layout>
+  <style>
+    .td-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+    .td-filters .td-f{flex:1 1 170px;min-width:150px}
+    .td-filters label{font-size:13px;color:#6b7385;margin:0 0 4px;display:block}
+    .td-filters .form-control{height:38px;border:1px solid #e1e5ee;border-radius:8px;padding:0 10px;background:#fff}
+    .td-filters .select2-container{width:100% !important}
+    .td-sum{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+    .td-tile{flex:1 1 160px;border:1px solid #e7eaf0;border-radius:12px;padding:10px 14px;background:#fff}
+    .td-tile span{display:block;font-size:12px;color:#6b7385;text-transform:uppercase;letter-spacing:.04em}
+    .td-tile b{display:block;font-size:19px;font-weight:600;color:#1d2433;margin-top:3px}
+    .td-tile small{font-size:12px;color:#6b7385}
+    .td-tile.hl{border-color:#b9c7e2;background:#f3f6fc}
+    #distributorGrowth td.num, #distributorGrowth th.num{text-align:right}
+    .dg-up{color:#15803d;font-weight:600}.dg-down{color:#dc2626;font-weight:600}.dg-na{color:#94a3b8}
+    .dg-tag{display:inline-block;padding:2px 9px;border-radius:12px;font-size:11.5px;font-weight:600}
+    .dg-tag.Growth{background:#dcfce7;color:#15803d}.dg-tag.De-growth{background:#fee2e2;color:#b91c1c}
+    .dg-tag.New{background:#dbeafe;color:#1d4ed8}.dg-tag.Inactive{background:#f1f5f9;color:#475569}.dg-tag.Flat{background:#fef3c7;color:#92400e}
+  </style>
   <div class="row">
     <div class="col-md-12">
       <div class="card">
         <div class="card-header card-header-icon card-header-theme">
-          <div class="card-icon">
-            <i class="material-icons">perm_identity</i>
-          </div>
-          <h4 class="card-title">Distributor Growth List
-            <span class="">
-              <div class="btn-group header-frm-btn">
-                @if(auth()->user()->can(['dealer_growth_download']))
-                <form method="POST" action="{{url('dealer_growth/download')}}">
-                  @csrf
-                  <div class="d-flex flex-wrap flex-row">
-                    <!-- division filter -->
-                    <div class="p-2" style="width:200px;">
-                      <select class="selectpicker" name="division[]" multiple id="ps_division_id" data-style="select-with-transition" title="{!! trans('panel.secondary_dashboard.division') !!}">
-                        <option value="" disabled>{!! trans('panel.secondary_dashboard.division') !!}</option>
-                        @if(@isset($ps_divisions ))
-                        @foreach($ps_divisions as $division)
-                        <option value="{!! $division !!}">{!! $division !!}</option>
-                        @endforeach
-                        @endif
-                      </select>
-                    </div>
-                    <!-- branch filter -->
-                    <div class="p-2" style="width:180px;">
-                      <select class="select2" name="branch_id" id="ps_branch_id" data-style="select-with-transition" title="panel.sales_users.branch">
-                        <option value="" disabled selected>{!! trans('panel.secondary_dashboard.branch') !!}</option>
-                        @if(@isset($ps_branches ))
-                        @foreach($ps_branches as $branch)
-                        <option value="{!! $branch !!}">{!! $branch !!}</option>
-                        @endforeach
-                        @endif
-                      </select>
-                    </div>
-                    <!-- financial year filter -->
-                    <div class="p-2" style="width:200px;">
-                      <select class="select2" name="financial_year" id="ps_financial_year" required data-style="select-with-transition" title="Year">
-                        <option value="" disabled selected>{!! trans('panel.secondary_dashboard.year') !!}</option>
-                        @foreach($years as $year)
-                        @php
-                        $startYear = $year - 1;
-                        $endYear = $year;
-                        @endphp
-                        <option value="{!!$startYear!!}-{!!$endYear!!}">{!! $startYear!!} - {!! $endYear !!}</option>
-                        @endforeach
-                      </select>
-                    </div>
-                    <!-- month filter-->
-                    <div class="p-2" style="width:200px;">
-                      <select class="selectpicker" multiple name="month[]" id="ps_month" disabled data-style="select-with-transition" title="Month">
-                        <option value="">{!! trans('panel.secondary_dashboard.month') !!}</option>
-                        @for ($month = 1; $month <= 12; $month++) <option value="{!! date('M', mktime(0, 0, 0, $month, 1)) !!}">{!! date('M', mktime(0, 0, 0, $month, 1)) !!}</option>
-                          @endfor
-                      </select>
-                    </div>
-                    <!-- Growth filter-->
-                    <div class="p-2" style="width:200px;">
-                      <select class="selectpicker" name="remark" id="remark" data-style="select-with-transition" title="Remark">
-                        <option value="">Please Select</option>
-                        <option value="1">INACTIVE DEALER</option>
-                        <option value="2">LY -NO SALE</option>
-                        <option value="3">DE-GROWTH</option>
-                        <option value="4">GROWTH DEALER</option>
-                      </select>
-                    </div>
-                    <!-- dealer/distributors filter -->
-                    <div class="p-2" style="width:200px;">
-                      <select class="select2" name="dealer" id="ps_dealer_id" data-style="select-with-transition" title="{!! trans('panel.sales_users.user_name') !!}">
-                        <option value="" selected>{!! trans('panel.secondary_dashboard.dealers_and_distibutors') !!}</option>
-                        @if(@isset($ps_dealers ))
-                        @foreach($ps_dealers as $dealer)
-                        <option value="{!! $dealer !!}">{!! $dealer !!}</option>
-                        @endforeach
-                        @endif
-                      </select>
-                    </div>
-                    <!-- sales persons filter -->
-                    <div class="p-2" style="width:200px;">
-                      <select class="select2" name="sales_person" id="ps_executive_id" data-style="select-with-transition" title="{!! trans('panel.sales_users.user_name') !!}">
-                        <option value="" selected>{!! trans('panel.secondary_dashboard.sales_person') !!}</option>
-                        @if(@isset($ps_sales_persons ))
-                        @foreach($ps_sales_persons as $sales_person)
-                        <option value="{!! $sales_person !!}">{!! $sales_person !!}</option>
-                        @endforeach
-                        @endif
-                      </select>
-                    </div>
-                    <div class="p-2" style="width:200px;">
-                      <button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} Primary Sales">
-                        <i class="material-icons">cloud_download</i>
-                        <div class="ripple-container"></div>
-                      </button>
-                    </div>
-                  </div>
-                </form>
-                @endif
-              </div>
-            </span>
-          </h4>
+          <div class="card-icon"><i class="material-icons">trending_up</i></div>
+          <h4 class="card-title">Distributor Growth List</h4>
         </div>
         <div class="card-body">
           @if(count($errors) > 0)
           <div class="alert alert-danger">
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-              <i class="material-icons">close</i>
-            </button>
-            <span>
-              @foreach($errors->all() as $error)
-              <li>{{$error}}</li>
-              @endforeach
-            </span>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close"><i class="material-icons">close</i></button>
+            <span>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</span>
           </div>
           @endif
-          
+
+          <p style="font-size:12.5px;color:#6b7385;margin:-4px 0 14px">SAP primary sale (value after discount, in lakh) of each distributor for the chosen months this year (CYTD) against the same months last year (LYTD). The running month is compared up to the same day last year.</p>
+
+          <form method="POST" action="{{ url('dealer_growth/download') }}" id="dgForm">
+            @csrf
+            <div class="td-filters">
+              <div class="td-f"><label for="dg_fy">Financial year</label>
+                <select class="form-control" name="financial_year" id="dg_fy">
+                  @foreach($financialYears as $value => $label)
+                  <option value="{{ $value }}" {{ (int) $value === $currentFy ? 'selected' : '' }}>{{ $label }}{{ (int) $value === $currentFy ? ' (current)' : '' }}</option>
+                  @endforeach
+                </select>
+              </div>
+              <div class="td-f"><label for="dg_month">Month</label>
+                <select class="selectpicker" multiple name="month[]" id="dg_month" data-style="select-with-transition" title="All months" data-width="100%">
+                  @foreach(['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'] as $m)
+                  <option value="{{ $m }}">{{ $m }}</option>
+                  @endforeach
+                </select>
+              </div>
+              <div class="td-f"><label for="dg_remark">Remark</label>
+                <select class="form-control" name="remark" id="dg_remark">
+                  <option value="">All</option>
+                  @foreach($remarks as $value => $label)
+                  <option value="{{ $value }}">{{ $label }}</option>
+                  @endforeach
+                </select>
+              </div>
+              <div class="td-f" style="flex-grow:2"><label for="dg_dealer">Distributor</label>
+                <select class="select2" name="dealer_id" id="dg_dealer">
+                  <option value="">All distributors</option>
+                  @foreach($distributors as $d)
+                  <option value="{{ $d->code }}">{{ $d->name }} ({{ $d->code }})</option>
+                  @endforeach
+                </select>
+              </div>
+              <div class="td-f"><label for="dg_exec">Sales person</label>
+                <select class="select2" name="executive_id" id="dg_exec">
+                  <option value="">All sales persons</option>
+                  @foreach($salesPersons as $sp)
+                  <option value="{{ $sp->user_id }}">{{ $sp->name }}</option>
+                  @endforeach
+                </select>
+              </div>
+              <div class="td-f"><label for="dg_sort">Sort by</label>
+                <select class="form-control" name="sort" id="dg_sort">
+                  <option value="">Growth % (high to low)</option>
+                  <option value="growth_value">Growth value (high to low)</option>
+                  <option value="degrowth">Biggest drop first</option>
+                  <option value="cy">CYTD sale (high to low)</option>
+                </select>
+              </div>
+              <div>
+                <button type="button" id="dg_reset" class="btn btn-sm btn-outline-secondary" style="height:38px;margin:0">Reset</button>
+                @if(auth()->user()->can(['dealer_growth_download']))
+                <button type="submit" class="btn btn-sm btn-theme" style="height:38px;margin:0" title="Download Distributor Growth (month-wise LY vs CY)"><i class="material-icons" style="font-size:18px;vertical-align:middle">cloud_download</i> Export</button>
+                @endif
+              </div>
+            </div>
+          </form>
+
+          <div class="td-sum">
+            <div class="td-tile"><span>Period</span><b id="dgPeriod" style="font-size:15px">-</b></div>
+            <div class="td-tile"><span>LYTD (L)</span><b id="dgLy">-</b></div>
+            <div class="td-tile hl"><span>CYTD (L)</span><b id="dgCy">-</b></div>
+            <div class="td-tile"><span>Growth</span><b id="dgGrowth">-</b></div>
+            <div class="td-tile"><span>Distributors</span><b id="dgCount">-</b><small id="dgSplit"></small></div>
+          </div>
+
           <div class="table-responsive">
-            <table id="getprimarysales" class="table table-striped- table-bordered table-hover table-checkable no-wrap">
-              <thead class=" text-primary">
-                <th>Dealer Name</th>
+            <table id="distributorGrowth" class="table table-striped- table-bordered table-hover table-checkable no-wrap" style="width:100%">
+              <thead class="text-primary">
+                <th>No</th>
+                <th>Distributor Code</th>
+                <th>Distributor Name</th>
                 <th>City</th>
-                <th>Final Branch Name</th>
-                <th>LYTD</th>
-                <th>CYTD</th>
-                <th>Growth</th>
+                <th>State</th>
+                <th>Sales Person</th>
+                <th class="num">LYTD (L)</th>
+                <th class="num">CYTD (L)</th>
+                <th class="num">Growth (L)</th>
+                <th class="num">Growth %</th>
+                <th>Remark</th>
               </thead>
-              <tbody>
-              </tbody>
+              <tbody></tbody>
             </table>
           </div>
         </div>
@@ -136,112 +125,61 @@
 
   <script type="text/javascript">
     $(function() {
-      $.ajaxSetup({
-        headers: {
-          'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-        }
-      });
-      var table = $('#getprimarysales').DataTable({
+      $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') } });
+      var lakh = function(v) { return Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      var signed = function(v, suffix) {
+        if (v === null || v === undefined || v === '') return '<span class="dg-na">-</span>';
+        var n = Number(v);
+        return '<span class="' + (n > 0 ? 'dg-up' : n < 0 ? 'dg-down' : '') + '">' + (n > 0 ? '+' : '') + (suffix === '%' ? n.toFixed(2) + '%' : lakh(n)) + '</span>';
+      };
+
+      var table = $('#distributorGrowth').DataTable({
         processing: true,
         serverSide: true,
-        columnDefs: [{
-          className: 'control',
-          orderable: false,
-          targets: -1
-        }],
-        "order": [
-          [0, 'desc']
-        ],
-        "retrieve": true,
+        ordering: false,
         ajax: {
           url: "{{ route('dealer_growth.list') }}",
           data: function(d) {
-            d.executive_id = $('#ps_executive_id').val(),
-              d.division_id = $('#ps_division_id').val(),
-              d.branch_id = $('#ps_branch_id').val(),
-              d.financial_year = $('#ps_financial_year').val(),
-              d.month = $('#ps_month').val(),
-              d.retailer_id = $('#ps_retailer_id').val(),
-              d.dealer_id = $('#ps_dealer_id').val(),
-              d.product_model = $('#ps_product_model').val(),
-              d.remark = $('#remark').val(),
-              d.new_group = $('#ps_new_group').val(),
-              d.search = $('input[type="search"]').val()
+            d.financial_year = $('#dg_fy').val();
+            d.month = $('#dg_month').val();
+            d.remark = $('#dg_remark').val();
+            d.dealer_id = $('#dg_dealer').val();
+            d.executive_id = $('#dg_exec').val();
+            d.sort = $('#dg_sort').val();
           }
         },
         columns: [
-          {
-            data: 'dealer',
-            name: 'dealer',
-            orderable: false,
-            "defaultContent": ''
-          },
-          {
-            data: 'city',
-            name: 'city',
-            orderable: false,
-            searchable: false,
-            "defaultContent": ''
-          },
-          {
-            data: 'final_branch',
-            name: 'final_branch',
-            orderable: false,
-            "defaultContent": 'final branch'
-          },
-          {
-            data: 'ly_total_net_amounts',
-            name: 'ly_total_net_amounts',
-            orderable: false,
-            searchable: false,
-            "defaultContent": ''
-          },
-          {
-            data: 'cy_total_net_amounts',
-            name: 'cy_total_net_amounts',
-            orderable: false,
-            searchable: false,
-            "defaultContent": ''
-          },
-          {
-            data: 'growth',
-            name: 'growth',
-            orderable: false,
-            searchable: false,
-            "defaultContent": ''
-          }
+          { data: 'DT_RowIndex' },
+          { data: 'dealer_code', defaultContent: '' },
+          { data: 'dealer', defaultContent: '' },
+          { data: 'city', defaultContent: '' },
+          { data: 'state', defaultContent: '' },
+          { data: 'sales_person', defaultContent: '-' },
+          { data: 'ly_total_net_amounts', className: 'num', render: function(v) { return lakh(v); } },
+          { data: 'cy_total_net_amounts', className: 'num', render: function(v) { return lakh(v); } },
+          { data: 'growth_value', className: 'num', render: function(v) { return signed(v); } },
+          { data: 'growth', className: 'num', render: function(v) { return signed(v, '%'); } },
+          { data: 'remark', render: function(v) { return '<span class="dg-tag ' + v + '">' + v + '</span>'; } }
         ]
       });
-      $('#ps_executive_id').change(function() {
-        table.draw();
+
+      table.on('xhr', function(e, settings, json) {
+        var s = (json || {}).summary;
+        if (!s) return;
+        $('#dgPeriod').text(s.period);
+        $('#dgLy').text(lakh(s.ly));
+        $('#dgCy').text(lakh(s.cy));
+        $('#dgGrowth').html(signed(s.growth_pct, '%'));
+        $('#dgCount').text(Number(s.distributors).toLocaleString('en-IN'));
+        $('#dgSplit').text(s.growing + ' growing · ' + s.declining + ' declining');
       });
-      $('#remark').change(function() {
-        table.draw();
-      });
-      $('#ps_division_id').change(function() {
-        table.draw();
-      });
-      $('#ps_branch_id').change(function() {
-        table.draw();
-      });
-      $('#ps_financial_year').change(function() {
-        $('#ps_month').prop('disabled', false);
-        $('#ps_month').selectpicker('refresh');
-        table.draw();
-      });
-      $('#ps_retailer_id').change(function() {
-        table.draw();
-      });
-      $('#ps_dealer_id').change(function() {
-        table.draw();
-      });
-      $('#ps_product_model').change(function() {
-        table.draw();
-      });
-      $('#ps_new_group').change(function() {
-        table.draw();
-      });
-      $('#ps_month').change(function() {
+
+      $('#dg_fy, #dg_month, #dg_remark, #dg_dealer, #dg_exec, #dg_sort').on('change', function() { table.draw(); });
+      $('#dg_reset').on('click', function() {
+        $('#dg_fy').val($('#dg_fy option[selected]').val() || $('#dg_fy option:first').val());
+        $('#dg_remark, #dg_sort').val('');
+        $('#dg_month').selectpicker('deselectAll');
+        $('#dg_dealer, #dg_exec').val('').trigger('change.select2');
         table.draw();
       });
     });

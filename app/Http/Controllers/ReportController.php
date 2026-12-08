@@ -3750,269 +3750,55 @@ class ReportController extends Controller
 
         return Excel::download(new TopDealerExport($request), 'top_distributors_' . str_replace([' ', '-'], ['_', '_'], $fyLabel) . '.xlsx');
     }
+    /** Distributor Growth report on SAP primary sales: same months this year vs last year (see DealerGrowthExport). */
     public function dealer_growth(Request $request)
     {
-        $currentYear = Carbon::now()->year;
-        $years = range($currentYear - 1, $currentYear + 1);
-        $currentDate = Carbon::now();
+        // same filter lists as the Top Distributor report
+        $data = $this->top_dealer($request)->getData();
+        $data['remarks'] = DealerGrowthExport::REMARKS;
 
-        // Fetch distinct values in a single query
-        $primarySales = PrimarySales::select([
-            'final_branch',
-            'division',
-            'month',
-            'dealer',
-            'model_name',
-            'new_group',
-            'sales_person'
-        ])
-            ->distinct()
-            ->get();
-
-        // Extract unique values
-        $ps_branches = $primarySales->pluck('final_branch')->unique();
-        $ps_divisions = $primarySales->pluck('division')->unique();
-        $ps_months = $primarySales->pluck('month')->unique();
-        $ps_dealers = $primarySales->pluck('dealer')->unique();
-        $ps_product_models = $primarySales->pluck('model_name')->unique();
-        $ps_new_group_names = $primarySales->pluck('new_group')->unique();
-        $ps_sales_persons = $primarySales->pluck('sales_person')->unique();
-
-        // Optimized sum queries
-        $totals = PrimarySales::selectRaw('SUM(quantity) as total_qty, SUM(net_amount) as total_sale')
-            ->first();
-
-        $total_qty = $totals->total_qty;
-        $total_sale = $totals->total_sale;
-
-        // Fetch users efficiently
-        $users = User::whereDoesntHave('roles', function ($query) {
-            $query->whereIn('id', config('constants.customer_roles'));
-        })
-            ->where('active', 'Y')
-            ->orderBy('name', 'asc')
-            ->get();
-
-        // Last three months
-        $months = [
-            $currentDate->copy()->subMonthsNoOverflow(3)->format('M'),
-            $currentDate->copy()->subMonthsNoOverflow(2)->format('M'),
-            $currentDate->copy()->subMonthsNoOverflow(1)->format('M'),
-        ];
-
-        return view('reports.dealer_growth', compact(
-            'years',
-            'users',
-            'ps_branches',
-            'ps_divisions',
-            'ps_months',
-            'ps_dealers',
-            'ps_product_models',
-            'ps_new_group_names',
-            'ps_sales_persons',
-            'total_qty',
-            'total_sale',
-            'months'
-        ));
+        return view('reports.dealer_growth', $data);
     }
-
 
     public function dealer_growth_list(Request $request)
     {
-        DB::statement("SET SESSION group_concat_max_len = 1000000");
-
-        $query = PrimarySales::select(
-            'dealer',
-            'customer_id',
-            'final_branch',
-            'city',
-            DB::raw('SUM(net_amount) as total_net_amounts'),
-            DB::raw('0 as last_year_net_amounts')
-        );
-
-        // Determine the financial year date range
-        if ($request->month && is_array($request->month) && count($request->month) > 0 && $request->financial_year && !empty($request->financial_year)) {
-            $f_year_array = explode('-', $request->financial_year);
-
-            // Determine if months are in Jan-Mar and set the correct year
-            $isJanToMar = in_array('Jan', $request->month) || in_array('Feb', $request->month) || in_array('Mar', $request->month);
-            $currentYear = $isJanToMar ? $f_year_array[1] : $f_year_array[0];
-
-            // Get the first and last months from the array
-            $firstMonth = $request->month[0];
-            $lastMonth = $request->month[count($request->month) - 1];
-
-            // Format the month and create start and end dates
-            $startDate = Carbon::createFromFormat('Y-M', "$currentYear-$firstMonth")->startOfMonth();
-            $endDate = Carbon::createFromFormat('Y-M', "$currentYear-$lastMonth")->endOfMonth();
-
-            // Convert to date strings
-            $financial_year_start = $startDate->toDateString();
-            $financial_year_end = $endDate->toDateString();
-        } elseif ($request->financial_year && $request->financial_year != '' && $request->financial_year != null) {
-            $f_year_array = explode('-', $request->financial_year);
-
-            $financial_year_start = $f_year_array[0] . '-04-01';
-            $financial_year_end = $f_year_array[1] . '-03-31';
-        } else {
-            $currentDate = Carbon::now();
-
-            $currentYear = $currentDate->year;
-            $financialYearStart = Carbon::create($currentYear, 4, 1);
-            $financialYearEnd = Carbon::create($currentYear + 1, 3, 31);
-
-            if ($currentDate->lt($financialYearStart)) {
-                $financialYearStart = Carbon::create($currentYear - 1, 4, 1);
-                $financialYearEnd = Carbon::create($currentYear, 3, 31);
-            }
-
-            $financial_year_start = $financialYearStart->format('Y-m-d');
-            $financial_year_end = $financialYearEnd->format('Y-m-d');
+        $query = DealerGrowthExport::query($request);
+        $search = trim((string) $request->input('search.value', ''));
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $query->where(fn ($q) => $q->where('g.dealer', 'like', $like)->orWhere('g.dealer_code', 'like', $like)->orWhere('g.city', 'like', $like));
         }
 
-        // Adjust financial_year_end if it is greater than today
-        $today = Carbon::today();
-        if (Carbon::parse($financial_year_end)->greaterThan($today)) {
-            $financial_year_end = $today->format('Y-m-d');
-        }
+        $totals = DB::query()->fromSub(DealerGrowthExport::query($request)->reorder(), 't')
+            ->selectRaw('COUNT(*) as distributors, COALESCE(SUM(cy), 0) as cy, COALESCE(SUM(ly), 0) as ly,
+                SUM(CASE WHEN ly > 0 AND cy > ly THEN 1 ELSE 0 END) as growing, SUM(CASE WHEN ly > 0 AND cy < ly THEN 1 ELSE 0 END) as declining')
+            ->first();
+        $months = DealerGrowthExport::periodMonths($request);
+        [, $fyLabel] = TopDealerExport::financialYear($request);
+        $first = reset($months);
+        $last = end($months);
+        $lakh = fn ($v) => number_format(((float) $v) / 100000, 2, '.', '');
 
-        // Calculate last year start and end dates after potentially adjusting financial_year_end
-        $last_year_start = Carbon::parse($financial_year_start)->subYear()->format('Y-m-d');
-        $last_year_end = Carbon::parse($financial_year_end)->subYear()->format('Y-m-d');
-
-        // Filter by financial year
-        $query->whereBetween('invoice_date', [$financial_year_start, $financial_year_end]);
-
-        // Additional filters
-        if ($request->division_id && $request->division_id != '' && count($request->division_id) > 0) {
-            $query->whereIn('division', $request->division_id);
-        }
-
-        $role = Role::find(29);
-        if ($role && auth()->user()->hasRole($role->name)) {
-            $child_customer = ParentDetail::where('parent_id', auth()->user()->customerid)
-                ->pluck('customer_id')
-                ->push(auth()->user()->customerid);
-            $query->whereIn('customer_id', $child_customer);
-        } else {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
-                $userids = getUsersReportingToAuth();
-                $customer_ids = Customers::whereIn('executive_id', $userids)->orWhereIn('created_by', $userids)->pluck('id');
-                $query->whereIn('customer_id', $customer_ids);
-            }
-        }
-
-        if ($request->branch_id && $request->branch_id != '' && $request->branch_id != null) {
-            $query->where('final_branch', $request->branch_id);
-        }
-
-        if ($request->dealer_id && $request->dealer_id != '' && $request->dealer_id != null) {
-            $query->where('dealer', 'like', '%' . $request->dealer_id . '%');
-        }
-
-        if ($request->product_model && $request->product_model != '' && $request->product_model != null) {
-            $query->where('model_name', $request->product_model);
-        }
-
-        if ($request->new_group && $request->new_group != '' && $request->new_group != null) {
-            $query->where('new_group', $request->new_group);
-        }
-
-        if ($request->executive_id && $request->executive_id != '' && $request->executive_id != null) {
-            $query->where('sales_person', $request->executive_id);
-        }
-
-        // Grouping and ordering
-        $query->whereIn('division', ['PUMP', 'MOTOR'])->groupBy('dealer', 'customer_id', 'final_branch', 'city');
-
-        // Execute the primary query
-        $results = $query->get();
-
-        // Calculate the last year's net amounts
-        $lastYearAmounts = PrimarySales::select(
-            'dealer',
-            'customer_id',
-            'final_branch',
-            'city',
-            DB::raw('SUM(net_amount) as last_year_net_amounts')
-        )
-            ->whereBetween('invoice_date', [$last_year_start, $last_year_end])
-            ->groupBy('dealer', 'final_branch', 'customer_id', 'city')
-            ->get();
-        // Merge the results
-        $results = $results->map(function ($item) use ($lastYearAmounts) {
-            $lastYearAmount = $lastYearAmounts->firstWhere(function ($value) use ($item) {
-                return $value->customer_id == $item->customer_id && $value->dealer == $item->dealer;
-                // return $value->dealer == $item->dealer &&
-                //     $value->final_branch == $item->final_branch &&
-                //     $value->city == $item->city;
-            });
-
-            $item->last_year_net_amounts = $lastYearAmount ? $lastYearAmount->last_year_net_amounts : 0;
-
-            $currentYearAchievements = $item->total_net_amounts;
-            $lastYearAchievements = $item->last_year_net_amounts;
-
-            $growthPercent = 0;
-            if ($lastYearAchievements != null) {
-                $growthPercent = (($currentYearAchievements - $lastYearAchievements) / abs($lastYearAchievements)) * 100;
-                $growthPercent = ROUND($growthPercent, 2);
-            } else {
-                if ($lastYearAchievements == null || $lastYearAchievements == 0) {
-                    if (($currentYearAchievements == null || $currentYearAchievements == 0) && ($lastYearAchievements == null || $lastYearAchievements == 0)) {
-                        $growthPercent = 0;
-                    } elseif (($lastYearAchievements == null || $lastYearAchievements == 0) && isset($currentYearAchievements) && ($currentYearAchievements != null && $currentYearAchievements > 0)) {
-                        $growthPercent = 0;
-                    }
-                }
-            }
-
-            $item->growthPercent = $growthPercent;
-            return $item;
-        });
-
-        if ($request->remark && $request->remark != '' && $request->remark != null) {
-            if ($request->remark == '1') {
-                // INACTIVE DEALER
-                $results = $results->filter(function ($item) {
-                    return $item->total_net_amounts == 0;
-                });
-            } elseif ($request->remark == '2') {
-                // LY -NO SALE
-                $results = $results->filter(function ($item) {
-                    return $item->last_year_net_amounts == 0;
-                });
-            } elseif ($request->remark == '3') {
-                // DE-GROWTH
-                $results = $results->filter(function ($item) {
-                    return $item->growthPercent < 0;
-                });
-            } elseif ($request->remark == '4') {
-                // GROWTH DEALER
-                $results = $results->filter(function ($item) {
-                    return $item->growthPercent > 0;
-                });
-            }
-        }
-
-        $results = $results->sortByDesc('growthPercent');
-
-        return Datatables::of($results)
+        return Datatables::of($query)
             ->addIndexColumn()
-            ->addColumn('cy_total_net_amounts', function ($results) {
-                return number_format(($results->total_net_amounts / 100000), 2, '.', '');
-            })
-            ->addColumn('ly_total_net_amounts', function ($results) {
-                if ($results->last_year_net_amounts > 0) {
-                    return number_format(($results->last_year_net_amounts / 100000), 2, '.', '');
-                } else {
-                    return "0";
-                }
-            })
-            ->addColumn('growth', function ($results) {
-                return $results->growthPercent;
-            })
-            ->rawColumns(['cy_total_net_amounts', 'ly_total_net_amounts', 'growth'])
+            ->filter(function () {
+            }, false) // search handled above
+            ->addColumn('ly_total_net_amounts', fn ($row) => $lakh($row->ly))
+            ->addColumn('cy_total_net_amounts', fn ($row) => $lakh($row->cy))
+            ->addColumn('growth_value', fn ($row) => $lakh($row->growth))
+            ->addColumn('growth', fn ($row) => $row->growth_pct === null ? null : round((float) $row->growth_pct, 2))
+            ->addColumn('remark', fn ($row) => DealerGrowthExport::remarkOf($row))
+            ->with([
+                'summary' => [
+                    'period' => $fyLabel . ' · ' . ($first['label'] === $last['label'] ? $first['label'] : $first['label'] . ' - ' . $last['label']) . ' vs last year',
+                    'distributors' => (int) ($totals->distributors ?? 0),
+                    'cy' => $lakh($totals->cy ?? 0),
+                    'ly' => $lakh($totals->ly ?? 0),
+                    'growth_pct' => ((float) ($totals->ly ?? 0)) > 0 ? round((((float) $totals->cy) - ((float) $totals->ly)) / ((float) $totals->ly) * 100, 1) : null,
+                    'growing' => (int) ($totals->growing ?? 0),
+                    'declining' => (int) ($totals->declining ?? 0),
+                ],
+            ])
             ->make(true);
     }
 
@@ -4021,12 +3807,9 @@ class ReportController extends Controller
         abort_if(Gate::denies('dealer_growth_download'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         if (ob_get_contents()) ob_end_clean();
         ob_start();
-        if ($request->financial_year && !empty($request->financial_year)) {
-            $fileName = 'dealer_growth_' . $request->financial_year . '.xlsx';
-        } else {
-            $fileName = 'dealer_growth.xlsx';
-        }
-        return Excel::download(new DealerGrowthExport($request), $fileName);
+        [, $fyLabel] = TopDealerExport::financialYear($request);
+
+        return Excel::download(new DealerGrowthExport($request), 'distributor_growth_' . str_replace([' ', '-'], ['_', '_'], $fyLabel) . '.xlsx');
     }
 
     public function new_dealer_sale(Request $request)
