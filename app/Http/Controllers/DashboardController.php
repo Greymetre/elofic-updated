@@ -2509,6 +2509,7 @@ class DashboardController extends Controller
                 'name' => trim((string) $user->name) !== '' ? $user->name : ('User #' . $user->id),
                 'code' => trim((string) ($user->employee_codes ?? '')),
                 'ALL' => $zero(),
+                'repeats' => [],
             ];
             foreach (array_merge($types, ['OTHER']) as $t) {
                 $rows[$user->id][$t] = $zero();
@@ -2535,6 +2536,32 @@ class DashboardController extends Controller
                     $rows[$r->user_id][$r->ctype][$k] = $v;
                     $rows[$r->user_id]['ALL'][$k] += $v;
                 }
+            }
+        }
+
+        // Customers visited more than once in range (explains visits > unique): name, type, existing or new
+        if ($this->efHasTable('check_in') && !empty($rows)) {
+            $newExpr = 'sc.created_at BETWEEN ? AND ?' . ($this->efHasColumn('secondary_customers', 'created_by') ? ' AND sc.created_by = ci.user_id' : '');
+            $repeats = DB::table('check_in as ci')
+                ->join('secondary_customers as sc', 'sc.id', '=', 'ci.entity_id')
+                ->where('ci.entity_type', 'secondary_customer')
+                ->whereBetween('ci.checkin_date', [$fromdate, $todate])
+                ->whereIn('ci.user_id', array_keys($rows))
+                ->selectRaw("ci.user_id, ci.entity_id, MAX(sc.shop_name) as shop_name, MAX(sc.owner_name) as owner_name, MAX({$typeExpr}) as ctype, COUNT(*) as visits, MAX(CASE WHEN {$newExpr} THEN 1 ELSE 0 END) as is_new", [$fromdate . ' 00:00:00', $todate . ' 23:59:59'])
+                ->groupBy('ci.user_id', 'ci.entity_id')
+                ->havingRaw('COUNT(*) > 1')
+                ->orderByDesc('visits')
+                ->get();
+            foreach ($repeats as $r) {
+                if (!isset($rows[$r->user_id])) {
+                    continue;
+                }
+                $rows[$r->user_id]['repeats'][] = [
+                    'name' => trim((string) ($r->shop_name ?: $r->owner_name)) ?: ('Customer #' . $r->entity_id),
+                    'type' => $r->ctype,
+                    'visits' => (int) $r->visits,
+                    'isNew' => (bool) $r->is_new,
+                ];
             }
         }
 

@@ -2603,7 +2603,13 @@
             const renderEmpVisits = () => {
                 const d = ev.data || {};
                 const zero = { visits: 0, unique: 0, new: 0 };
-                const all = (d.employees || []).map(e => Object.assign({ name: e.name, code: e.code }, e[ev.type] || zero));
+                const typeKeys = ['RETAILER', 'MECHANIC', 'GARAGE', 'WORKSHOP', 'OTHER'];
+                const all = (d.employees || []).map(e => Object.assign({
+                    name: e.name, code: e.code,
+                    // per-type split of this employee's visits (shown when "All" is selected)
+                    byType: ev.type === 'ALL' ? typeKeys.filter(t => e[t] && e[t].visits > 0).map(t => ({ type: t, visits: e[t].visits, unique: e[t].unique })) : [],
+                    repeats: (e.repeats || []).filter(x => ev.type === 'ALL' || x.type === ev.type)
+                }, e[ev.type] || zero));
                 const byName = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base', numeric: true });
                 const sorters = {
                     visits: (a, b) => b.visits - a.visits || b.unique - a.unique || byName(a, b),
@@ -2657,7 +2663,19 @@
                                 afterBody: items => {
                                     const r = active[items[0]?.dataIndex];
                                     if (!r || !r.unique) return '';
-                                    return `${(r.visits / r.unique).toFixed(1)} visits / customer`;
+                                    const typeName = t => t === 'OTHER' ? 'Other' : t.charAt(0) + t.slice(1).toLowerCase();
+                                    const lines = [`${(r.visits / r.unique).toFixed(1)} visits / customer`];
+                                    if (r.byType.length) {
+                                        lines.push('', 'By customer type:');
+                                        r.byType.forEach(b => lines.push(`  ${typeName(b.type)}: ${b.visits} visit${b.visits > 1 ? 's' : ''} · ${b.unique} customer${b.unique > 1 ? 's' : ''}`));
+                                    }
+                                    if (r.repeats.length) {
+                                        const extra = r.visits - r.unique;
+                                        lines.push('', `Repeat visits (${extra}):`);
+                                        r.repeats.slice(0, 5).forEach(x => lines.push(`  ${shortLabel(x.name, 26)} · ${typeName(x.type)} · ${x.isNew ? 'New' : 'Existing'} · ${x.visits}×`));
+                                        if (r.repeats.length > 5) lines.push(`  +${r.repeats.length - 5} more`);
+                                    }
+                                    return lines;
                                 }
                             } }
                         },
