@@ -2369,6 +2369,7 @@
                 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (st.rows.length) draw(false); }, 200); });
 
                 const renderStats = (named, total, unmapped, prevTotal) => {
+                    const allNamed = named.length;
                     named = named.filter(r => r.value > 0);
                     const byValue = named.slice().sort((a, b) => b.value - a.value);
                     const g = prevTotal > 0 ? (total - prevTotal) / prevTotal * 100 : null;
@@ -2379,10 +2380,10 @@
                     const mid = Math.floor(vals.length / 2);
                     const median = vals.length ? (vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2) : 0;
                     const tiles = [
-                        ['hl', 'ti-coin-rupee', cfg.totalLabel, shortRupee(total), `${g == null ? '' : (g >= 0 ? '▲ ' : '▼ ') + Math.abs(g).toFixed(1) + '% vs prev · '}${named.length} state${named.length === 1 ? '' : 's'}${unmapped > 0 ? ' · ' + shortRupee(unmapped) + ' unmapped' : ''}`],
+                        ['hl', 'ti-coin-rupee', cfg.totalLabel, shortRupee(total), `${g == null ? '' : (g >= 0 ? '▲ ' : '▼ ') + Math.abs(g).toFixed(1) + '% vs prev · '}${named.length} of ${allNamed} states with sale${unmapped > 0 ? ' · ' + shortRupee(unmapped) + ' unmapped' : ''}`],
                         ['', 'ti-trophy', 'Top state', top ? top.label : '-', top ? `${shortRupee(top.value)} · ${(total > 0 ? top.value / total * 100 : 0).toFixed(1)}% share` : ''],
                         ['', 'ti-chart-pie', 'Top 5 states', top5Pct.toFixed(1) + '%', 'of total sale', top5Pct],
-                        ['', 'ti-scale', 'Avg per state', shortRupee(named.length ? named.reduce((t, r) => t + r.value, 0) / named.length : 0), `Median ${shortRupee(median)}`],
+                        ['', 'ti-scale', 'Avg per selling state', shortRupee(named.length ? named.reduce((t, r) => t + r.value, 0) / named.length : 0), `Median ${shortRupee(median)}`],
                     ];
                     statsEl.innerHTML = tiles.map(([cls, icon, k, v, sub, meter], i) => `<div class="ef-ststat ${cls}" style="--i:${i}"><span><i class="ti ${icon}"></i>${esc(k)}</span><b title="${esc(v)}">${esc(v)}</b><small title="${esc(sub)}">${esc(sub)}</small>${meter != null ? `<div class="ef-stmeter"><i data-w="${Math.min(100, meter).toFixed(1)}"></i></div>` : ''}</div>`).join('');
                     requestAnimationFrame(() => statsEl.querySelectorAll('.ef-stmeter i').forEach(el => { el.style.width = el.dataset.w + '%'; }));
@@ -2398,7 +2399,7 @@
                     const rankOf = new Map(ranked.map((r, i) => [String(r.id), i + 1]));
                     const list = st.sort === 'name'
                         ? named.slice().sort((a, b) => a.label.localeCompare(b.label)).concat(rows.filter(r => !r.id))
-                        : rows.slice().sort((a, b) => (!a.id) - (!b.id) || b.value - a.value || b.prev - a.prev);
+                        : rows.slice().sort((a, b) => (!a.id) - (!b.id) || b.value - a.value || b.prev - a.prev || a.label.localeCompare(b.label));
 
                     const has = list.length > 0;
                     setVisible(emptyEl, !has);
@@ -2422,7 +2423,8 @@
 
                     bar(cfg.id, list.map(r => wrapLabel(r.label, 12)), [{
                         label: 'Sale', data: list.map(r => scaled(r.value)),
-                        backgroundColor: ctx => { const r = list[ctx.dataIndex]; if (!r) return cfg.tone[1]; if (!r.id) return '#e2e8f0'; return isSel(r) ? strong(ctx) : soft(ctx); },
+                        backgroundColor: ctx => { const r = list[ctx.dataIndex]; if (!r) return cfg.tone[1]; if (!r.id || !r.value) return '#e2e8f0'; return isSel(r) ? strong(ctx) : soft(ctx); },
+                        minBarLength: 3,
                         hoverBackgroundColor: ctx => { const r = list[ctx.dataIndex]; return r && r.id ? cfg.tone[2] : '#cbd5e1'; },
                         borderRadius: { topLeft: 8, topRight: 8 }, borderSkipped: 'bottom', maxBarThickness: 42, categoryPercentage: .74, barPercentage: .92, order: 1,
                     }, {
@@ -2446,13 +2448,14 @@
                                 legend: { display: false },
                                 tooltip: {
                                     padding: 12, displayColors: false,
+                                    itemSort: (a, b) => a.datasetIndex - b.datasetIndex,
                                     callbacks: {
                                         title: items => list[items[0]?.dataIndex]?.label || '',
                                         label: c => {
                                             const r = list[c.dataIndex];
                                             if (!r) return '';
                                             return c.datasetIndex === 0
-                                                ? `Sale: ${shortRupee(r.value)} · ${share(r).toFixed(1)}% of total`
+                                                ? (r.value > 0 ? `Sale: ${shortRupee(r.value)} · ${share(r).toFixed(1)}% of total` : 'Sale: ₹0')
                                                 : `Previous period: ${shortRupee(r.prev)}`;
                                         },
                                         afterBody: items => {
@@ -2470,7 +2473,7 @@
                                 y: { display: false, beginAtZero: true, grace: '6%' },
                             },
                         },
-                        plugins: [endLabels(i => list[i] && list[i].value > 0 ? scaledMoney(scaled(list[i].value), sc.unit) : '')],
+                        plugins: [endLabels(i => list[i] && list[i].value > 0 ? shortRupee(list[i].value) : '')],
                     });
                     requestAnimationFrame(syncNav);
                 };
@@ -2479,7 +2482,7 @@
                     render: (rows, prevLabel, resetSel = false) => {
                         st.prevLabel = prevLabel || '';
                         if (resetSel) st.sel = null;
-                        st.rows = (rows || []).map(r => Object.assign({}, r, { value: Number(r.value || 0), prev: Number(r.prev || 0) })).filter(r => r.value > 0 || r.prev > 0);
+                        st.rows = (rows || []).map(r => Object.assign({}, r, { value: Number(r.value || 0), prev: Number(r.prev || 0) })).filter(r => r.id || r.value > 0 || r.prev > 0); // every state, Unmapped only with a sale
                         draw();
                     },
                     // the trend card picked a state: highlight its bar

@@ -1533,21 +1533,23 @@ class DashboardController extends Controller
             ->keyBy(fn ($r) => (string) ($r->id ?? ''));
         $curStates = $secondaryStates($fromdate, $todate);
         $prevStates = $secondaryStates($prevFrom, $prevTo);
-        $stateWiseSales = $curStates->keys()->merge($prevStates->keys())->unique()
-            ->map(function ($key) use ($curStates, $prevStates) {
+        $universe = $this->eloficStateUniverse('secondary');
+        $stateWiseSales = $curStates->keys()->merge($prevStates->keys())->merge($universe->keys())->map(fn ($k) => (string) $k)->unique()
+            ->map(function ($key) use ($curStates, $prevStates, $universe) {
                 $cur = $curStates->get($key);
                 $prev = $prevStates->get($key);
-                $any = $cur ?? $prev;
+                $name = optional($cur ?? $prev)->state_name ?? $universe->get($key);
                 return [
                     'id' => $key !== '' ? (string) $key : null,
-                    'label' => $key !== '' ? $this->eloficStateLabel($any->state_name) : 'Unmapped',
+                    'label' => $key !== '' ? $this->eloficStateLabel($name) : 'Unmapped',
                     'value' => (float) optional($cur)->value,
                     'prev' => (float) optional($prev)->value,
                     'orders' => (int) optional($cur)->orders,
                     'customers' => (int) optional($cur)->customers,
                 ];
             })
-            ->filter(fn ($r) => $r['value'] > 0 || $r['prev'] > 0)
+            // every state stays (zero bar); "Unmapped" only when it has a sale
+            ->filter(fn ($r) => $r['id'] !== null || $r['value'] > 0 || $r['prev'] > 0)
             ->sortByDesc(fn ($r) => [$r['value'], $r['prev']])
             ->values();
 
@@ -1577,6 +1579,37 @@ class DashboardController extends Controller
                 'stateWisePrevLabel' => $prevLabel,
             ],
         ];
+    }
+
+    /** Every state name present in SAP primary sales (customer_state), cached for an hour. */
+    private function eloficSapStateNames(): array
+    {
+        if (!$this->efHasTable('sap_primary_sales')) {
+            return [];
+        }
+        return Cache::remember('dashboard:sap_primary_states', 3600, fn () => DB::table('sap_primary_sales')
+            ->whereNotNull('customer_state')->whereRaw("TRIM(customer_state) <> ''")
+            ->selectRaw('DISTINCT TRIM(customer_state) as state')
+            ->orderBy('state')
+            ->pluck('state')
+            ->all());
+    }
+
+    /**
+     * Every state for the all-states charts, so states without a sale still get a (zero) bar: [key => name].
+     * secondary: key = states.id (active Indian states); primary: key = lower-cased SAP customer_state.
+     */
+    private function eloficStateUniverse(string $source)
+    {
+        if ($source === 'primary') {
+            return collect($this->eloficSapStateNames())->mapWithKeys(fn ($n) => [mb_strtolower($n) => $n]);
+        }
+        return DB::table('states')
+            ->whereNull('deleted_at')
+            ->where('active', 'Y')
+            ->where(fn ($q) => $q->where('country_id', 1)->orWhereNull('country_id'))
+            ->pluck('state_name', 'id')
+            ->mapWithKeys(fn ($name, $id) => [(string) $id => $name]);
     }
 
     /** Display name of a state: SAP / master data mixes "MAHARASHTRA" and "Gujarat", show both as "Maharashtra", "Gujarat". */
@@ -2110,12 +2143,13 @@ class DashboardController extends Controller
             ->whereIn('id', $cur->keys()->merge($prev->keys())->filter(fn ($k) => $k !== '')->map(fn ($k) => (int) $k)->unique()->values()->all())
             ->pluck('state_name', 'id');
 
-        $states = $cur->keys()->merge($prev->keys())->unique()
-            ->map(function ($key) use ($cur, $prev, $names, $source) {
+        $universe = $this->eloficStateUniverse($source);
+        $states = $cur->keys()->merge($prev->keys())->merge($universe->keys())->map(fn ($k) => (string) $k)->unique()
+            ->map(function ($key) use ($cur, $prev, $names, $source, $universe) {
                 $c = $cur->get($key);
                 $p = $prev->get($key);
-                $raw = (string) ($c ?? $p)->state;
-                $name = $source === 'primary' ? $raw : (string) ($names[(int) $raw] ?? '');
+                $raw = (string) (optional($c ?? $p)->state ?? ($source === 'primary' ? $universe->get($key, '') : $key));
+                $name = $source === 'primary' ? $raw : (string) ($names[(int) $raw] ?? $universe->get($raw, ''));
                 return [
                     'id' => $raw !== '' && $name !== '' ? $raw : null,
                     'label' => $raw !== '' && $name !== '' ? $this->eloficStateLabel($name) : 'Unmapped',
@@ -2126,7 +2160,8 @@ class DashboardController extends Controller
                     'buyers' => (int) optional($c)->buyers,
                 ];
             })
-            ->filter(fn ($r) => $r['value'] > 0 || $r['prev'] > 0)
+            // every state stays (zero bar); "Unmapped" only when it has a sale
+            ->filter(fn ($r) => $r['id'] !== null || $r['value'] > 0 || $r['prev'] > 0)
             ->sortByDesc(fn ($r) => [$r['value'], $r['prev']])
             ->values();
 
@@ -2377,12 +2412,7 @@ class DashboardController extends Controller
         $zoneName = $this->eloficDashboardZoneName($this->eloficDashboardZoneId($request));
 
         // every state name present in SAP primary sales (names only, cached)
-        $names = collect(Cache::remember('dashboard:sap_primary_states', 3600, fn () => DB::table('sap_primary_sales')
-            ->whereNotNull('customer_state')->whereRaw("TRIM(customer_state) <> ''")
-            ->selectRaw('DISTINCT TRIM(customer_state) as state')
-            ->orderBy('state')
-            ->pluck('state')
-            ->all()));
+        $names = collect($this->eloficSapStateNames());
         if (!$all) {
             $names = $names->filter(fn ($n) => mb_stripos($n, $term) !== false)
                 ->sortBy(fn ($n) => (mb_stripos($n, $term) === 0 ? '0' : '1') . mb_strtolower($n))
@@ -2653,11 +2683,12 @@ class DashboardController extends Controller
             ->keyBy(fn ($r) => mb_strtolower((string) $r->state));
         $curStates = $primaryStates($fromdate, $todate);
         $prevStates = $primaryStates($prevFrom, $prevTo);
-        $primaryStateWise = $curStates->keys()->merge($prevStates->keys())->unique()
-            ->map(function ($key) use ($curStates, $prevStates) {
+        $universe = $this->eloficStateUniverse('primary');
+        $primaryStateWise = $curStates->keys()->merge($prevStates->keys())->merge($universe->keys())->map(fn ($k) => (string) $k)->unique()
+            ->map(function ($key) use ($curStates, $prevStates, $universe) {
                 $cur = $curStates->get($key);
                 $prev = $prevStates->get($key);
-                $name = (string) ($cur ?? $prev)->state;
+                $name = (string) (optional($cur ?? $prev)->state ?? $universe->get($key, ''));
                 return [
                     'id' => $name !== '' ? $name : null,
                     'label' => $name !== '' ? $this->eloficStateLabel($name) : 'Unmapped',
@@ -2667,7 +2698,8 @@ class DashboardController extends Controller
                     'distributors' => (int) optional($cur)->distributors,
                 ];
             })
-            ->filter(fn ($r) => $r['value'] > 0 || $r['prev'] > 0)
+            // every state stays (zero bar); "Unmapped" only when it has a sale
+            ->filter(fn ($r) => $r['id'] !== null || $r['value'] > 0 || $r['prev'] > 0)
             ->sortByDesc(fn ($r) => [$r['value'], $r['prev']])
             ->values();
 
