@@ -547,16 +547,15 @@
         .ef-hero-stat .ef-htile b { display: block; margin-top: 8px; font-size: 22px; font-weight: 700; color: #fff; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
         .ef-htile small { display: block; margin-top: 4px; font-size: 10px; color: #64748b; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .ef-htile .ic { position: absolute; right: 12px; top: 12px; width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: color-mix(in srgb, var(--glow) 50%, #fff); background: color-mix(in srgb, var(--glow) 16%, transparent); z-index: 1; }
-        /* same period last year + growth (primary hero) */
-        .ef-htile.ef-ly { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; }
-        .ef-htile.ef-ly > div { min-width: 0; }
-        .ef-htile.ef-ly b { margin-top: 6px; font-size: 20px; }
-        .ef-hero .ef-hero-stat span.ef-growth, .ef-hero.green .ef-hero-stat span.ef-growth { flex-shrink: 0; display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 8px 12px; border-radius: 12px; font-size: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; line-height: 1.1; color: #cbd5e1; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); font-variant-numeric: tabular-nums; }
-        .ef-growth .gv { display: inline-flex; align-items: center; gap: 4px; }
-        .ef-growth .gv i { font-size: 17px; }
-        .ef-hero .ef-hero-stat .ef-growth em { font-style: normal; font-size: 9.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
-        .ef-hero .ef-hero-stat span.ef-growth.up { color: #4ade80; background: rgba(34,197,94,.14); border-color: rgba(74,222,128,.35); }
-        .ef-hero .ef-hero-stat span.ef-growth.down { color: #f87171; background: rgba(239,68,68,.14); border-color: rgba(248,113,113,.35); }
+        /* growth vs same period last year (primary hero pill) */
+        .ef-growth { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; color: #e2e8f0; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); white-space: nowrap; cursor: default; font-variant-numeric: tabular-nums; transition: transform .3s var(--ease); }
+        .ef-growth:hover { transform: translateY(-1px); }
+        .ef-growth[hidden] { display: none; }
+        .ef-growth i { font-size: 15px; }
+        .ef-growth b.gp { font-size: 12.5px !important; font-weight: 700; color: inherit !important; text-shadow: none !important; letter-spacing: 0 !important; line-height: 1 !important; background: none !important; animation: none !important; }
+        .ef-growth .ly { color: #94a3b8; font-weight: 500; }
+        .ef-growth.up { color: #4ade80; background: rgba(34,197,94,.13); border-color: rgba(74,222,128,.35); }
+        .ef-growth.down { color: #f87171; background: rgba(239,68,68,.13); border-color: rgba(248,113,113,.35); }
         .ef-dashboard.is-loading .ef-panel.active .ef-hero b { color: transparent; border-radius: 6px; background: linear-gradient(90deg, rgba(255,255,255,.06) 0, rgba(255,255,255,.16) 40%, rgba(255,255,255,.06) 80%); background-size: 800px 100%; animation: efShimmer 1.2s linear infinite; text-shadow: none; }
 
         /* ---- cards ---- */
@@ -909,7 +908,7 @@
                     <span class="ef-hero-orb"></span>
                     <div class="ef-hero-main">
                         <div class="ef-eyebrow"><span class="dot"></span>elofic &middot; Primary Sales</div>
-                        <div class="ef-hero-big"><b data-pr-hero="sales">-</b><span class="ef-hero-chip"><i class="ti ti-calendar"></i><span data-badge>-</span></span></div>
+                        <div class="ef-hero-big"><b data-pr-hero="sales">-</b><span class="ef-hero-chip"><i class="ti ti-calendar"></i><span data-badge>-</span></span><span class="ef-growth" data-pr-hero="growth" hidden></span></div>
                         <p>Dealer invoicing &amp; branch performance &middot; net sales</p>
                         <svg class="ef-spark" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"></svg>
                     </div>
@@ -918,11 +917,6 @@
                         <div class="ef-htile"><span class="lbl">Invoices</span><i class="ti ti-file-invoice ic"></i><b data-pr-hero="invoices">-</b><small>unique invoice numbers</small></div>
                         <div class="ef-htile"><span class="lbl">Quantity</span><i class="ti ti-packages ic"></i><b data-mirror='[data-pr-kpi="qty"]'>-</b><small>units invoiced (Nos)</small></div>
                         <div class="ef-htile"><span class="lbl">States (Top 10)</span><i class="ti ti-map-pin ic"></i><b data-pr-hero="states">-</b><small>covered by top dealers</small></div>
-                        <div class="ef-htile ef-ly">
-                            <div><span class="lbl">Same period last year</span><b data-pr-hero="lastYear">-</b><small data-pr-hero="lastYearLabel">-</small></div>
-                            <span class="ef-growth" data-pr-hero="growth"><span class="gv">-</span><em>vs last year</em></span>
-                        </div>
-                    </div>
                 </div>
 
                 <div class="ef-slabel">Key Metrics</div>
@@ -2978,23 +2972,22 @@
                 countUp(document.querySelector('[data-pr-hero="invoices"]'), invoices, compact);
                 countUp(document.querySelector('[data-pr-hero="states"]'), topInfo.states, compact);
 
-                // same period last year + growth / degrowth
+                // growth / degrowth vs same period last year (pill next to the big number)
                 const ly = Number(k.lastYearSales || 0);
                 const g = k.growthPercent === null || k.growthPercent === undefined ? null : Number(k.growthPercent);
-                countUp(document.querySelector('[data-pr-hero="lastYear"]'), ly, money);
-                document.querySelector('[data-pr-hero="lastYearLabel"]').textContent = k.lastYearLabel
-                    ? k.lastYearLabel + (k.lastYearInvoices ? ' · ' + compact(k.lastYearInvoices) + ' invoices' : '')
-                    : '-';
                 const gEl = document.querySelector('[data-pr-hero="growth"]');
                 gEl.classList.remove('up', 'down');
-                if (g === null) {
-                    gEl.innerHTML = `<span class="gv">${ach > 0 && k.lastYearLabel ? 'New' : '-'}</span><em>${ach > 0 && k.lastYearLabel ? 'no sale last year' : 'vs last year'}</em>`;
-                } else {
-                    const dir = g > 0 ? 'up' : g < 0 ? 'down' : '';
-                    if (dir) gEl.classList.add(dir);
-                    const icon = g > 0 ? 'ti-trending-up' : g < 0 ? 'ti-trending-down' : 'ti-minus';
-                    gEl.innerHTML = `<span class="gv"><i class="ti ${icon}"></i>${g > 0 ? '+' : ''}${g.toFixed(1)}%</span><em>${g > 0 ? 'growth' : g < 0 ? 'degrowth' : 'no change'} vs last year</em>`;
-                    gEl.title = `${money(ach)} now vs ${money(ly)} last year (${k.lastYearLabel})`;
+                gEl.hidden = !k.lastYearLabel || (g === null && ach <= 0);
+                if (!gEl.hidden) {
+                    if (g === null) {
+                        gEl.innerHTML = '<i class="ti ti-sparkles"></i><b class="gp">New</b><span class="ly">no sale last year</span>';
+                    } else {
+                        const dir = g > 0 ? 'up' : g < 0 ? 'down' : '';
+                        if (dir) gEl.classList.add(dir);
+                        const icon = g > 0 ? 'ti-trending-up' : g < 0 ? 'ti-trending-down' : 'ti-minus';
+                        gEl.innerHTML = `<i class="ti ${icon}"></i><b class="gp">${g > 0 ? '+' : ''}${g.toFixed(1)}%</b> vs last year <span class="ly">· ${esc(money(ly))}</span>`;
+                    }
+                    gEl.title = `Same period last year (${k.lastYearLabel}): ${money(ly)}` + (k.lastYearInvoices ? `, ${k.lastYearInvoices} invoices` : '') + `\nNow: ${money(ach)}`;
                 }
 
                 const targetRows = data.charts.salesVsTarget || [];
