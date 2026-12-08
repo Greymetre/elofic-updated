@@ -2709,8 +2709,8 @@
                                         class="nav-link-btn {{ request()->is('reports/top_dealer*') ? 'active' : '' }}">
                                         <a class="hoveradd2" href="{{ url('reports/top_dealer') }}">
                                             <i class="material-icons icon">lightbulb_circle</i>
-                                            <span>Top Dealer</span>
-                                            <div class="d-none mobile_hide"> Top Dealer</div>
+                                            <span>Top Distributor</span>
+                                            <div class="d-none mobile_hide"> Top Distributor</div>
                                         </a>
                                     </li>
                                     @endif
@@ -2719,8 +2719,8 @@
                                         class="nav-link-btn {{ request()->is('reports/dealer_growth*') ? 'active' : '' }}">
                                         <a class="hoveradd2" href="{{ url('reports/dealer_growth') }}">
                                             <i class="material-icons icon">diversity_2</i>
-                                            <span>Dealer Growth</span>
-                                            <div class="d-none mobile_hide"> Dealer Growth</div>
+                                            <span>Distributor Growth</span>
+                                            <div class="d-none mobile_hide"> Distributor Growth</div>
                                         </a>
                                     </li>
                                     @endif

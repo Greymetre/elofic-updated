@@ -6,7 +6,7 @@
           <div class="card-icon">
             <i class="material-icons">perm_identity</i>
           </div>
-          <h4 class="card-title">Dealer Growth List
+          <h4 class="card-title">Distributor Growth List
             <span class="">
               <div class="btn-group header-frm-btn">
                 @if(auth()->user()->can(['dealer_growth_download']))
