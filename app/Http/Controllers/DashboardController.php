@@ -1522,25 +1522,37 @@ class DashboardController extends Controller
         $zoneWiseTarget = $zoneWiseSales;
 
         // all states by secondary sale (buyer's state); orders without a mapped state go to "Unmapped"
-        $stateWiseSales = $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId)
+        // previous comparable period for the trend line (same dates last month / last FY / preceding range)
+        [$prevFrom, $prevTo, $prevLabel] = $this->eloficPreviousPeriod($request, $fromdate, $todate);
+        $secondaryStates = fn (string $f, string $t) => $this->eloficOrderDetailsBase($f, $t, $zoneId)
             ->leftJoin('secondary_customers as sc', 'sc.id', '=', 'o.buyer_id')
             ->leftJoin('states as st', 'st.id', '=', 'sc.state_id')
             ->groupBy('st.id', 'st.state_name')
             ->selectRaw('st.id, st.state_name, SUM(od.line_total) as value, COUNT(DISTINCT o.id) as orders, COUNT(DISTINCT o.buyer_id) as customers')
-            ->orderByDesc('value')
             ->get()
-            ->filter(fn ($r) => (float) $r->value > 0)
-            ->map(fn ($r) => [
-                'id' => $r->id ? (string) $r->id : null,
-                'label' => $r->id ? $this->eloficStateLabel($r->state_name) : 'Unmapped',
-                'value' => (float) $r->value,
-                'orders' => (int) $r->orders,
-                'customers' => (int) $r->customers,
-            ])
+            ->keyBy(fn ($r) => (string) ($r->id ?? ''));
+        $curStates = $secondaryStates($fromdate, $todate);
+        $prevStates = $secondaryStates($prevFrom, $prevTo);
+        $stateWiseSales = $curStates->keys()->merge($prevStates->keys())->unique()
+            ->map(function ($key) use ($curStates, $prevStates) {
+                $cur = $curStates->get($key);
+                $prev = $prevStates->get($key);
+                $any = $cur ?? $prev;
+                return [
+                    'id' => $key !== '' ? (string) $key : null,
+                    'label' => $key !== '' ? $this->eloficStateLabel($any->state_name) : 'Unmapped',
+                    'value' => (float) optional($cur)->value,
+                    'prev' => (float) optional($prev)->value,
+                    'orders' => (int) optional($cur)->orders,
+                    'customers' => (int) optional($cur)->customers,
+                ];
+            })
+            ->filter(fn ($r) => $r['value'] > 0 || $r['prev'] > 0)
+            ->sortByDesc(fn ($r) => [$r['value'], $r['prev']])
             ->values();
 
         // default state for the state-wise trend card: highest secondary sale in the period
-        $topState = $stateWiseSales->first(fn ($r) => $r['id'] !== null);
+        $topState = $stateWiseSales->first(fn ($r) => $r['id'] !== null && $r['value'] > 0);
 
         return [
             'periodLabel' => $periodLabel,
@@ -1562,6 +1574,7 @@ class DashboardController extends Controller
                 'yoyGrowth' => $yoyGrowth,
                 'regionWiseSales' => $zoneWiseSales,
                 'stateWiseSales' => $stateWiseSales,
+                'stateWisePrevLabel' => $prevLabel,
             ],
         ];
     }
@@ -2567,23 +2580,35 @@ class DashboardController extends Controller
         $topDistributor = $top ? ['id' => (string) $top->dealer_code, 'label' => $top->dealer ?: (string) $top->dealer_code, 'code' => (string) $top->dealer_code] : null;
 
         // all states by primary sale (SAP customer_state); blank state goes to "Unmapped"
-        $primaryStateWise = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
+        // previous comparable period for the trend line (same dates last month / last FY / preceding range)
+        [$prevFrom, $prevTo, $prevLabel] = $this->eloficPreviousPeriod($request, $fromdate, $todate);
+        $primaryStates = fn (string $f, string $t) => $this->eloficPrimarySalesBase($f, $t, $zoneName)
             ->groupBy(DB::raw("COALESCE(NULLIF(TRIM(state), ''), '')"))
             ->selectRaw("COALESCE(NULLIF(TRIM(state), ''), '') as state, SUM(net_amount) as value, COUNT(DISTINCT invoiceno) as orders, COUNT(DISTINCT dealer_code) as distributors")
-            ->orderByDesc('value')
             ->get()
-            ->filter(fn ($r) => (float) $r->value > 0)
-            ->map(fn ($r) => [
-                'id' => $r->state !== '' ? (string) $r->state : null,
-                'label' => $r->state !== '' ? $this->eloficStateLabel($r->state) : 'Unmapped',
-                'value' => (float) $r->value,
-                'orders' => (int) $r->orders,
-                'distributors' => (int) $r->distributors,
-            ])
+            ->keyBy(fn ($r) => mb_strtolower((string) $r->state));
+        $curStates = $primaryStates($fromdate, $todate);
+        $prevStates = $primaryStates($prevFrom, $prevTo);
+        $primaryStateWise = $curStates->keys()->merge($prevStates->keys())->unique()
+            ->map(function ($key) use ($curStates, $prevStates) {
+                $cur = $curStates->get($key);
+                $prev = $prevStates->get($key);
+                $name = (string) ($cur ?? $prev)->state;
+                return [
+                    'id' => $name !== '' ? $name : null,
+                    'label' => $name !== '' ? $this->eloficStateLabel($name) : 'Unmapped',
+                    'value' => (float) optional($cur)->value,
+                    'prev' => (float) optional($prev)->value,
+                    'orders' => (int) optional($cur)->orders,
+                    'distributors' => (int) optional($cur)->distributors,
+                ];
+            })
+            ->filter(fn ($r) => $r['value'] > 0 || $r['prev'] > 0)
+            ->sortByDesc(fn ($r) => [$r['value'], $r['prev']])
             ->values();
 
         // top state of the period = default of the state-wise primary trend chart
-        $topStateRow = $primaryStateWise->first(fn ($r) => $r['id'] !== null);
+        $topStateRow = $primaryStateWise->first(fn ($r) => $r['id'] !== null && $r['value'] > 0);
         $topState = $topStateRow ? ['id' => $topStateRow['id'], 'label' => $topStateRow['label'], 'code' => 'State'] : null;
 
         $topDealers = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
@@ -2608,6 +2633,7 @@ class DashboardController extends Controller
             ],
             'charts' => [
                 'stateWiseSales' => $primaryStateWise,
+                'stateWisePrevLabel' => $prevLabel,
                 'topDealers' => $topDealers,
                 'salesVsTarget' => $salesVsTarget,
                 'salesTrend' => $salesTrend,
@@ -3001,6 +3027,36 @@ class DashboardController extends Controller
         }
 
         return [$today->copy()->startOfMonth()->toDateString(), $today->toDateString(), 'MTD ' . $today->format('M Y')];
+    }
+
+    /**
+     * Comparable period before [from, to] for growth lines:
+     * MTD -> same dates last month, YTD -> same dates last FY, custom -> same-length range just before
+     * (whole calendar months shift by whole months).
+     */
+    private function eloficPreviousPeriod(Request $request, string $fromdate, string $todate): array
+    {
+        $type = strtoupper($request->input('filterType', 'MTD'));
+        $from = Carbon::parse($fromdate);
+        $to = Carbon::parse($todate);
+
+        if ($type === 'YTD') {
+            [$pFrom, $pTo] = [$from->copy()->subYearNoOverflow(), $to->copy()->subYearNoOverflow()];
+        } elseif ($type !== 'CUSTOM' || ($from->day === 1 && $to->isSameDay($to->copy()->endOfMonth()))) {
+            $months = $type !== 'CUSTOM' ? 1 : max(1, (int) round(abs($from->diffInMonths($to->copy()->addDay()))));
+            $pFrom = $from->copy()->subMonthsNoOverflow($months);
+            $pTo = $type !== 'CUSTOM' ? $to->copy()->subMonthsNoOverflow($months) : $from->copy()->subDay();
+        } else {
+            $days = $from->diffInDays($to) + 1;
+            $pTo = $from->copy()->subDay();
+            $pFrom = $pTo->copy()->subDays($days - 1);
+        }
+
+        $label = $pFrom->isSameDay($pTo)
+            ? $pFrom->format('d M Y')
+            : $pFrom->format($pFrom->year === $pTo->year ? 'd M' : 'd M Y') . ' - ' . $pTo->format('d M Y');
+
+        return [$pFrom->toDateString(), $pTo->toDateString(), $label];
     }
 
     private function eloficDashboardZoneId(Request $request): ?int

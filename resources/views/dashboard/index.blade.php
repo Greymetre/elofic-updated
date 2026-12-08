@@ -853,6 +853,7 @@
                         </span>
                     </div>
                     <div class="ef-ststats" data-st-stats></div>
+                    <div class="ef-legend" data-st-legend></div>
                     <div class="ef-empty" data-empty="sStates">No state-wise secondary sales found for this period</div>
                     <div class="ef-stwrap"><div class="ef-stscroll"><div class="ef-stinner"><canvas id="sStates"></canvas></div></div></div>
                 </div>
@@ -999,6 +1000,7 @@
                         </span>
                     </div>
                     <div class="ef-ststats" data-st-stats></div>
+                    <div class="ef-legend" data-st-legend></div>
                     <div class="ef-empty" data-empty="prStates">No state-wise primary sales found for this period</div>
                     <div class="ef-stwrap"><div class="ef-stscroll"><div class="ef-stinner"><canvas id="prStates"></canvas></div></div></div>
                 </div>
@@ -1757,7 +1759,7 @@
                 updateBadges(data.periodLabel);
                 // state trend follows the secondary filters; starts with the top-selling state unless the user picked one
                 stateTrend.refresh(data.topState || null);
-                secondaryStateBars.render((data.charts || {}).stateWiseSales);
+                secondaryStateBars.render((data.charts || {}).stateWiseSales, (data.charts || {}).stateWisePrevLabel);
                 const k = data.kpis;
                 const pct = Number(k.overallAchievementPercent || 0);
                 const pctFmt = v => Number(v).toFixed(1).replace(/\.0$/, '') + '%';
@@ -2300,9 +2302,13 @@
                 const scroller = card.querySelector('.ef-stscroll');
                 const inner = card.querySelector('.ef-stinner');
                 const statsEl = card.querySelector('[data-st-stats]');
+                const legendEl = card.querySelector('[data-st-legend]');
                 const emptyEl = card.querySelector(`[data-empty="${cfg.id}"]`);
                 const navs = card.querySelectorAll('[data-st-nav]');
-                const st = { rows: [], sort: 'value', sel: null };
+                const st = { rows: [], sort: 'value', sel: null, prevLabel: '' };
+                // growth vs the previous comparable period
+                const growth = r => r.prev > 0 ? (r.value - r.prev) / r.prev * 100 : null;
+                const growthText = r => { const g = growth(r); return g == null ? (r.value > 0 ? 'New vs previous period' : '') : `${g >= 0 ? '▲' : '▼'} ${Math.abs(g).toFixed(1)}% vs previous`; };
                 const syncNav = () => {
                     const max = scroller.scrollWidth - scroller.clientWidth;
                     const l = scroller.scrollLeft > 4, r = scroller.scrollLeft < max - 4;
@@ -2321,8 +2327,10 @@
                 let resizeTimer = null;
                 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (st.rows.length) draw(false); }, 200); });
 
-                const renderStats = (named, total, unmapped) => {
+                const renderStats = (named, total, unmapped, prevTotal) => {
+                    named = named.filter(r => r.value > 0);
                     const byValue = named.slice().sort((a, b) => b.value - a.value);
+                    const g = prevTotal > 0 ? (total - prevTotal) / prevTotal * 100 : null;
                     const top = byValue[0];
                     const top5 = byValue.slice(0, 5).reduce((t, r) => t + r.value, 0);
                     const top5Pct = total > 0 ? top5 / total * 100 : 0;
@@ -2330,7 +2338,7 @@
                     const mid = Math.floor(vals.length / 2);
                     const median = vals.length ? (vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2) : 0;
                     const tiles = [
-                        ['hl', 'ti-coin-rupee', cfg.totalLabel, shortRupee(total), `${named.length} state${named.length === 1 ? '' : 's'}${unmapped > 0 ? ' · ' + shortRupee(unmapped) + ' unmapped' : ''}`],
+                        ['hl', 'ti-coin-rupee', cfg.totalLabel, shortRupee(total), `${g == null ? '' : (g >= 0 ? '▲ ' : '▼ ') + Math.abs(g).toFixed(1) + '% vs prev · '}${named.length} state${named.length === 1 ? '' : 's'}${unmapped > 0 ? ' · ' + shortRupee(unmapped) + ' unmapped' : ''}`],
                         ['', 'ti-trophy', 'Top state', top ? top.label : '-', top ? `${shortRupee(top.value)} · ${(total > 0 ? top.value / total * 100 : 0).toFixed(1)}% share` : ''],
                         ['', 'ti-chart-pie', 'Top 5 states', top5Pct.toFixed(1) + '%', 'of total sale', top5Pct],
                         ['', 'ti-scale', 'Avg per state', shortRupee(named.length ? named.reduce((t, r) => t + r.value, 0) / named.length : 0), `Median ${shortRupee(median)}`],
@@ -2344,23 +2352,27 @@
                     const named = rows.filter(r => r.id);
                     const unmapped = rows.filter(r => !r.id).reduce((t, r) => t + r.value, 0);
                     const total = rows.reduce((t, r) => t + r.value, 0);
-                    const ranked = named.slice().sort((a, b) => b.value - a.value);
+                    const prevTotal = rows.reduce((t, r) => t + r.prev, 0);
+                    const ranked = named.filter(r => r.value > 0).sort((a, b) => b.value - a.value);
                     const rankOf = new Map(ranked.map((r, i) => [String(r.id), i + 1]));
                     const list = st.sort === 'name'
                         ? named.slice().sort((a, b) => a.label.localeCompare(b.label)).concat(rows.filter(r => !r.id))
-                        : rows.slice().sort((a, b) => (!a.id) - (!b.id) || b.value - a.value);
+                        : rows.slice().sort((a, b) => (!a.id) - (!b.id) || b.value - a.value || b.prev - a.prev);
 
                     const has = list.length > 0;
                     setVisible(emptyEl, !has);
                     wrap.style.display = has ? '' : 'none';
+                    legendEl.style.display = has ? '' : 'none';
                     if (!has) { statsEl.innerHTML = ''; destroy(cfg.id); syncNav(); return; }
-                    renderStats(named, total, unmapped);
+                    renderStats(named, total, unmapped, prevTotal);
+                    legendEl.innerHTML = `<span class="ef-legitem"><span class="ef-legsq" style="background:linear-gradient(${cfg.tone[0]},${cfg.tone[1]});"></span>Current period</span>`
+                        + `<span class="ef-legitem"><span class="ef-legsq" style="background:transparent;border-top:2px dashed ${cfg.tone[2]};border-radius:0;height:0;width:16px;"></span>Previous period${st.prevLabel ? ' (' + esc(st.prevLabel) + ')' : ''}</span>`;
 
                     const slot = 84;
                     inner.style.width = Math.max(scroller.clientWidth || 0, list.length * slot + 16) + 'px';
                     if (resetScroll) scroller.scrollLeft = 0;
 
-                    const sc = moneyScale(Math.max(...list.map(r => r.value), 0));
+                    const sc = moneyScale(Math.max(...list.map(r => Math.max(r.value, r.prev)), 0));
                     const scaled = v => Number((Number(v || 0) / sc.div).toFixed(2));
                     const share = r => total > 0 ? r.value / total * 100 : 0;
                     const strong = grad(cfg.tone[1], cfg.tone[2]);
@@ -2371,7 +2383,11 @@
                         label: 'Sale', data: list.map(r => scaled(r.value)),
                         backgroundColor: ctx => { const r = list[ctx.dataIndex]; if (!r) return cfg.tone[1]; if (!r.id) return '#e2e8f0'; return isSel(r) ? strong(ctx) : soft(ctx); },
                         hoverBackgroundColor: ctx => { const r = list[ctx.dataIndex]; return r && r.id ? cfg.tone[2] : '#cbd5e1'; },
-                        borderRadius: { topLeft: 8, topRight: 8 }, borderSkipped: 'bottom', maxBarThickness: 42, categoryPercentage: .74, barPercentage: .92,
+                        borderRadius: { topLeft: 8, topRight: 8 }, borderSkipped: 'bottom', maxBarThickness: 42, categoryPercentage: .74, barPercentage: .92, order: 1,
+                    }, {
+                        type: 'line', label: 'Previous period', data: list.map(r => scaled(r.prev)),
+                        borderColor: cfg.tone[2], backgroundColor: cfg.tone[2], borderWidth: 2, borderDash: [5, 4], tension: .35,
+                        pointRadius: list.length > 30 ? 2 : 3.5, pointHoverRadius: 6, pointBackgroundColor: '#fff', pointBorderColor: cfg.tone[2], pointBorderWidth: 2, order: 0,
                     }], {
                         options: {
                             layout: { padding: { top: 26, left: 4, right: 4 } },
@@ -2390,11 +2406,18 @@
                                     padding: 12, displayColors: false,
                                     callbacks: {
                                         title: items => list[items[0]?.dataIndex]?.label || '',
-                                        label: c => { const r = list[c.dataIndex]; return r ? `Sale: ${shortRupee(r.value)} · ${share(r).toFixed(1)}% of total` : ''; },
-                                        afterLabel: c => {
+                                        label: c => {
                                             const r = list[c.dataIndex];
                                             if (!r) return '';
-                                            return r.id ? [`Rank: #${rankOf.get(String(r.id))} of ${named.length}`, cfg.info(r)] : [cfg.info(r), 'State not mapped on these records'];
+                                            return c.datasetIndex === 0
+                                                ? `Sale: ${shortRupee(r.value)} · ${share(r).toFixed(1)}% of total`
+                                                : `Previous period: ${shortRupee(r.prev)}`;
+                                        },
+                                        afterBody: items => {
+                                            const r = list[items[0]?.dataIndex];
+                                            if (!r) return '';
+                                            const rank = rankOf.get(String(r.id));
+                                            return [growthText(r), r.id ? (rank ? `Rank: #${rank} of ${ranked.length}` : 'No sale this period') : 'State not mapped on these records', cfg.info(r)].filter(Boolean);
                                         },
                                         footer: items => list[items[0]?.dataIndex]?.id ? 'Click to view this state\'s trend' : '',
                                     },
@@ -2405,14 +2428,15 @@
                                 y: { display: false, beginAtZero: true, grace: '6%' },
                             },
                         },
-                        plugins: [endLabels(i => list[i] ? scaledMoney(scaled(list[i].value), sc.unit) : '')],
+                        plugins: [endLabels(i => list[i] && list[i].value > 0 ? scaledMoney(scaled(list[i].value), sc.unit) : '')],
                     });
                     requestAnimationFrame(syncNav);
                 };
 
                 return {
-                    render: (rows) => {
-                        st.rows = (rows || []).map(r => Object.assign({}, r, { value: Number(r.value || 0) })).filter(r => r.value > 0);
+                    render: (rows, prevLabel) => {
+                        st.prevLabel = prevLabel || '';
+                        st.rows = (rows || []).map(r => Object.assign({}, r, { value: Number(r.value || 0), prev: Number(r.prev || 0) })).filter(r => r.value > 0 || r.prev > 0);
                         draw();
                     },
                     // the trend card picked a state: highlight its bar
@@ -2701,7 +2725,7 @@
                 distributorTrend.refresh(data.topDistributor || null);
                 // state trend follows the primary filters; starts with the top-selling state unless the user picked one
                 primaryStateTrend.refresh(data.topState || null);
-                primaryStateBars.render((data.charts || {}).stateWiseSales);
+                primaryStateBars.render((data.charts || {}).stateWiseSales, (data.charts || {}).stateWisePrevLabel);
                 updateBadges(data.periodLabel);
                 const k = data.kpis || {};
                 const ach = Number(k.primarySalesAchievement || 0);
