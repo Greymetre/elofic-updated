@@ -2675,6 +2675,17 @@ class DashboardController extends Controller
         $totalQty = (float) ($totals->qty ?? 0);
         $totalInvoices = (int) ($totals->invoices ?? 0);
 
+        // same period last year (same dates one year back) → growth / degrowth on the hero
+        $lyFrom = Carbon::parse($fromdate)->subYearNoOverflow();
+        $lyTo = Carbon::parse($todate)->subYearNoOverflow();
+        $lyTotals = $this->eloficPrimarySalesBase($lyFrom->toDateString(), $lyTo->toDateString(), $zoneName)
+            ->selectRaw('SUM(net_amount) as amount, SUM(quantity) as qty, COUNT(DISTINCT invoiceno) as invoices')
+            ->first();
+        $lastYearSales = (float) ($lyTotals->amount ?? 0);
+        $lastYearLabel = $lyFrom->isSameDay($lyTo)
+            ? $lyFrom->format('d M Y')
+            : $lyFrom->format($lyFrom->year === $lyTo->year ? 'd M' : 'd M Y') . ' - ' . $lyTo->format('d M Y');
+
         $primaryMonthly = $this->eloficPrimaryMonthly($fromdate, $todate, $zoneName);
         $salesVsTarget = $this->eloficMonthlyBuckets($fromdate, $todate)->map(function ($bucket) use ($zoneName, $primaryMonthly) {
             return [
@@ -2768,6 +2779,11 @@ class DashboardController extends Controller
                 'overallAchievementPercent' => $target > 0 ? round(($achievement / $target) * 100, 2) : 0,
                 'totalQuantity' => $totalQty,
                 'totalInvoices' => $totalInvoices,
+                'lastYearSales' => $lastYearSales,
+                'lastYearQty' => (float) ($lyTotals->qty ?? 0),
+                'lastYearInvoices' => (int) ($lyTotals->invoices ?? 0),
+                'lastYearLabel' => $lastYearLabel,
+                'growthPercent' => $lastYearSales > 0 ? round(($achievement - $lastYearSales) / $lastYearSales * 100, 1) : null,
             ],
             'charts' => [
                 'stateWiseSales' => $primaryStateWise,
