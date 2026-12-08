@@ -265,6 +265,8 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('dashboard/segments/search', [DashboardController::class, 'eloficSegmentSearch'])->name('dashboard.segments.search');
     Route::get('dashboard/segments/trend', [DashboardController::class, 'eloficSegmentTrend'])->name('dashboard.segments.trend');
     Route::get('dashboard/primary-sales', [DashboardController::class, 'eloficPrimarySalesDashboard'])->name('dashboard.primary-sales');
+    Route::get('dashboard/primary-states/search', [DashboardController::class, 'eloficPrimaryStateSearch'])->name('dashboard.primary-states.search');
+    Route::get('dashboard/primary-states/trend', [DashboardController::class, 'eloficPrimaryStateTrend'])->name('dashboard.primary-states.trend');
     Route::get('dashboard/employees', [DashboardController::class, 'eloficEmployeesDashboard'])->name('dashboard.employees');
     Route::get('dashboard/employee-visits', [DashboardController::class, 'eloficEmployeeVisits'])->name('dashboard.employee-visits');
     Route::get('dashboard/employees/search', [DashboardController::class, 'eloficEmployeeSearch'])->name('dashboard.employees.search');

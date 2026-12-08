@@ -2265,6 +2265,117 @@ class DashboardController extends Controller
         ]);
     }
 
+    /**
+     * State picker for the state-wise primary trend: SAP customer_state names, with their primary sale in the selected period.
+     * all=1 lists every state (highest sale first) for the dropdown.
+     */
+    public function eloficPrimaryStateSearch(Request $request)
+    {
+        $term = trim((string) $request->input('q', ''));
+        $all = $request->boolean('all');
+        if ((!$all && mb_strlen($term) < 2) || !$this->efHasTable('sap_primary_sales')) {
+            return response()->json(['results' => []]);
+        }
+        [$fromdate, $todate] = $this->eloficDashboardPeriod($request);
+        $zoneName = $this->eloficDashboardZoneName($this->eloficDashboardZoneId($request));
+
+        // every state name present in SAP primary sales (names only, cached)
+        $names = collect(Cache::remember('dashboard:sap_primary_states', 3600, fn () => DB::table('sap_primary_sales')
+            ->whereNotNull('customer_state')->whereRaw("TRIM(customer_state) <> ''")
+            ->selectRaw('DISTINCT TRIM(customer_state) as state')
+            ->orderBy('state')
+            ->pluck('state')
+            ->all()));
+        if (!$all) {
+            $names = $names->filter(fn ($n) => mb_stripos($n, $term) !== false)
+                ->sortBy(fn ($n) => (mb_stripos($n, $term) === 0 ? '0' : '1') . mb_strtolower($n))
+                ->take(10);
+        }
+        if ($names->isEmpty()) {
+            return response()->json(['results' => []]);
+        }
+
+        $sales = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
+            ->whereIn(DB::raw('TRIM(state)'), $names->values()->all())
+            ->groupBy(DB::raw('TRIM(state)'))
+            ->selectRaw('TRIM(state) as state, SUM(net_amount) as value, COUNT(DISTINCT dealer_code) as distributors')
+            ->get()
+            ->keyBy(fn ($r) => mb_strtolower($r->state));
+
+        return response()->json(['results' => $names->map(function ($name) use ($sales) {
+            $row = $sales->get(mb_strtolower($name));
+            $value = (float) optional($row)->value;
+            return [
+                'id' => (string) $name,
+                'label' => (string) $name,
+                'code' => 'State',
+                'segment' => $value > 0
+                    ? 'Rs. ' . number_format($value, 0) . ' · ' . (int) $row->distributors . ' distributors'
+                    : 'No primary sale in this period',
+                'value' => $value,
+            ];
+        })->sortByDesc('value')->values()]);
+    }
+
+    /** Primary (SAP) sale trend of one state (customer_state): day-wise up to 62 days, else month-wise. */
+    public function eloficPrimaryStateTrend(Request $request)
+    {
+        $state = trim((string) $request->input('state'));
+        abort_if($state === '', 404, 'State not found');
+
+        [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
+        $zoneName = $this->eloficDashboardZoneName($this->eloficDashboardZoneId($request));
+        $from = Carbon::parse($fromdate);
+        $to = Carbon::parse($todate);
+        $daily = $from->diffInDays($to) < 62;
+        $format = $daily ? '%Y-%m-%d' : '%Y-%m';
+
+        // scope (BM / ASM team) and zone are applied by eloficPrimarySalesBase
+        $base = fn () => $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)->whereRaw('TRIM(state) = ?', [$state]);
+        $rows = $base()
+            ->groupBy('bucket')
+            ->selectRaw("DATE_FORMAT(invoice_date, '{$format}') as bucket, SUM(net_amount) as value, SUM(quantity) as qty, COUNT(DISTINCT invoiceno) as orders, COUNT(DISTINCT dealer_code) as distributors")
+            ->get()->keyBy('bucket');
+        $info = $base()->selectRaw('COUNT(DISTINCT dealer_code) as distributors, COUNT(DISTINCT invoiceno) as orders, COUNT(DISTINCT item_code) as items')->first();
+        $allPrimary = (float) $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)->sum('net_amount');
+
+        $point = function (string $key, string $label) use ($rows) {
+            $r = $rows[$key] ?? null;
+            return ['label' => $label, 'value' => (float) ($r->value ?? 0), 'qty' => (float) ($r->qty ?? 0), 'orders' => (int) ($r->orders ?? 0), 'distributors' => (int) ($r->distributors ?? 0)];
+        };
+        $points = collect();
+        if ($daily) {
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $points->push($point($d->format('Y-m-d'), $d->format('d M')));
+            }
+        } else {
+            foreach ($this->eloficMonthlyBuckets($fromdate, $todate) as $b) {
+                $points->push($point(substr($b['from'], 0, 7), $b['label']));
+            }
+        }
+
+        $total = (float) $points->sum('value');
+        $peak = $points->sortByDesc('value')->first();
+
+        return response()->json([
+            'periodLabel' => $periodLabel,
+            'granularity' => $daily ? 'day' : 'month',
+            'item' => ['id' => $state, 'label' => $state, 'code' => 'Primary sales (SAP customer state)'],
+            'points' => $points->values(),
+            'summary' => [
+                'value' => $total,
+                'share' => $allPrimary > 0 ? round($total / $allPrimary * 100, 2) : 0,
+                'qty' => (float) $points->sum('qty'),
+                'orders' => (int) ($info->orders ?? 0),
+                'distributors' => (int) ($info->distributors ?? 0),
+                'items' => (int) ($info->items ?? 0),
+                'average' => $points->count() ? round($total / $points->count(), 2) : 0,
+                'peakLabel' => $peak && $peak['value'] > 0 ? $peak['label'] : null,
+                'peakValue' => $peak['value'] ?? 0,
+            ],
+        ]);
+    }
+
     /** Employee picker for the employee trend chart: active employees the viewer may see. */
     public function eloficEmployeeSearch(Request $request)
     {
@@ -2435,6 +2546,17 @@ class DashboardController extends Controller
             ->first();
         $topDistributor = $top ? ['id' => (string) $top->dealer_code, 'label' => $top->dealer ?: (string) $top->dealer_code, 'code' => (string) $top->dealer_code] : null;
 
+        // top state of the period = default of the state-wise primary trend chart
+        $topStateRow = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
+            ->whereNotNull('state')->whereRaw("TRIM(state) <> ''")
+            ->groupBy(DB::raw('TRIM(state)'))
+            ->selectRaw('TRIM(state) as state, SUM(net_amount) as value')
+            ->orderByDesc('value')
+            ->first();
+        $topState = $topStateRow && (float) $topStateRow->value > 0
+            ? ['id' => (string) $topStateRow->state, 'label' => (string) $topStateRow->state, 'code' => 'State']
+            : null;
+
         $topDealers = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
             ->selectRaw("COALESCE(NULLIF(dealer, ''), 'Unassigned') as label, COALESCE(MAX(NULLIF(state, '')), '-') as state, COALESCE(MAX(NULLIF(city, '')), '') as city, SUM(net_amount) as value, COUNT(DISTINCT invoiceno) as orders")
             ->groupBy('label')
@@ -2447,6 +2569,7 @@ class DashboardController extends Controller
             'source' => 'sap_primary_sales.value_after_discount',
             'filter' => compact('fromdate', 'todate', 'zoneId'),
             'topDistributor' => $topDistributor,
+            'topState' => $topState,
             'kpis' => [
                 'primarySalesAchievement' => $achievement,
                 'primarySalesTarget' => $target,
