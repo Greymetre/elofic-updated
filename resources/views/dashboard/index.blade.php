@@ -690,6 +690,17 @@
         .ef-splt.pri { --c: #4ade80; }
         .ef-spark.ef-spark-sm { height: 52px; }
         @media (max-width: 640px) { .ef-split { grid-template-columns: 1fr; } }
+        /* Team order summary: secondary / primary split at the bottom of each card */
+        .ef-ksplit { margin-top: auto; padding-top: 12px; border-top: 1px dashed #e6eaf2; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+        .ef-ksrow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+        .ef-ksrow .k { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; color: var(--txt3); white-space: nowrap; }
+        .ef-ksrow .k i, .ef-ksbar i { display: inline-block; border-radius: 50%; }
+        .ef-ksrow .k i { width: 7px; height: 7px; }
+        .ef-ksrow b { font-size: 13.5px; font-weight: 700; color: var(--txt1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .ef-ksplit i.s { background: #0891b2; }
+        .ef-ksplit i.p { background: #16a34a; }
+        .ef-ksbar { grid-column: 1 / -1; display: flex; gap: 2px; height: 5px; border-radius: 5px; overflow: hidden; background: #eef2f7; }
+        .ef-ksbar i { border-radius: 0; height: 100%; width: 0; transition: width 1s var(--ease); }
         .ef-empctl { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .ef-sortbar { padding: 3px; border-radius: 10px; background: #f1f5f9; box-shadow: inset 0 0 0 1px #e9eef5; }
     </style>
@@ -1325,17 +1336,32 @@
                     <div class="ef-card ef-kcard ef-reveal" style="--d:.05s">
                         <div class="ef-khead"><span class="ef-kicon"><i class="ti ti-shopping-cart"></i></span><span class="ef-klabel">Total Order Qty (Nos)</span></div>
                         <div class="ef-kval" data-emp-summary="totalOrderQty">-</div>
-                        <div class="ef-ksub">Secondary units booked by team</div>
+                        <div class="ef-ksub">Secondary + primary units</div>
+                        <div class="ef-ksplit" data-emp-ksplit="qty">
+                            <div class="ef-ksrow"><span class="k"><i class="s"></i>Secondary</span><b data-s>-</b></div>
+                            <div class="ef-ksrow"><span class="k"><i class="p"></i>Primary</span><b data-p>-</b></div>
+                            <div class="ef-ksbar"><i class="s" data-sbar></i><i class="p" data-pbar></i></div>
+                        </div>
                     </div>
                     <div class="ef-card ef-kcard green ef-reveal" style="--d:.12s">
                         <div class="ef-khead"><span class="ef-kicon"><i class="ti ti-coin-rupee"></i></span><span class="ef-klabel">Total Order Value</span></div>
                         <div class="ef-kval" data-emp-summary="totalOrderValue">-</div>
                         <div class="ef-ksub">Secondary + primary value</div>
+                        <div class="ef-ksplit" data-emp-ksplit="value">
+                            <div class="ef-ksrow"><span class="k"><i class="s"></i>Secondary</span><b data-s>-</b></div>
+                            <div class="ef-ksrow"><span class="k"><i class="p"></i>Primary</span><b data-p>-</b></div>
+                            <div class="ef-ksbar"><i class="s" data-sbar></i><i class="p" data-pbar></i></div>
+                        </div>
                     </div>
                     <div class="ef-card ef-kcard purple ef-reveal" style="--d:.19s">
                         <div class="ef-khead"><span class="ef-kicon"><i class="ti ti-user-check"></i></span><span class="ef-klabel">Unique Active Customers</span></div>
                         <div class="ef-kval" data-emp-summary="uniqueActiveCustomers">-</div>
-                        <div class="ef-ksub">Customers who ordered via team</div>
+                        <div class="ef-ksub">Customers ordered via team + distributors billed</div>
+                        <div class="ef-ksplit" data-emp-ksplit="customers">
+                            <div class="ef-ksrow"><span class="k"><i class="s"></i>Secondary</span><b data-s>-</b></div>
+                            <div class="ef-ksrow"><span class="k"><i class="p"></i>Primary</span><b data-p>-</b></div>
+                            <div class="ef-ksbar"><i class="s" data-sbar></i><i class="p" data-pbar></i></div>
+                        </div>
                     </div>
                 </div>
 
@@ -3354,9 +3380,32 @@
                     q('leaveBar').style.width = Math.min(share(leave), 100) + '%';
                     q('misBar').style.width = Math.min(share(mis), 100) + '%';
                 }));
-                countUp(document.querySelector('[data-emp-summary="totalOrderQty"]'), s.totalOrderQty, compact);
-                countUp(document.querySelector('[data-emp-summary="totalOrderValue"]'), s.totalOrderValue, money);
-                countUp(document.querySelector('[data-emp-summary="uniqueActiveCustomers"]'), s.uniqueActiveCustomers, compact);
+                // Team order summary: total on top, secondary / primary split + share bar below
+                const hasSplit = s.secondaryQty !== undefined;
+                [
+                    ['qty', 'totalOrderQty', hasSplit ? s.secondaryQty : s.totalOrderQty, s.primaryQty, compact],
+                    ['value', 'totalOrderValue', hasSplit ? s.secondaryValue : null, s.primaryValue, money],
+                    ['customers', 'uniqueActiveCustomers', hasSplit ? s.secondaryCustomers : s.uniqueActiveCustomers, s.primaryCustomers, compact]
+                ].forEach(([key, totalKey, sec, pri, fmt]) => {
+                    const box = document.querySelector(`[data-emp-ksplit="${key}"]`);
+                    if (!hasSplit) { // older cached payload: keep the old single figure
+                        countUp(document.querySelector(`[data-emp-summary="${totalKey}"]`), s[totalKey], fmt);
+                        if (box) box.style.display = 'none';
+                        return;
+                    }
+                    sec = Number(sec || 0); pri = Number(pri || 0);
+                    countUp(document.querySelector(`[data-emp-summary="${totalKey}"]`), sec + pri, fmt);
+                    if (!box) return;
+                    box.style.display = '';
+                    countUp(box.querySelector('[data-s]'), sec, fmt);
+                    countUp(box.querySelector('[data-p]'), pri, fmt);
+                    const tot = sec + pri;
+                    box.title = tot ? `Secondary ${fmt(sec)} (${(sec / tot * 100).toFixed(0)}%) · Primary ${fmt(pri)} (${(pri / tot * 100).toFixed(0)}%)` : '';
+                    requestAnimationFrame(() => {
+                        box.querySelector('[data-sbar]').style.width = (tot ? sec / tot * 100 : 0) + '%';
+                        box.querySelector('[data-pbar]').style.width = (tot ? pri / tot * 100 : 0) + '%';
+                    });
+                });
 
                 empRows = data.charts.employeeTargetVsAchievement || [];
                 empPrimaryRows = data.charts.employeeTargetVsAchievementPrimary || [];

@@ -2846,7 +2846,10 @@ class DashboardController extends Controller
         $totalOrderValue = (float) ($orderTotals->amount ?? 0);
         $uniqueActiveCustomers = (int) ($orderTotals->customers ?? 0);
 
-        $primaryValue = (float) $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)->sum('net_amount');
+        $primaryTotals = $this->eloficPrimarySalesBase($fromdate, $todate, $zoneName)
+            ->selectRaw("SUM(net_amount) as amount, SUM(quantity) as qty, COUNT(DISTINCT NULLIF(dealer_code, '')) as customers")
+            ->first();
+        $primaryValue = (float) ($primaryTotals->amount ?? 0);
 
         // Per-employee figures in a handful of grouped queries instead of 4-8 queries per employee
         $secondaryByUser = (clone $secondaryOrders)
@@ -2904,6 +2907,11 @@ class DashboardController extends Controller
                 'secondaryValue' => $totalOrderValue,
                 'secondaryTarget' => (float) array_sum($secondaryTargetsByUser),
                 'primaryValue' => $primaryValue,
+                // Team order summary split: secondary = orders, primary = SAP invoices (customers = distributors billed)
+                'secondaryQty' => $totalOrderQty,
+                'primaryQty' => (float) ($primaryTotals->qty ?? 0),
+                'secondaryCustomers' => $uniqueActiveCustomers,
+                'primaryCustomers' => (int) ($primaryTotals->customers ?? 0),
                 'primaryTarget' => (float) array_sum($primaryTargetsByUser),
                 'uniqueActiveCustomers' => $uniqueActiveCustomers,
             ],
