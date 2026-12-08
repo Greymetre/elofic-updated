@@ -519,6 +519,7 @@ Route::group(['middleware' => ['auth']], function () {
     Route::post('sales_users/target_users_upload/upload', [SalesTargetUsersController::class, 'target_users_upload'])->name('sales_users.target_users_upload.upload');
     Route::any('sales_users/target_users_download/download', [SalesTargetUsersController::class, 'target_users_download'])->name('sales_users.target_users_download.download');
     Route::post('sales_users/target_users/list', [SalesTargetUsersController::class, 'sales_target_users_list'])->name('sales_users.target_users.list');
+    Route::post('sales_users/target_users/summary', [SalesTargetUsersController::class, 'sales_target_users_summary'])->name('sales_users.target_users.summary');
     Route::get('sales_users/target_user/delete', [SalesTargetUsersController::class, 'sales_target_users_delete'])->name('sales_users.target_user.delete');
     Route::any('sales-target-users-template', [SalesTargetUsersController::class, 'template'])->name('sales_users.target_user.template');
     Route::get('sales-target-users/{id}', [SalesTargetUsersController::class, 'update_target_user_modal'])->name('sales-target-users');

@@ -1,4 +1,65 @@
 <x-app-layout>
+  <!-- Total target & achievement summary (above the filters) -->
+  <style>
+    .tsum { background: #fff; border-radius: 14px; box-shadow: 0 2px 12px rgba(30, 41, 59, .08); padding: 20px 22px; margin: 10px 0 34px; font-family: inherit; }
+    .tsum-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .tsum-title { display: flex; align-items: center; gap: 12px; }
+    .tsum-title .tsum-ico { width: 42px; height: 42px; border-radius: 10px; background: linear-gradient(135deg, #3b5ba9, #4a90d9); display: flex; align-items: center; justify-content: center; }
+    .tsum-title .tsum-ico i { color: #fff !important; font-size: 22px; }
+    .tsum-title .tsum-h { font-size: 17px !important; font-weight: 600 !important; color: #1e293b !important; margin: 0; line-height: 1.2; }
+    .tsum-title .tsum-sub { font-size: 12.5px !important; color: #64748b !important; margin-top: 3px; }
+    .tsum-seg { display: inline-flex; background: #f1f5f9; border-radius: 10px; padding: 4px; gap: 2px; }
+    .tsum-seg .tsum-opt { border: 0 !important; background: transparent !important; color: #475569 !important; font-size: 13px !important; font-weight: 500 !important; padding: 7px 16px !important; border-radius: 7px !important; cursor: pointer; text-transform: none !important; box-shadow: none !important; line-height: 1.2; margin: 0 !important; }
+    .tsum-seg .tsum-opt:hover { color: #1e293b !important; }
+    .tsum-seg .tsum-opt:focus { outline: none !important; }
+    .tsum-seg .tsum-opt.active { background: #fff !important; color: #3b5ba9 !important; font-weight: 600 !important; box-shadow: 0 1px 4px rgba(30, 41, 59, .15) !important; }
+    .tsum-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 991px) { .tsum-grid { grid-template-columns: 1fr; } }
+    .tsum-kpi { position: relative; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; background: #fff; overflow: hidden; }
+    .tsum-kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tone); }
+    .tsum-kpi-top { display: flex; align-items: center; justify-content: space-between; }
+    .tsum-lbl { font-size: 12px !important; font-weight: 600 !important; letter-spacing: .05em; text-transform: uppercase; color: #64748b !important; }
+    .tsum-kpi-ico { width: 34px; height: 34px; border-radius: 9px; background: var(--tone-bg); display: flex; align-items: center; justify-content: center; }
+    .tsum-kpi-ico i { color: var(--tone) !important; font-size: 19px; }
+    .tsum-val { font-size: 26px !important; font-weight: 700 !important; color: #0f172a !important; margin-top: 8px; line-height: 1.2; min-height: 31px; }
+    .tsum-note { font-size: 12px !important; color: #94a3b8 !important; margin-top: 4px; min-height: 16px; }
+    .tsum-bar { height: 7px; background: #e2e8f0; border-radius: 4px; margin-top: 10px; overflow: hidden; }
+    .tsum-bar span { display: block; height: 100%; width: 0; border-radius: 4px; background: #16a34a; transition: width .5s ease; }
+    .tsum.loading .tsum-val { color: #cbd5e1 !important; }
+  </style>
+  <div class="tsum" id="utSummary">
+    <div class="tsum-head">
+      <div class="tsum-title">
+        <div class="tsum-ico"><i class="material-icons">insights</i></div>
+        <div>
+          <div class="tsum-h">Total (TGT &amp; Ach)</div>
+          <div class="tsum-sub" id="utSumLabel">&nbsp;</div>
+        </div>
+      </div>
+      <div class="tsum-seg" role="group" aria-label="Summary period">
+        <button type="button" class="tsum-opt active" data-period="today">Today</button>
+        <button type="button" class="tsum-opt" data-period="mtd">MTD</button>
+        <button type="button" class="tsum-opt" data-period="ytd">YTD</button>
+      </div>
+    </div>
+    <div class="tsum-grid">
+      <div class="tsum-kpi" style="--tone:#3b5ba9;--tone-bg:#eef2fb;">
+        <div class="tsum-kpi-top"><span class="tsum-lbl">Total Target</span><span class="tsum-kpi-ico"><i class="material-icons">flag</i></span></div>
+        <div class="tsum-val" id="utSumTarget">-</div>
+        <div class="tsum-note" id="utSumRows">&nbsp;</div>
+      </div>
+      <div class="tsum-kpi" style="--tone:#0891b2;--tone-bg:#ecfeff;">
+        <div class="tsum-kpi-top"><span class="tsum-lbl">Total Achievement</span><span class="tsum-kpi-ico"><i class="material-icons">trending_up</i></span></div>
+        <div class="tsum-val" id="utSumAch">-</div>
+        <div class="tsum-note" id="utSumGap">&nbsp;</div>
+      </div>
+      <div class="tsum-kpi" id="utSumPctCard" style="--tone:#16a34a;--tone-bg:#f0fdf4;">
+        <div class="tsum-kpi-top"><span class="tsum-lbl">Achievement %</span><span class="tsum-kpi-ico"><i class="material-icons">donut_large</i></span></div>
+        <div class="tsum-val" id="utSumPct">-</div>
+        <div class="tsum-bar"><span id="utSumBar"></span></div>
+      </div>
+    </div>
+  </div>
   <div class="row">
     <div class="col-md-12">
       <div class="card">
@@ -471,6 +532,63 @@
       $('#financial_year').change(function() {
         table.draw();
       });
+
+      // Total target & achievement card (follows branch / user / division / type filters)
+      var utPeriod = 'today';
+      var utXhr = null;
+      var utLakh = function(v) {
+        return 'Rs. ' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' L';
+      };
+      function loadUserSummary() {
+        if (utXhr) utXhr.abort();
+        $('#utSummary').addClass('loading');
+        utXhr = $.ajax({
+          url: "{{ route('sales_users.target_users.summary') }}",
+          type: 'POST',
+          dataType: 'json',
+          data: {
+            _token: token,
+            period: utPeriod,
+            user_id: $('#user').val(),
+            branch_id: $('#branch_id').val(),
+            division: $('#division').val(),
+            type: $('#type').val()
+          },
+          success: function(d) {
+            var target = Number(d.target || 0);
+            var ach = Number(d.achievement || 0);
+            var pct = Number(d.achievement_percent || 0);
+            var tone = pct >= 90 ? '#16a34a' : (pct >= 60 ? '#d97706' : '#dc2626');
+            var toneBg = pct >= 90 ? '#f0fdf4' : (pct >= 60 ? '#fffbeb' : '#fef2f2');
+            var gap = target - ach;
+            $('#utSummary').removeClass('loading');
+            $('#utSumLabel').text(d.label || '');
+            $('#utSumTarget').text(utLakh(target));
+            $('#utSumRows').text((d.rows || 0) + ' target entr' + (d.rows === 1 ? 'y' : 'ies'));
+            $('#utSumAch').text(utLakh(ach));
+            $('#utSumGap').text(gap > 0 ? utLakh(gap) + ' to go' : (target > 0 ? 'Target achieved' : ''));
+            $('#utSumPct').text(pct.toFixed(2) + '%');
+            $('#utSumPctCard').css({ '--tone': tone, '--tone-bg': toneBg });
+            $('#utSumBar').css({ width: Math.min(pct, 100) + '%', background: tone });
+          },
+          error: function(xhr, status) {
+            if (status === 'abort') return;
+            $('#utSummary').removeClass('loading');
+            $('#utSumTarget, #utSumAch, #utSumPct').text('-');
+            $('#utSumRows').text('Could not load summary (' + (xhr.status || 'network') + ')');
+            $('#utSumGap').html('&nbsp;');
+            $('#utSumBar').css('width', 0);
+          }
+        });
+      }
+      $('#utSummary .tsum-opt').on('click', function() {
+        $('#utSummary .tsum-opt').removeClass('active');
+        $(this).addClass('active');
+        utPeriod = $(this).data('period');
+        loadUserSummary();
+      });
+      $('#branch_id, #user, #division, #type').on('change', loadUserSummary);
+      loadUserSummary();
 
       // edit sales target user
       $(document).on('click', '.edit', function() {

@@ -66,28 +66,7 @@ class SalesTargetUsersController extends Controller
     {
         // achievement of the shown financial year from orders (secondary) / SAP primary sales (primary)
         (new TargetAchievementService)->refresh($request->year ?: null);
-        $userid = auth()->user()->id;
-        $all_users = User::whereDoesntHave('roles', function ($query) {
-            $query->where('id', 29);
-        })->get();
-        if(!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin') && !auth()->user()->hasRole('Sub_Admin') && !auth()->user()->hasRole('HR_Admin') && !auth()->user()->hasRole('HO_Account')  && !auth()->user()->hasRole('Sub_Support') && !auth()->user()->hasRole('Accounts Order') && !auth()->user()->hasRole('Service Admin') && !auth()->user()->hasRole('All Customers') && !auth()->user()->hasRole('Sub billing') && !auth()->user()->hasRole('Sales Admin'))
-        {
-            $all_ids_array = array($userid);
-            $test = getAllChild(array($userid), $all_users);
-            while(count($test) > 0){
-                $all_ids_array = array_merge($all_ids_array, $test);
-                $test = getAllChild($test, $all_users);
-            }
-        }elseif(auth()->user()->hasRole('Accounts Order')){
-            $all_ids_array = User::where('active' , 'Y')->whereIn('branch_id', explode(',', auth()->user()->branch_show))->pluck('id')->toArray();
-            $test = getAllChild(array($userid), $all_users);
-            while(count($test) > 0){
-                $all_ids_array = array_merge($all_ids_array, $test);
-                $test = getAllChild($test, $all_users);
-            }
-        }else{
-            $all_ids_array = User::pluck('id')->toArray();
-        }
+        $all_ids_array = $this->targetUserScopeIds();
         $query = SalesTargetUsers::with(['user', 'branch', 'user.getdesignation'])->whereIn('user_id', $all_ids_array)->where(function ($query) use ($request) {
 
             if ($request->month && $request->month != '' && $request->month != null) {
@@ -165,6 +144,109 @@ class SalesTargetUsersController extends Controller
             })
             ->rawColumns(['action', 'achievement_percent', 'achievement'])
             ->make(true);
+    }
+
+    /** Users whose targets the logged-in user may see (self + team; everyone for admin roles). */
+    private function targetUserScopeIds(): array
+    {
+        $userid = auth()->user()->id;
+        $all_users = User::whereDoesntHave('roles', function ($query) {
+            $query->where('id', 29);
+        })->get();
+        if(!auth()->user()->hasRole('superadmin') && !auth()->user()->hasRole('Admin') && !auth()->user()->hasRole('Sub_Admin') && !auth()->user()->hasRole('HR_Admin') && !auth()->user()->hasRole('HO_Account')  && !auth()->user()->hasRole('Sub_Support') && !auth()->user()->hasRole('Accounts Order') && !auth()->user()->hasRole('Service Admin') && !auth()->user()->hasRole('All Customers') && !auth()->user()->hasRole('Sub billing') && !auth()->user()->hasRole('Sales Admin'))
+        {
+            $all_ids_array = array($userid);
+            $test = getAllChild(array($userid), $all_users);
+            while(count($test) > 0){
+                $all_ids_array = array_merge($all_ids_array, $test);
+                $test = getAllChild($test, $all_users);
+            }
+        }elseif(auth()->user()->hasRole('Accounts Order')){
+            $all_ids_array = User::where('active' , 'Y')->whereIn('branch_id', explode(',', auth()->user()->branch_show))->pluck('id')->toArray();
+            $test = getAllChild(array($userid), $all_users);
+            while(count($test) > 0){
+                $all_ids_array = array_merge($all_ids_array, $test);
+                $test = getAllChild($test, $all_users);
+            }
+        }else{
+            $all_ids_array = User::pluck('id')->toArray();
+        }
+
+        return $all_ids_array;
+    }
+
+    /**
+     * Total target & achievement card on the user target screen (values in lakh), like the dealer card.
+     * period: today = today only (target = monthly target / days in month), mtd = 1st of month till today,
+     * ytd = 1 Apr of the running financial year till today; the running month's target is pro-rated.
+     * Achievement uses the list's rules (TargetAchievementService): secondary = orders less 35 %,
+     * primary = SAP sales of the user's distributors (whole team). Branch / user / division / type filters apply.
+     */
+    public function sales_target_users_summary(Request $request)
+    {
+        $period = in_array($request->period, ['today', 'mtd', 'ytd'], true) ? $request->period : 'today';
+        $today = Carbon::today();
+
+        $months = [];
+        if ($period === 'ytd') {
+            $cursor = Carbon::create($today->month >= 4 ? $today->year : $today->year - 1, 4, 1);
+            while ($cursor->lt($today->copy()->startOfMonth())) {
+                $months[] = [$cursor->format('M'), $cursor->year, $cursor->copy()->startOfMonth(), $cursor->copy()->endOfMonth(), 1];
+                $cursor->addMonth();
+            }
+        }
+        $runningFactor = ($period === 'today' ? 1 : $today->day) / $today->daysInMonth;
+        $runningFrom = $period === 'today' ? $today->copy() : $today->copy()->startOfMonth();
+        $months[] = [$today->format('M'), $today->year, $runningFrom, $today->copy(), $runningFactor];
+
+        $scopeIds = $this->targetUserScopeIds();
+        $service = new TargetAchievementService;
+        $totalTarget = 0.0;
+        $totalAchievement = 0.0;
+        $rowCount = 0;
+
+        foreach ($months as [$monthName, $year, $from, $to, $factor]) {
+            $rows = SalesTargetUsers::where('month', $monthName)->where('year', $year)
+                ->whereIn('user_id', $scopeIds)
+                ->when($request->user_id, fn ($q) => $q->where('user_id', $request->user_id))
+                ->when($request->branch_id, fn ($q) => $q->whereIn('user_id', User::where('branch_id', $request->branch_id)->pluck('id')))
+                ->when($request->division, fn ($q) => $q->whereIn('user_id', User::where('division_id', $request->division)->pluck('id')))
+                ->when($request->type, fn ($q) => $q->where('type', $request->type))
+                ->get(['id', 'user_id', 'type', 'target']);
+            if ($rows->isEmpty()) {
+                continue;
+            }
+
+            $ym = $from->format('Y-m');
+            $isPrimary = fn ($row) => strtolower(trim((string) $row->type)) === 'primary';
+            $secIds = $rows->reject($isPrimary)->pluck('user_id')->unique()->values()->all();
+            $priIds = $rows->filter($isPrimary)->pluck('user_id')->unique()->values()->all();
+            $secondary = $secIds ? $service->secondaryByUserMonth($secIds, $from->toDateString(), $to->toDateString()) : [];
+            $primary = $priIds
+                ? $service->primaryByUserMonth(DB::table('users')->whereIn('id', $priIds)->get(['id', 'name', 'employee_codes']), $from->toDateString(), $to->toDateString())
+                : [];
+
+            foreach ($rows as $row) {
+                $value = $isPrimary($row)
+                    ? (float) ($primary[$row->user_id][$ym] ?? 0)
+                    : TargetAchievementService::secondaryValue((float) ($secondary[$row->user_id][$ym] ?? 0));
+                $totalAchievement += $value / 100000;
+                $totalTarget += (float) $row->target * $factor;
+                $rowCount++;
+            }
+        }
+
+        $first = $months[0][2];
+        $last = end($months)[3];
+
+        return response()->json([
+            'period' => $period,
+            'label' => $first->isSameDay($last) ? $first->format('d M Y') : $first->format('d M Y') . ' - ' . $last->format('d M Y'),
+            'target' => round($totalTarget, 2),
+            'achievement' => round($totalAchievement, 2),
+            'achievement_percent' => $totalTarget > 0 ? round($totalAchievement * 100 / $totalTarget, 2) : 0,
+            'rows' => $rowCount,
+        ]);
     }
 
     public function sales_target_users(Request $request)
