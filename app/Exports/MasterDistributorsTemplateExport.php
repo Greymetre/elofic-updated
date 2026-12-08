@@ -21,7 +21,7 @@ class MasterDistributorsTemplateExport implements FromCollection, WithHeadings
                 'Sales Zone', 'Area Territory' => 'Northwest/Northeast/HO/Central/North/South/East/West',
                 'Market Classification' => 'Urban/Rural/Semi-Urban',
                 'Registration Type' => 'Proprietorship/Partnership/Pvt Ltd/LLP',
-                'Sales Executive ID (JSON)' => '41926, 41931',
+                'Sales Executive ID' => '41926, 41931',
                 'Supervisor ID' => '41926',
                 'Customer Segment' => '2W/3W/LCV/HCV/Tractor',
                 'Shop Image', 'Profile Image', 'Documents', 'Cancelled Cheque',

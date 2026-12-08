@@ -376,9 +376,12 @@ class MasterDistributorsImport implements
 
             $salesExecutiveIds = [];
 
-            if (!empty($row['sales_executive_id_json'])) {
+            // column "Sales Executive ID" (older files: "Sales Executive ID (JSON)"); "41940, 42362" or "[41940,42362]"
+            $salesExecutiveRaw = $row['sales_executive_id'] ?? $row['sales_executive_id_json'] ?? null;
 
-                $value = trim($row['sales_executive_id_json']);
+            if (!empty($salesExecutiveRaw)) {
+
+                $value = trim((string) $salesExecutiveRaw);
 
                 if (Str::startsWith($value, '[')) {
 

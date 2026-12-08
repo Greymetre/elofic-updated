@@ -104,7 +104,7 @@ class MasterDistributorsExport implements FromCollection, WithHeadings, WithMapp
             'Product Categories',
             'Secondary Sales Required',
             'Last 12 Months Sales',
-            'Sales Executive ID (JSON)',
+            'Sales Executive ID',
             'Sales Executive Names',
             'Supervisor ID',
             'Supervisor Name',
@@ -217,7 +217,7 @@ $shippingAddresses = $distributor->shipping_address;
             $distributor->product_categories,
             $distributor->secondary_sales_required,
             $distributor->last_12_months_sales,
-            $distributor->sales_executive_id, // JSON stored hai
+            $this->salesExecutiveIdList($distributor),
             $salesExecutiveNames,
             $distributor->supervisor_id,
             $supervisorName,
@@ -238,5 +238,16 @@ $shippingAddresses = $distributor->shipping_address;
             $distributor->created_at?->format('d-m-Y H:i'),
             $distributor->updated_at?->format('d-m-Y H:i'),
         ];
+    }
+
+    /** Sales executive ids, stored as a JSON array ([41940,42362]), exported as plain text: "41940, 42362". */
+    private function salesExecutiveIdList($distributor): string
+    {
+        $ids = $distributor->sales_executive_id;
+        if (!is_array($ids)) {
+            $ids = json_decode((string) $ids, true) ?? [];
+        }
+
+        return implode(', ', array_filter(array_map(fn ($id) => trim((string) $id), (array) $ids), fn ($id) => $id !== ''));
     }
 }
