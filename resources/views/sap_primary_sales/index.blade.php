@@ -69,11 +69,11 @@
           <div class="ps-f"><label for="psFy">Financial year</label>
             <select id="psFy" class="form-control">
               <option value="">All years</option>
-              @foreach($financialYears as $fy => $fyLabel)<option value="{{ $fy }}">{{ $fyLabel }}{{ $fy === $currentFy ? ' (current)' : '' }}</option>@endforeach
+              @foreach($financialYears as $fy => $fyLabel)<option value="{{ $fy }}" {{ $fy === $currentFy ? 'selected' : '' }}>{{ $fyLabel }}{{ $fy === $currentFy ? ' (current)' : '' }}</option>@endforeach
             </select>
           </div>
-          <div class="ps-f"><label for="psFrom">From date</label><input type="date" id="psFrom" class="form-control"></div>
-          <div class="ps-f"><label for="psTo">To date</label><input type="date" id="psTo" class="form-control"></div>
+          <div class="ps-f"><label for="psFrom">From date</label><input type="date" id="psFrom" class="form-control" value="{{ $currentFy }}-04-01"></div>
+          <div class="ps-f"><label for="psTo">To date</label><input type="date" id="psTo" class="form-control" value="{{ $currentFy + 1 }}-03-31"></div>
           <div class="ps-f"><label for="psState">State</label>
             <select id="psState" class="form-control">
               <option value="">All states</option>
@@ -213,6 +213,7 @@ $(function () {
   let timer;
   // Financial year fills From / To with 01 Apr - 31 Mar; editing the dates by hand switches it back to "All years"
   const fyRange = y => [`${y}-04-01`, `${Number(y) + 1}-03-31`];
+  const currentFy = '{{ $currentFy }}';
   $('#psFy').on('change', function () {
     const y = $(this).val();
     const [from, to] = y ? fyRange(y) : ['', ''];
@@ -230,7 +231,16 @@ $(function () {
   });
   $('#psState').on('change', () => table.draw());
   $('#psKeyword').on('input', () => { clearTimeout(timer); timer = setTimeout(() => table.draw(), 400); });
-  $('#psReset').on('click', () => { $('#psFrom, #psTo, #psKeyword').val(''); $('#psState, #psFy').val(''); table.draw(); });
+  // Reset goes back to the default view: current financial year, all states, no search
+  $('#psReset').on('click', () => {
+    const [from, to] = fyRange(currentFy);
+    $('#psKeyword').val('');
+    $('#psState').val('');
+    $('#psFy').val(currentFy);
+    $('#psFrom').val(from);
+    $('#psTo').val(to);
+    table.draw();
+  });
 
   // Import: one button – pick the file, confirm, upload.
   $('#psChoose').on('click', () => $('#psFile').trigger('click'));
