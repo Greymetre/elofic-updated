@@ -497,6 +497,8 @@
         .ef-ptag { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px; background: #fff; border: 1px solid #e3e8f1; border-radius: 11px; box-shadow: var(--shadow); font-size: 11.5px; font-weight: 600; color: var(--txt2); white-space: nowrap; }
         .ef-ptag i { color: #2563eb; font-size: 15px; }
         #efCustomDates { animation: efFadeIn .35s var(--ease) both; }
+        #efFyWrap { animation: efFadeIn .35s var(--ease) both; }
+        #efFyWrap select { font-weight: 600; }
         #efCustomDates .ef-date { height: 38px; border-radius: 11px; border-color: #e3e8f1; padding: 0 10px; font-weight: 600; box-shadow: var(--shadow); }
         #efCustomDates .ef-date:focus { border-color: #93c5fd; box-shadow: 0 0 0 4px rgba(59,130,246,.12); }
         .ef-apply { height: 38px; padding: 0 16px; border-radius: 11px; background: linear-gradient(135deg, #2563eb, #4f46e5); box-shadow: 0 8px 16px -8px rgba(37,99,235,.8); transition: transform .2s, box-shadow .2s; }
@@ -694,6 +696,19 @@
                         <button type="button" class="ef-btn" data-filter="YTD">YTD (Apr-Mar)</button>
                         <button type="button" class="ef-btn" data-filter="CUSTOM">Custom</button>
                     </div>
+                    @php
+                        $efCurrentFy = now()->month >= 4 ? now()->year : now()->year - 1;
+                    @endphp
+                    {{-- financial year of the YTD filter (current FY = Apr to today, older FYs = full Apr - Mar) --}}
+                    <label class="ef-zone ef-fy" id="efFyWrap" title="Financial year" style="display:none">
+                        <i class="ti ti-calendar-event"></i>
+                        <select id="efFy" aria-label="Financial year">
+                            @for ($fy = $efCurrentFy; $fy >= $efCurrentFy - 4; $fy--)
+                                <option value="{{ $fy }}">FY {{ substr($fy, -2) }}-{{ substr($fy + 1, -2) }}{{ $fy === $efCurrentFy ? ' (current)' : '' }}</option>
+                            @endfor
+                        </select>
+                        <i class="ti ti-chevron-down chev"></i>
+                    </label>
                     <label class="ef-zone" title="Zone">
                         <i class="ti ti-map-2"></i>
                         <select id="efZone" aria-label="Zone">
@@ -1417,7 +1432,8 @@
             const urls = { secondary: root.dataset.secondaryUrl, product: root.dataset.productUrl, productPrimary: root.dataset.primaryProductsUrl, primary: root.dataset.primaryUrl, employees: root.dataset.employeesUrl, empVisits: root.dataset.empVisitsUrl };
             const charts = {};
             const colors = ['#3b82f6','#7c3aed','#16a34a','#ea580c','#d97706','#f43f5e','#06b6d4','#84cc16','#a855f7','#64748b'];
-            const state = { filterType: 'MTD', fromDate: document.getElementById('efFrom').value, toDate: document.getElementById('efTo').value, zoneId: document.getElementById('efZone').value, activeTab: 'secondary', loaded: { secondary: false, product: false, productPrimary: false, primary: false, employees: false } };
+            const efFy = document.getElementById('efFy');
+            const state = { fy: efFy ? efFy.value : '', filterType: 'MTD', fromDate: document.getElementById('efFrom').value, toDate: document.getElementById('efTo').value, zoneId: document.getElementById('efZone').value, activeTab: 'secondary', loaded: { secondary: false, product: false, productPrimary: false, primary: false, employees: false } };
             const loading = document.getElementById('efLoading');
             const error = document.getElementById('efError');
             const periodTag = document.getElementById('efPeriodTag');
@@ -1488,8 +1504,11 @@
             };
             // query string for the current filters, or for the current filters with some overridden (prefetch)
             const paramsFor = (over = {}) => {
-                const f = Object.assign({ filterType: state.filterType, fromDate: state.fromDate, toDate: state.toDate, zoneId: state.zoneId }, over);
+                const f = Object.assign({ filterType: state.filterType, fromDate: state.fromDate, toDate: state.toDate, zoneId: state.zoneId, fy: state.fy }, over);
                 const query = new URLSearchParams({ filterType: f.filterType });
+                if (f.filterType === 'YTD' && f.fy) {
+                    query.set('fy', f.fy);
+                }
                 if (f.filterType === 'CUSTOM') {
                     query.set('fromDate', f.fromDate);
                     query.set('toDate', f.toDate);
@@ -3430,6 +3449,8 @@
                 btn.classList.add('active');
                 state.filterType = btn.dataset.filter;
                 document.getElementById('efCustomDates').style.display = state.filterType === 'CUSTOM' ? 'flex' : 'none';
+                // financial-year picker belongs to YTD
+                if (efFy) document.getElementById('efFyWrap').style.display = state.filterType === 'YTD' ? '' : 'none';
                 if (state.filterType !== 'CUSTOM') {
                     resetLoaded();
                     load();
@@ -3438,6 +3459,11 @@
             document.getElementById('efApply').addEventListener('click', () => {
                 state.fromDate = document.getElementById('efFrom').value;
                 state.toDate = document.getElementById('efTo').value;
+                resetLoaded();
+                load();
+            });
+            if (efFy) efFy.addEventListener('change', () => {
+                state.fy = efFy.value;
                 resetLoaded();
                 load();
             });

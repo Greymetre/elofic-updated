@@ -3149,10 +3149,21 @@ class DashboardController extends Controller
         $today = Carbon::today();
 
         if ($type === 'YTD') {
-            $fyStartYear = $today->month >= 4 ? $today->year : $today->year - 1;
+            $currentFy = $today->month >= 4 ? $today->year : $today->year - 1;
+            // fy = start year of the chosen financial year (2025 = FY 25-26); default / invalid = current FY
+            $fyStartYear = (int) $request->input('fy', $currentFy);
+            if ($fyStartYear < 2000 || $fyStartYear > $currentFy) {
+                $fyStartYear = $currentFy;
+            }
+            $fyName = 'FY ' . substr((string) $fyStartYear, -2) . '-' . substr((string) ($fyStartYear + 1), -2);
             $from = Carbon::create($fyStartYear, 4, 1);
+            if ($fyStartYear < $currentFy) {
+                // a past financial year: the whole year, Apr - Mar
+                $to = Carbon::create($fyStartYear + 1, 3, 31);
+                return [$from->toDateString(), $to->toDateString(), $fyName . ' (Apr ' . $fyStartYear . ' - Mar ' . ($fyStartYear + 1) . ')'];
+            }
             $to = $today;
-            return [$from->toDateString(), $to->toDateString(), 'YTD Apr ' . $fyStartYear . ' - ' . $to->format('M Y')];
+            return [$from->toDateString(), $to->toDateString(), $fyName . ' YTD (Apr ' . $fyStartYear . ' - ' . $to->format('M Y') . ')'];
         }
 
         if ($type === 'CUSTOM' && $request->filled('fromDate') && $request->filled('toDate')) {
@@ -3544,6 +3555,7 @@ class DashboardController extends Controller
             'fromDate' => (string) $request->input('fromDate', ''),
             'toDate' => (string) $request->input('toDate', ''),
             'zoneId' => (string) $request->input('zoneId', ''),
+            'fy' => (string) $request->input('fy', ''),
         ];
         // Scoped viewers (BM etc.) get their own cache entry; full-access roles share one.
         $scopeIds = $this->eloficScopeUserIds();
