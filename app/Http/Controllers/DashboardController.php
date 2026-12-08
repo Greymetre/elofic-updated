@@ -3421,12 +3421,7 @@ class DashboardController extends Controller
                     ->where('tu.branch_id', $zoneId);
             }
         }
-        if ($this->efHasColumn('salestargetusers', 'month')) {
-            $query->whereIn('month', $this->eloficTargetMonthValues($fromdate, $todate));
-        }
-        if ($this->efHasColumn('salestargetusers', 'year')) {
-            $query->whereIn(DB::raw('YEAR(year)'), $this->eloficTargetYears($fromdate, $todate));
-        }
+        $this->eloficWhereTargetPeriod($query, 'salestargetusers', $fromdate, $todate);
         if (!$this->eloficApplyTargetUserScope($query, 'salestargetusers')) {
             return 0.0;
         }
@@ -3449,12 +3444,7 @@ class DashboardController extends Controller
         if (!$this->eloficApplyTargetUserScope($query, 'branchwise_targets')) {
             return 0.0;
         }
-        if ($this->efHasColumn('branchwise_targets', 'month')) {
-            $query->whereIn('month', $this->eloficTargetMonthValues($fromdate, $todate));
-        }
-        if ($this->efHasColumn('branchwise_targets', 'year')) {
-            $query->whereIn(DB::raw('YEAR(year)'), $this->eloficTargetYears($fromdate, $todate));
-        }
+        $this->eloficWhereTargetPeriod($query, 'branchwise_targets', $fromdate, $todate);
 
         $target = $this->efHasColumn('branchwise_targets', 'target') ? (float) (clone $query)->sum('target') : 0;
         if ($target <= 0 && $this->efHasColumn('branchwise_targets', 'amount')) {
@@ -3476,12 +3466,7 @@ class DashboardController extends Controller
             if ($this->efHasColumn('salestargetusers', 'type')) {
                 $query->where('type', 'primary');
             }
-            if ($this->efHasColumn('salestargetusers', 'month')) {
-                $query->whereIn('month', $this->eloficTargetMonthValues($fromdate, $todate));
-            }
-            if ($this->efHasColumn('salestargetusers', 'year')) {
-                $query->whereIn(DB::raw('YEAR(year)'), $this->eloficTargetYears($fromdate, $todate));
-            }
+            $this->eloficWhereTargetPeriod($query, 'salestargetusers', $fromdate, $todate);
             if ($branchName && $this->efHasColumn('salestargetusers', 'branch_id')) {
                 $branchIds = DB::table('branches')->where('branch_name', $branchName)->pluck('id');
                 if ($branchIds->isNotEmpty()) {
@@ -3498,12 +3483,7 @@ class DashboardController extends Controller
             if ($this->efHasColumn('branchwise_targets', 'type')) {
                 $query->where('type', 'primary');
             }
-            if ($this->efHasColumn('branchwise_targets', 'month')) {
-                $query->whereIn('month', $this->eloficTargetMonthValues($fromdate, $todate));
-            }
-            if ($this->efHasColumn('branchwise_targets', 'year')) {
-                $query->whereIn(DB::raw('YEAR(year)'), $this->eloficTargetYears($fromdate, $todate));
-            }
+            $this->eloficWhereTargetPeriod($query, 'branchwise_targets', $fromdate, $todate);
             if ($branchName) {
                 $query->where('branch_name', $branchName);
             }
@@ -3532,6 +3512,40 @@ class DashboardController extends Controller
         $query->whereIn($table . '.' . $column, $scopeIds);
 
         return true;
+    }
+
+    /**
+     * Limits a target table to exactly the months of the period, each month with its own year
+     * (Apr 2025 … Mar 2026 for FY 25-26). Matching month IN (...) and year IN (...) separately
+     * also pulled in Apr–Dec 2026, so a past FY showed the current FY's target.
+     */
+    private function eloficWhereTargetPeriod($query, string $table, string $fromdate, string $todate): void
+    {
+        $hasMonth = $this->efHasColumn($table, 'month');
+        $hasYear = $this->efHasColumn($table, 'year');
+        if (!$hasMonth && !$hasYear) {
+            return;
+        }
+        if (!$hasYear) {
+            $query->whereIn("{$table}.month", $this->eloficTargetMonthValues($fromdate, $todate));
+            return;
+        }
+        if (!$hasMonth) {
+            $query->whereIn(DB::raw("YEAR({$table}.year)"), $this->eloficTargetYears($fromdate, $todate));
+            return;
+        }
+
+        $months = $this->eloficMonthlyBuckets($fromdate, $todate)
+            ->map(fn ($bucket) => Carbon::parse($bucket['from'])->startOfMonth())
+            ->unique(fn ($date) => $date->format('Y-m'));
+        $query->where(function ($period) use ($months, $table) {
+            foreach ($months as $date) {
+                $period->orWhere(function ($month) use ($date, $table) {
+                    $month->whereIn("{$table}.month", [$date->format('M'), $date->format('F'), $date->format('m'), $date->format('n')])
+                        ->whereRaw("YEAR({$table}.year) = ?", [$date->year]);
+                });
+            }
+        });
     }
 
     private function eloficTargetYears(string $fromdate, string $todate): array
@@ -3727,9 +3741,6 @@ class DashboardController extends Controller
                 $targets[$userId] = ($targets[$userId] ?? 0) + $this->eloficTargetLakhToRupees((float) $amount);
             }
         };
-        $monthValues = $this->eloficTargetMonthValues($fromdate, $todate);
-        $years = $this->eloficTargetYears($fromdate, $todate);
-
         $add(DB::table('sales_targets')
             ->whereIn('userid', $userIds)
             ->whereBetween(DB::raw('DATE(startdate)'), [$fromdate, $todate])
@@ -3741,24 +3752,14 @@ class DashboardController extends Controller
             $userColumn = $this->efHasColumn('salestargetusers', 'user_id') ? 'user_id' : ($this->efHasColumn('salestargetusers', 'userid') ? 'userid' : null);
             if ($userColumn) {
                 $query = DB::table('salestargetusers')->whereIn($userColumn, $userIds);
-                if ($this->efHasColumn('salestargetusers', 'month')) {
-                    $query->whereIn('month', $monthValues);
-                }
-                if ($this->efHasColumn('salestargetusers', 'year')) {
-                    $query->whereIn(DB::raw('YEAR(year)'), $years);
-                }
+                $this->eloficWhereTargetPeriod($query, 'salestargetusers', $fromdate, $todate);
                 $add($query->groupBy($userColumn)->selectRaw("{$userColumn} as uid, SUM(target) as total")->pluck('total', 'uid'));
             }
         }
 
         if ($this->efHasTable('branchwise_targets') && $this->efHasColumn('branchwise_targets', 'user_id')) {
             $query = DB::table('branchwise_targets')->whereIn('user_id', $userIds);
-            if ($this->efHasColumn('branchwise_targets', 'month')) {
-                $query->whereIn('month', $monthValues);
-            }
-            if ($this->efHasColumn('branchwise_targets', 'year')) {
-                $query->whereIn(DB::raw('YEAR(year)'), $years);
-            }
+            $this->eloficWhereTargetPeriod($query, 'branchwise_targets', $fromdate, $todate);
             $add($query->groupBy('user_id')->selectRaw('user_id as uid, SUM(target) as total')->pluck('total', 'uid'));
         }
 
