@@ -1441,6 +1441,7 @@
                         </li> -->
                         @endif
 
+                        {{-- Dealer product catalogue (dealer_product) – hidden from the menu; route still works.
                         @if(auth()->user()->can('dealer_product_access'))
                         <li class="nav-link hide_icon {{ request()->is('dealer_product*') ? 'active' : '' }}">
                             <a class="hoveradd" href="{{ url('dealer_product') }}">
@@ -1450,6 +1451,7 @@
                             </a>
                         </li>
                         @endif
+                        --}}
                         @if(auth()->user()->can('target_users_access') || auth()->user()->can('primary_sales_access'))
                         <li
                             class="nav-link {{ request()->is('sales_users*') || request()->is('sales_dealer*') || request()->is('primary-sales*') ? 'active' : '' }}">
