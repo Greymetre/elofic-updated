@@ -1735,12 +1735,14 @@ class DashboardController extends Controller
             $lines = $this->eloficOrderDetailsBase($fromdate, $todate, $zoneId)
                 ->join('products as p', 'p.id', '=', 'od.product_id')
                 ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
+                // buyer's state (states.id) for the product x state trend
+                ->leftJoin('secondary_customers as sc_st', 'sc_st.id', '=', 'o.buyer_id')
                 ->selectRaw("od.product_id as pid,
                     COALESCE(NULLIF(p.product_name, ''), CONCAT('Product #', od.product_id)) as name,
                     COALESCE(NULLIF(p.product_code, ''), '') as code,
                     COALESCE(NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), '') as segment, '' as ptype,
                     od.line_total as value, od.quantity as qty, o.order_date as sale_date,
-                    o.id as doc, o.buyer_id as buyer, {$npdSql} as npd, {$launchSql} as launch_date", $npdBindings);
+                    o.id as doc, o.buyer_id as buyer, sc_st.state_id as state, {$npdSql} as npd, {$launchSql} as launch_date", $npdBindings);
 
             return DB::query()->fromSub($lines, 'x');
         }
@@ -1767,7 +1769,7 @@ class DashboardController extends Controller
                 COALESCE(NULLIF(ps.material_group_1, ''), NULLIF(c.category_name, ''), NULLIF(p.new_group, ''), '') as segment,
                 COALESCE(NULLIF(ps.material_group_desc, ''), '') as ptype,
                 ps.net_amount as value, ps.quantity as qty, ps.invoice_date as sale_date,
-                ps.invoiceno as doc, ps.dealer_code as buyer, {$npdSql} as npd, {$launchSql} as launch_date", $npdBindings);
+                ps.invoiceno as doc, ps.dealer_code as buyer, TRIM(ps.state) as state, {$npdSql} as npd, {$launchSql} as launch_date", $npdBindings);
 
         return DB::query()->fromSub($lines, 'x');
     }
@@ -2064,22 +2066,105 @@ class DashboardController extends Controller
      * day-wise for MTD / short custom ranges (up to 62 days), month-wise for YTD / longer ranges.
      * product_id = product id, or "sap:<item code>" for SAP items not in the product master (source=primary).
      */
-    public function eloficProductTrend(Request $request)
+    /** Product of a trend request: a products.id, or "sap:<item_code>" for SAP items not in the product master (primary only). */
+    private function eloficTrendProduct(string $source, string $pid): array
     {
-        $source = $this->eloficProductSource($request);
-        $pid = trim((string) $request->input('product_id'));
         if (str_starts_with($pid, 'sap:')) {
             abort_if($source !== 'primary', 404, 'Product not found');
             $code = substr($pid, 4);
             $row = DB::table('sap_primary_sales')->where('item_code', $code)->first(['item_code', 'item_description']);
             abort_if(!$row, 404, 'Product not found');
-            $product = ['id' => $pid, 'label' => $row->item_description ?: $code, 'code' => $code];
-        } else {
-            $row = DB::table('products')->where('id', (int) $pid)->first(['id', 'product_name', 'product_code']);
-            abort_if(!$row, 404, 'Product not found');
-            $pid = (string) $row->id;
-            $product = ['id' => $pid, 'label' => $row->product_name, 'code' => (string) $row->product_code];
+            return ['id' => $pid, 'label' => $row->item_description ?: $code, 'code' => $code];
         }
+        $row = DB::table('products')->where('id', (int) $pid)->first(['id', 'product_name', 'product_code']);
+        abort_if(!$row, 404, 'Product not found');
+        return ['id' => (string) $row->id, 'label' => $row->product_name, 'code' => (string) $row->product_code];
+    }
+
+    /**
+     * Sale of one product in one state: day-wise up to 62 days, else month-wise.
+     * Primary: state = SAP customer_state name. Secondary: state = states.id of the buyer (secondary customer).
+     * Params: source, product_id, state, plus the dashboard period / zone filters.
+     */
+    public function eloficProductStateTrend(Request $request)
+    {
+        $source = $this->eloficProductSource($request);
+        $product = $this->eloficTrendProduct($source, trim((string) $request->input('product_id')));
+        $pid = $product['id'];
+        $state = trim((string) $request->input('state'));
+        abort_if($state === '', 404, 'State not found');
+        if ($source === 'primary') {
+            $stateName = $state;
+        } else {
+            $stateName = DB::table('states')->where('id', (int) $state)->value('state_name');
+            abort_if($stateName === null, 404, 'State not found');
+            $state = (string) (int) $state;
+        }
+
+        [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
+        $zoneId = $this->eloficDashboardZoneId($request);
+        $from = Carbon::parse($fromdate);
+        $to = Carbon::parse($todate);
+        $daily = $from->diffInDays($to) < 62;
+        $format = $daily ? '%Y-%m-%d' : '%Y-%m';
+
+        $lines = fn () => $this->eloficProductLines($source, $fromdate, $todate, $zoneId);
+        $rows = $lines()->where('pid', $pid)->where('state', $state)
+            ->groupBy('bucket')
+            ->selectRaw("DATE_FORMAT(sale_date, '{$format}') as bucket, SUM(value) as value, SUM(qty) as qty, COUNT(DISTINCT doc) as orders, COUNT(DISTINCT buyer) as distributors")
+            ->get()->keyBy('bucket');
+        $info = $lines()->where('pid', $pid)->where('state', $state)
+            ->selectRaw('COUNT(DISTINCT doc) as orders, COUNT(DISTINCT buyer) as distributors')->first();
+        $productAll = (float) $lines()->where('pid', $pid)->sum('value');   // this product, all states
+        $stateAll = (float) $lines()->where('state', $state)->sum('value'); // this state, all products
+
+        $point = function (string $key, string $label) use ($rows) {
+            $r = $rows[$key] ?? null;
+            return ['label' => $label, 'value' => (float) ($r->value ?? 0), 'qty' => (float) ($r->qty ?? 0), 'orders' => (int) ($r->orders ?? 0), 'distributors' => (int) ($r->distributors ?? 0)];
+        };
+        $points = collect();
+        if ($daily) {
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $points->push($point($d->format('Y-m-d'), $d->format('d M')));
+            }
+        } else {
+            foreach ($this->eloficMonthlyBuckets($fromdate, $todate) as $b) {
+                $points->push($point(substr($b['from'], 0, 7), $b['label']));
+            }
+        }
+
+        $total = (float) $points->sum('value');
+        $peak = $points->sortByDesc('value')->first();
+        $stateLabel = $this->eloficStateLabel($stateName);
+
+        return response()->json([
+            'periodLabel' => $periodLabel,
+            'mode' => $source,
+            'granularity' => $daily ? 'day' : 'month',
+            'item' => ['id' => $pid, 'label' => $product['label'] . ' · ' . $stateLabel, 'code' => $product['code']],
+            'product' => $product,
+            'state' => ['id' => $state, 'label' => $stateLabel],
+            'points' => $points->values(),
+            'summary' => [
+                'value' => $total,
+                'qty' => (float) $points->sum('qty'),
+                'orders' => (int) ($info->orders ?? 0),
+                'distributors' => (int) ($info->distributors ?? 0),
+                'shareOfProduct' => $productAll > 0 ? round($total / $productAll * 100, 2) : 0,
+                'shareOfState' => $stateAll > 0 ? round($total / $stateAll * 100, 2) : 0,
+                'productAll' => $productAll,
+                'average' => $points->count() ? round($total / $points->count(), 2) : 0,
+                'peakLabel' => $peak && $peak['value'] > 0 ? $peak['label'] : null,
+                'peakValue' => $peak['value'] ?? 0,
+            ],
+        ]);
+    }
+
+    public function eloficProductTrend(Request $request)
+    {
+        $source = $this->eloficProductSource($request);
+        $product = $this->eloficTrendProduct($source, trim((string) $request->input('product_id')));
+        $pid = $product['id'];
 
         [$fromdate, $todate, $periodLabel] = $this->eloficDashboardPeriod($request);
         $zoneId = $this->eloficDashboardZoneId($request);

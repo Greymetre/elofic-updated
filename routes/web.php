@@ -259,6 +259,7 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('dashboard/products', [DashboardController::class, 'eloficProductDashboard'])->name('dashboard.products');
     Route::get('dashboard/products/search', [DashboardController::class, 'eloficProductSearch'])->name('dashboard.products.search');
     Route::get('dashboard/products/trend', [DashboardController::class, 'eloficProductTrend'])->name('dashboard.products.trend');
+    Route::get('dashboard/products/state-trend', [DashboardController::class, 'eloficProductStateTrend'])->name('dashboard.products.state-trend');
     Route::get('dashboard/primary-products', [DashboardController::class, 'eloficPrimaryProductDashboard'])->name('dashboard.primary-products');
     Route::get('dashboard/distributors/search', [DashboardController::class, 'eloficDistributorSearch'])->name('dashboard.distributors.search');
     Route::get('dashboard/distributors/trend', [DashboardController::class, 'eloficDistributorTrend'])->name('dashboard.distributors.trend');
