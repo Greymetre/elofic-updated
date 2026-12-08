@@ -769,6 +769,7 @@
         }
     </style>
     </style>
+    <link href="{{ asset('assets/css/sidebar-premium.css?v=' . now()->timestamp) }}" rel="stylesheet" />
     <!-- Scripts -->
 </head>
 
