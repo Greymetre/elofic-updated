@@ -2854,27 +2854,34 @@ class DashboardController extends Controller
             ->selectRaw('o.created_by as uid, SUM(od.line_total) as total')
             ->pluck('total', 'uid');
         $primaryByUser = $this->eloficPrimaryAchievementByUser($fromdate, $todate, $users);
-        $targetsByUser = $this->eloficEmployeeTargetsByUser($fromdate, $todate, $userIds->all());
 
-        $employeeTargets = $users->map(function ($user) use ($secondaryByUser, $primaryByUser, $targetsByUser) {
-            $secondaryAchievement = (float) ($secondaryByUser[$user->id] ?? 0);
-            $primaryAchievement = (float) ($primaryByUser[$user->id] ?? 0);
-            $target = (float) ($targetsByUser[$user->id] ?? 0);
-            $achievement = $secondaryAchievement + $primaryAchievement;
-            $employeeCode = trim((string) ($user->name ?? ''));
-            return [
-                'label' => $employeeCode !== '' ? $employeeCode : ('User #' . $user->id),
-                'name' => $user->name ?: ('User #' . $user->id),
-                'code' => trim((string) ($user->employee_codes ?? '')),
-                'achievement' => $achievement,
-                'target' => $target,
-                'achievementPercent' => $target > 0 ? round(($achievement / $target) * 100, 2) : 0,
-            ];
-        })
+        // Target vs achievement, kept apart by type:
+        //  secondary = order value (orders) vs secondary targets
+        //  primary   = SAP invoice value vs primary targets – only employees who have a primary target
+        $employeeRows = function ($achievementByUser, array $targetsByUser) use ($users) {
+            return $users->map(function ($user) use ($achievementByUser, $targetsByUser) {
+                $achievement = (float) ($achievementByUser[$user->id] ?? 0);
+                $target = (float) ($targetsByUser[$user->id] ?? 0);
+                $employeeCode = trim((string) ($user->name ?? ''));
+                return [
+                    'label' => $employeeCode !== '' ? $employeeCode : ('User #' . $user->id),
+                    'name' => $user->name ?: ('User #' . $user->id),
+                    'code' => trim((string) ($user->employee_codes ?? '')),
+                    'achievement' => $achievement,
+                    'target' => $target,
+                    'achievementPercent' => $target > 0 ? round(($achievement / $target) * 100, 2) : 0,
+                ];
+            });
+        };
+        $employeeTargets = $employeeRows($secondaryByUser, $this->eloficEmployeeTargetsByUser($fromdate, $todate, $userIds->all(), 'secondary'))
             ->filter(fn ($row) => $row['achievement'] > 0 || $row['target'] > 0)
             ->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)
             ->values()
             ->take(60);
+        $employeePrimaryTargets = $employeeRows($primaryByUser, $this->eloficEmployeeTargetsByUser($fromdate, $todate, $userIds->all(), 'primary'))
+            ->filter(fn ($row) => $row['target'] > 0)
+            ->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
 
         $visits = $this->eloficVisitStats($fromdate, $todate, $userIds);
 
@@ -2895,6 +2902,7 @@ class DashboardController extends Controller
             ],
             'charts' => [
                 'employeeTargetVsAchievement' => $employeeTargets,
+                'employeeTargetVsAchievementPrimary' => $employeePrimaryTargets,
                 'visits' => $visits,
             ],
         ];
@@ -3729,8 +3737,12 @@ class DashboardController extends Controller
         return $result;
     }
 
-    /** Employee targets (rupees) per user in grouped queries: sales_targets + salestargetusers + branchwise_targets. */
-    private function eloficEmployeeTargetsByUser(string $fromdate, string $todate, array $userIds): array
+    /**
+     * Employee targets (rupees) per user in grouped queries, for one type:
+     *  secondary = sales_targets (untyped, legacy) + salestargetusers / branchwise_targets with type secondary or blank
+     *  primary   = salestargetusers / branchwise_targets with type primary
+     */
+    private function eloficEmployeeTargetsByUser(string $fromdate, string $todate, array $userIds, string $type = 'secondary'): array
     {
         $targets = [];
         if (empty($userIds)) {
@@ -3741,26 +3753,47 @@ class DashboardController extends Controller
                 $targets[$userId] = ($targets[$userId] ?? 0) + $this->eloficTargetLakhToRupees((float) $amount);
             }
         };
-        $add(DB::table('sales_targets')
-            ->whereIn('userid', $userIds)
-            ->whereBetween(DB::raw('DATE(startdate)'), [$fromdate, $todate])
-            ->groupBy('userid')
-            ->selectRaw('userid as uid, SUM(amount) as total')
-            ->pluck('total', 'uid'));
+        // true when the table can hold this type of target (an untyped table only holds secondary targets)
+        $ofType = function ($query, string $table) use ($type): bool {
+            if (!$this->efHasColumn($table, 'type')) {
+                return $type === 'secondary';
+            }
+            if ($type === 'primary') {
+                $query->where("{$table}.type", 'primary');
+            } else {
+                $query->where(function ($typeQuery) use ($table) {
+                    $typeQuery->where("{$table}.type", 'secondary')->orWhereNull("{$table}.type")->orWhere("{$table}.type", '');
+                });
+            }
+            return true;
+        };
+
+        if ($type === 'secondary') {
+            $add(DB::table('sales_targets')
+                ->whereIn('userid', $userIds)
+                ->whereBetween(DB::raw('DATE(startdate)'), [$fromdate, $todate])
+                ->groupBy('userid')
+                ->selectRaw('userid as uid, SUM(amount) as total')
+                ->pluck('total', 'uid'));
+        }
 
         if ($this->efHasTable('salestargetusers')) {
             $userColumn = $this->efHasColumn('salestargetusers', 'user_id') ? 'user_id' : ($this->efHasColumn('salestargetusers', 'userid') ? 'userid' : null);
             if ($userColumn) {
                 $query = DB::table('salestargetusers')->whereIn($userColumn, $userIds);
-                $this->eloficWhereTargetPeriod($query, 'salestargetusers', $fromdate, $todate);
-                $add($query->groupBy($userColumn)->selectRaw("{$userColumn} as uid, SUM(target) as total")->pluck('total', 'uid'));
+                if ($ofType($query, 'salestargetusers')) {
+                    $this->eloficWhereTargetPeriod($query, 'salestargetusers', $fromdate, $todate);
+                    $add($query->groupBy($userColumn)->selectRaw("{$userColumn} as uid, SUM(target) as total")->pluck('total', 'uid'));
+                }
             }
         }
 
         if ($this->efHasTable('branchwise_targets') && $this->efHasColumn('branchwise_targets', 'user_id')) {
             $query = DB::table('branchwise_targets')->whereIn('user_id', $userIds);
-            $this->eloficWhereTargetPeriod($query, 'branchwise_targets', $fromdate, $todate);
-            $add($query->groupBy('user_id')->selectRaw('user_id as uid, SUM(target) as total')->pluck('total', 'uid'));
+            if ($ofType($query, 'branchwise_targets')) {
+                $this->eloficWhereTargetPeriod($query, 'branchwise_targets', $fromdate, $todate);
+                $add($query->groupBy('user_id')->selectRaw('user_id as uid, SUM(target) as total')->pluck('total', 'uid'));
+            }
         }
 
         return $targets;

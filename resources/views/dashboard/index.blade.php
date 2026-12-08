@@ -676,6 +676,7 @@
         /* KPI money values must not wrap inside the small target boxes */
         .ef-target-val { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .ef-chip { padding: 5px 11px; border-radius: 7px; font-size: 10.5px; }
+        .ef-empctl { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .ef-sortbar { padding: 3px; border-radius: 10px; background: #f1f5f9; box-shadow: inset 0 0 0 1px #e9eef5; }
     </style>
 
@@ -1401,11 +1402,11 @@
 
                 <div class="ef-slabel">Target vs Achievement - all employees</div>
                 <div class="ef-card ef-chart ef-reveal" style="--d:.05s">
-                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon"><i class="ti ti-chart-bar"></i></span><span>Employee target vs achievement<small>Scroll sideways to see everyone &middot; bar colour = achievement band</small></span></span>
-                        <span class="ef-sortbar"><button type="button" class="ef-chip active" data-emp-sort="pct">Achievement %</button><button type="button" class="ef-chip" data-emp-sort="value">Value</button><button type="button" class="ef-chip" data-emp-sort="name">A - Z</button></span>
+                    <div class="ef-chtitle"><span class="ef-tleft"><span class="ef-chicon"><i class="ti ti-chart-bar"></i></span><span>Employee target vs achievement<small data-emp-src-sub>Secondary sales (orders) vs secondary target &middot; scroll sideways &middot; bar colour = achievement band</small></span></span>
+                        <span class="ef-empctl"><span class="ef-sortbar"><button type="button" class="ef-chip active" data-emp-src="secondary">Secondary</button><button type="button" class="ef-chip" data-emp-src="primary">Primary</button></span><span class="ef-sortbar"><button type="button" class="ef-chip active" data-emp-sort="pct">Achievement %</button><button type="button" class="ef-chip" data-emp-sort="value">Value</button><button type="button" class="ef-chip" data-emp-sort="name">A - Z</button></span></span>
                     </div>
                     <div class="ef-legend"><span class="ef-legitem"><span class="ef-legsq" style="background:#16a34a;"></span>90%+</span><span class="ef-legitem"><span class="ef-legsq" style="background:#3b82f6;"></span>75-89%</span><span class="ef-legitem"><span class="ef-legsq" style="background:#d97706;"></span>60-74%</span><span class="ef-legitem"><span class="ef-legsq" style="background:#dc2626;"></span>&lt;60%</span><span class="ef-legitem"><span class="ef-legsq" style="background:#e2e8f0;border:1px solid #cbd5e1;"></span>Target</span></div>
-                    <div class="ef-empty" data-empty="empTarget">No employee achievement or target found for this period</div>
+                    <div class="ef-empty" data-empty="empTarget" data-emp-empty>No employee achievement or target found for this period</div>
                     <div class="ef-emp-chart-wrap"><div class="ef-emp-chart-inner"><canvas id="empTarget"></canvas></div></div>
                 </div>
 
@@ -3067,8 +3068,17 @@
             const pctLabel = v => Number(v || 0).toFixed(1).replace(/\.0$/, '') + '%';
             let empRows = [];
             let empSort = 'pct';
+            // Secondary / Primary tab of the employee target chart
+            let empSrc = 'secondary';
+            let empPrimaryRows = [];
+            const empSrcText = {
+                secondary: { sub: 'Secondary sales (orders) vs secondary target · scroll sideways · bar colour = achievement band', empty: 'No employee achievement or target found for this period' },
+                primary: { sub: 'Primary sales (SAP invoices) vs primary target · only employees with a primary target · scroll sideways', empty: 'No employee has a primary target for this period' }
+            };
             const renderEmpChart = () => {
-                const rows = empRows.slice();
+                document.querySelector('[data-emp-src-sub]').textContent = empSrcText[empSrc].sub;
+                document.querySelector('[data-emp-empty]').textContent = empSrcText[empSrc].empty;
+                const rows = (empSrc === 'primary' ? empPrimaryRows : empRows).slice();
                 if (empSort === 'pct') rows.sort((a, b) => Number(b.achievementPercent || 0) - Number(a.achievementPercent || 0) || Number(b.achievement || 0) - Number(a.achievement || 0));
                 else if (empSort === 'value') rows.sort((a, b) => Number(b.achievement || 0) - Number(a.achievement || 0));
                 else rows.sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, { numeric: true, sensitivity: 'base' }));
@@ -3331,6 +3341,7 @@
                 countUp(document.querySelector('[data-emp-summary="uniqueActiveCustomers"]'), s.uniqueActiveCustomers, compact);
 
                 empRows = data.charts.employeeTargetVsAchievement || [];
+                empPrimaryRows = data.charts.employeeTargetVsAchievementPrimary || [];
                 const withTarget = empRows.filter(r => Number(r.target || 0) > 0);
                 const onTarget = withTarget.filter(r => Number(r.achievementPercent || 0) >= 90).length;
                 countUp(document.querySelector('[data-emp-hero="market"]'), market, compact);
@@ -3399,7 +3410,12 @@
             document.querySelectorAll('[data-emp-sort]').forEach(btn => btn.addEventListener('click', () => {
                 document.querySelectorAll('[data-emp-sort]').forEach(b => b.classList.toggle('active', b === btn));
                 empSort = btn.dataset.empSort;
-                if (empRows.length) renderEmpChart();
+                renderEmpChart();
+            }));
+            document.querySelectorAll('[data-emp-src]').forEach(btn => btn.addEventListener('click', () => {
+                document.querySelectorAll('[data-emp-src]').forEach(b => b.classList.toggle('active', b === btn));
+                empSrc = btn.dataset.empSrc;
+                renderEmpChart();
             }));
             // ---- Data loading: per tab+filter client cache, stale-response guard, background prefetch ----
             const renderers = { secondary: renderSecondary, product: renderProduct, productPrimary: renderProduct, primary: renderPrimary, employees: renderEmployees };
