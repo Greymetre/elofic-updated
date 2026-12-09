@@ -144,6 +144,12 @@ Route::get('/', function () {
     return view('auth.login');
 });
 
+Route::get('/captcha-refresh', function () {
+    return response()->json([
+        'captcha' => (string) loginCaptchaImage(),
+    ]);
+})->middleware('throttle:30,1');
+
 Route::get('aboutus', function () {
     return view('aboutus');
 });

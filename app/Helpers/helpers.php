@@ -1604,3 +1604,187 @@ function getRoadDistance($lat1,$lng1,$lat2,$lng2)
 
     return '';
 }
+
+/*
+|--------------------------------------------------------------------------
+| Login captcha (shown after 3 failed login attempts)
+|--------------------------------------------------------------------------
+| Self-contained image captcha: GD renders a PNG data URI (SVG fallback when
+| GD is unavailable). Only a hash of the code is kept in the session.
+*/
+
+if (! function_exists('loginCaptchaCode')) {
+    function loginCaptchaCode(int $length = 5): string
+    {
+        $characters = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+        $code = '';
+
+        for ($i = 0; $i < $length; $i++) {
+            $code .= $characters[random_int(0, strlen($characters) - 1)];
+        }
+
+        return $code;
+    }
+}
+
+if (! function_exists('loginCaptchaSvg')) {
+    function loginCaptchaSvg(string $code, int $width = 150, int $height = 45): string
+    {
+        $slot = ($width - 20) / strlen($code);
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' . $width . '" height="' . $height . '" viewBox="0 0 ' . $width . ' ' . $height . '">';
+        $svg .= '<rect width="100%" height="100%" fill="#f8fafc"/>';
+
+        foreach (str_split($code) as $i => $char) {
+            $x = round(10 + $i * $slot + $slot / 2 + random_int(-2, 2), 1);
+            $y = round($height / 2 + 9 + random_int(-3, 3), 1);
+            $svg .= '<text x="' . $x . '" y="' . $y . '" text-anchor="middle" font-family="Verdana, sans-serif" font-size="' . random_int(24, 28) . '" font-weight="700" fill="#1e293b" transform="rotate(' . random_int(-15, 15) . ' ' . $x . ' ' . $y . ')">' . e($char) . '</text>';
+        }
+
+        for ($i = 0; $i < 3; $i++) {
+            $svg .= '<line x1="' . random_int(0, 20) . '" y1="' . random_int(5, $height - 5) . '" x2="' . random_int($width - 20, $width) . '" y2="' . random_int(5, $height - 5) . '" stroke="#334155" stroke-width="1.6" opacity=".7"/>';
+        }
+
+        $svg .= '</svg>';
+
+        return 'data:image/svg+xml;base64,' . base64_encode($svg);
+    }
+}
+
+if (! function_exists('loginCaptchaRender')) {
+    function loginCaptchaRender(string $code, int $width = 150, int $height = 45, ?string $ttfFont = null): string
+    {
+        if (! function_exists('imagecreatetruecolor') || ! function_exists('imagerotate')) {
+            return loginCaptchaSvg($code, $width, $height);
+        }
+
+        $image = imagecreatetruecolor($width, $height);
+        imagefilledrectangle($image, 0, 0, $width, $height, imagecolorallocate($image, 248, 250, 252));
+
+        $palette = [[30, 41, 59], [15, 23, 42], [51, 65, 85]];
+        $font = 5;
+        $glyphWidth = imagefontwidth($font) + 2;
+        $glyphHeight = imagefontheight($font) + 2;
+        $slot = ($width - 20) / strlen($code);
+
+        // DejaVu ships with dompdf (a project dependency); fall back to GD's bitmap font without it.
+        $ttf = $ttfFont ?? (function_exists('base_path') ? base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSans-Bold.ttf') : null);
+        $useTtf = $ttf && is_file($ttf) && function_exists('imagettftext');
+
+        foreach (str_split($code) as $i => $char) {
+            if ($useTtf) {
+                [$r, $g, $b] = $palette[array_rand($palette)];
+                $size = random_int(19, 22);
+                $angle = random_int(-18, 18);
+                $box = imagettfbbox($size, 0, $ttf, $char);
+                $charWidth = abs($box[2] - $box[0]);
+                $x = (int) round(10 + $i * $slot + ($slot - $charWidth) / 2) + random_int(-2, 2);
+                $y = (int) round($height / 2 + $size / 2) + random_int(-3, 3);
+                imagettftext($image, $size, $angle, $x, $y, imagecolorallocate($image, $r, $g, $b), $ttf, $char);
+                continue;
+            }
+
+            $glyph = imagecreatetruecolor($glyphWidth, $glyphHeight);
+            imagealphablending($glyph, false);
+            imagesavealpha($glyph, true);
+            $transparent = imagecolorallocatealpha($glyph, 248, 250, 252, 127);
+            imagefilledrectangle($glyph, 0, 0, $glyphWidth, $glyphHeight, $transparent);
+
+            [$r, $g, $b] = $palette[array_rand($palette)];
+            imagestring($glyph, $font, 1, 1, $char, imagecolorallocate($glyph, $r, $g, $b));
+
+            $rotated = imagerotate($glyph, random_int(-15, 15), $transparent);
+            imagesavealpha($rotated, true);
+
+            $scale = random_int(215, 240) / 100;
+            $dw = (int) round(imagesx($rotated) * $scale);
+            $dh = (int) round(imagesy($rotated) * $scale);
+            $dx = (int) round(10 + $i * $slot + ($slot - $dw) / 2) + random_int(-2, 2);
+            $dy = (int) round(($height - $dh) / 2) + random_int(-3, 3);
+
+            imagecopyresampled($image, $rotated, $dx, $dy, 0, 0, $dw, $dh, imagesx($rotated), imagesy($rotated));
+
+            imagedestroy($glyph);
+            imagedestroy($rotated);
+        }
+
+        imagesetthickness($image, 2);
+        for ($i = 0; $i < 2; $i++) {
+            [$r, $g, $b] = $palette[array_rand($palette)];
+            imageline($image, random_int(0, 20), random_int(6, $height - 6), random_int($width - 20, $width), random_int(6, $height - 6), imagecolorallocatealpha($image, $r, $g, $b, 50));
+        }
+        imagesetthickness($image, 1);
+
+        for ($i = 0; $i < 260; $i++) {
+            $shade = random_int(90, 200);
+            imagesetpixel($image, random_int(0, $width - 1), random_int(0, $height - 1), imagecolorallocate($image, $shade, $shade + 10 > 255 ? 255 : $shade + 10, $shade + 30 > 255 ? 255 : $shade + 30));
+        }
+
+        ob_start();
+        imagepng($image);
+        $png = ob_get_clean();
+        imagedestroy($image);
+
+        return 'data:image/png;base64,' . base64_encode($png);
+    }
+}
+
+if (! function_exists('loginCaptchaImage')) {
+    function loginCaptchaImage(): Illuminate\Support\HtmlString
+    {
+        $code = loginCaptchaCode(5);
+
+        session([
+            'login_captcha_hash' => Illuminate\Support\Facades\Hash::make($code),
+        ]);
+
+        return new Illuminate\Support\HtmlString('<img src="' . e(loginCaptchaRender($code)) . '" alt="captcha" width="150" height="45">');
+    }
+}
+
+if (! function_exists('loginThrottleKey')) {
+    function loginThrottleKey(?string $login = null, ?string $ip = null): string
+    {
+        $login = $login ?? request()->input('email') ?? request()->input('mobile') ?? '';
+        $ip = $ip ?? request()->ip();
+
+        return Str::transliterate(Str::lower($login) . '|' . $ip);
+    }
+}
+
+if (! function_exists('loginCaptchaRequired')) {
+    function loginCaptchaRequired(?string $login = null, ?string $ip = null): bool
+    {
+        if (! filled($login)) {
+            return false;
+        }
+
+        $sessionLogin = session('login_captcha_login');
+        $sessionAttempts = (int) session('login_failed_attempts', 0);
+
+        if (
+            filled($sessionLogin)
+            && hash_equals(Str::lower((string) $sessionLogin), Str::lower((string) $login))
+            && $sessionAttempts >= 3
+        ) {
+            return true;
+        }
+
+        return Illuminate\Support\Facades\RateLimiter::attempts(loginThrottleKey($login, $ip)) >= 3;
+    }
+}
+
+if (! function_exists('loginCaptchaCheck')) {
+    function loginCaptchaCheck(string $value): bool
+    {
+        $hash = session('login_captcha_hash');
+
+        // One-time use: a code can never be replayed.
+        session()->forget('login_captcha_hash');
+
+        if (! $hash || trim($value) === '') {
+            return false;
+        }
+
+        return Illuminate\Support\Facades\Hash::check(Str::upper(trim($value)), $hash);
+    }
+}
