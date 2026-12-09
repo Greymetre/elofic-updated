@@ -92,9 +92,9 @@ class CustomersExport implements FromCollection, WithHeadings, ShouldAutoSize, W
                 });
             }
 
-            if (!empty($this->filters['active'])) {
-                $query->where('active', $this->filters['active']);
-            }
+            // Export always contains only active customers
+            $query->where('active', 'Y');
+
             if (!empty($this->filters['start_date'])) {
                 $query->whereDate('created_at', '>=', $this->filters['start_date']);
             }
