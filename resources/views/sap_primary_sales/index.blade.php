@@ -29,7 +29,7 @@
         <h4 class="card-title ps-titlebar">
           <span>Primary Sales</span>
           <span class="ps-actions">
-            @if(auth()->user()->can('primary_sales_upload'))
+            @if(auth()->user()->can('primary_sales_upload') && !isDistributorUser())
             <form id="psImportForm" action="{{ route('primary-sales.upload') }}" method="post" enctype="multipart/form-data">
               @csrf
               <input type="file" id="psFile" name="import_file" accept=".xls,.xlsx,.csv" hidden>
@@ -63,7 +63,9 @@
         </div>
         @endif
 
+        @if(auth()->user()->can('primary_sales_upload') && !isDistributorUser())
         <p class="ps-hint">Import the SAP billing file as it is (same columns as the template). Every line gets a <b>System ID</b>. To delete or correct lines: Export, put <b>Y</b> in the last column <b>Delete (Y/N)</b> (or change values), and import that file back. A fresh SAP file replaces the old lines of its invoices. <b>Value after discount</b> = Basic Value − Trade Dis value − Trade Dis Manual.</p>
+        @endif
 
         <div class="ps-filters">
           <div class="ps-f"><label for="psFy">Financial year</label>

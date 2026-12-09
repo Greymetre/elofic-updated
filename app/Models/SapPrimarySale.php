@@ -74,6 +74,16 @@ class SapPrimarySale extends Model
      * SAP stores discounts as negative numbers (e.g. -914.40), so the
      * discount amounts are subtracted as positive values.
      */
+    /** A Distributor login sees only the lines billed to its own code (Bill to code = distributor_code). */
+    public function scopeVisibleToAuth($query)
+    {
+        if (isDistributorUser()) {
+            $query->where('bill_to_code', authDistributorCode());
+        }
+
+        return $query;
+    }
+
     public static function valueAfterDiscount($basic, $tradeDis, $tradeManual): float
     {
         return round((float) $basic - abs((float) $tradeDis) - abs((float) $tradeManual), 2);

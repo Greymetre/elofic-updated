@@ -55,12 +55,12 @@ class SapPrimarySalesController extends Controller
                 ->make(true);
         }
 
-        $states = SapPrimarySale::whereNotNull('customer_state')->distinct()->orderBy('customer_state')->pluck('customer_state');
+        $states = SapPrimarySale::visibleToAuth()->whereNotNull('customer_state')->distinct()->orderBy('customer_state')->pluck('customer_state');
 
         // financial years (Apr - Mar) from the oldest posting date to today, newest first: [2026 => 'FY 26-27', ...]
         $fyStart = fn ($date) => $date->month >= 4 ? $date->year : $date->year - 1;
         $currentFy = $fyStart(now());
-        $oldest = SapPrimarySale::min('posting_date');
+        $oldest = SapPrimarySale::visibleToAuth()->min('posting_date');
         $firstFy = $oldest ? min($fyStart(\Carbon\Carbon::parse($oldest)), $currentFy) : $currentFy;
         $financialYears = collect(range($currentFy, max($firstFy, $currentFy - 10)))
             ->mapWithKeys(fn ($y) => [$y => 'FY ' . substr((string) $y, -2) . '-' . substr((string) ($y + 1), -2)]);
@@ -70,7 +70,7 @@ class SapPrimarySalesController extends Controller
 
     public function upload(Request $request)
     {
-        abort_if(Gate::denies('primary_sales_upload'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        abort_if(Gate::denies('primary_sales_upload') || isDistributorUser(), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $request->validate([
             'import_file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480'],
@@ -119,7 +119,7 @@ class SapPrimarySalesController extends Controller
             $part = max(1, (int) $request->input('part', 1));
             $ids = $query->orderBy('posting_date')->orderBy('commercial_invoice_no')->orderBy('id')
                 ->forPage($part, $perPage)->pluck('id');
-            $query = SapPrimarySale::query()->whereIn('id', $ids);
+            $query = SapPrimarySale::query()->visibleToAuth()->whereIn('id', $ids);
             $first = ($part - 1) * $perPage + 1;
             $name .= '_rows_' . $first . '-' . ($first + max($ids->count(), 1) - 1);
         }
@@ -130,7 +130,7 @@ class SapPrimarySalesController extends Controller
     /** Filters shared by the list, totals and export. */
     private function filtered(Request $request)
     {
-        $query = SapPrimarySale::query();
+        $query = SapPrimarySale::query()->visibleToAuth();
 
         if ($request->filled('from_date')) {
             $query->whereDate('posting_date', '>=', $request->input('from_date'));
