@@ -2857,7 +2857,8 @@ public function dropdown(Request $request)
     $dropdownType = $request->type;
     $customerType = $request->customer_type;
 
-    $query = SecondaryCustomer::query();
+    // Only offer records the user can see in the list (a distributor: their own).
+    $query = SecondaryCustomer::query()->visibleToAuth();
 
     if (!empty($customerType)) {
         $query->where('type', $customerType);

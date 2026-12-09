@@ -25,10 +25,8 @@
 
                      <!-- Advanced Filters -->
             <div class="collapse" id="advanceFilter">
-                @if(auth()->user()->can(['workshops_customer_download']))
-    <form method="GET" action="{{ $downloadRoute }}" id="downloadForm">
+                    <form method="GET" action="{{ $downloadRoute }}" id="downloadForm">
         <div class="d-flex flex-wrap flex-row">
-            @if(!isCustomerUser())
           <!-- Owner Name -->
 <div class="col-md-3">
     <label>Owner Name</label>
@@ -116,6 +114,7 @@
         name="end_date" placeholder="End Date" autocomplete="off">
 </div>
 
+@if(auth()->user()->can(['workshops_customer_download']))
 <!-- Export Page Limit -->
 <div class="col-md-2 mt-3">
     <label>Export Limit</label>
@@ -156,7 +155,6 @@
                          @endif
         </div>
     </form>
-    @endif
     <div class="next-btn">
         @if(auth()->user()->can(['workshops_customer_upload']))
         <form action="{{ route(strtolower($type).'s.import') }}" method="POST"

@@ -89,6 +89,7 @@ class SecondaryCustomersExport implements
             'distributor:id,trade_name,legal_name,distributor_code'
         ])
         ->where('type', $this->type)
+        ->visibleToAuth() // same rows the user sees in the list
         ->when(!empty($this->filters['owner_name']), fn($q) => $q->where('owner_name', 'like', '%' . $this->filters['owner_name'] . '%'))
         ->when(!empty($this->filters['shop_name']), fn($q) => $q->where('shop_name', 'like', '%' . $this->filters['shop_name'] . '%'))
         ->when(!empty($this->filters['mobile']), fn($q) => $q->where('mobile_number', 'like', '%' . $this->filters['mobile'] . '%'))

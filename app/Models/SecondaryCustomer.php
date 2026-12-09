@@ -12,6 +12,30 @@ class SecondaryCustomer extends Model
 
     protected $table = 'secondary_customers';
 
+    /**
+     * Records the logged-in user may see (same rules as the Mechanics /
+     * Garages / Retailers / Workshops lists): a distributor only their own,
+     * superadmin/Admin everything, everyone else what their team created.
+     */
+    public function scopeVisibleToAuth($query)
+    {
+        $user = auth()->user();
+
+        if (! $user) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($user->hasRole('Distributor')) {
+            return $query->where('distributor_name', $user->customerid);
+        }
+
+        if ($user->hasRole('superadmin') || $user->hasRole('Admin')) {
+            return $query;
+        }
+
+        return $query->whereIn('created_by', getUsersReportingToAuth());
+    }
+
     protected $fillable = [
     'type',
     'sub_type',

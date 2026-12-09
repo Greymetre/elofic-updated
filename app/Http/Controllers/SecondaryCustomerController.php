@@ -996,7 +996,7 @@ public function filterOptions(Request $request)
     $search = $request->search;
     $type = $request->type;
 
-    $query = SecondaryCustomer::query();
+    $query = SecondaryCustomer::query()->visibleToAuth();
 
     switch ($type) {
 
