@@ -18,6 +18,8 @@ use DataTables;
 use Validator;
 use DB;
 use Auth;
+use Gate;
+use Symfony\Component\HttpFoundation\Response;
 use Excel;
 use App\Exports\ExcelExport;
 use App\Models\Attendance;
@@ -402,6 +404,8 @@ class ExpensesController extends Controller
 
     public function expenseDownload(Request $request)
     {
+        abort_if(Gate::denies('expense_download'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        abort_if(isDistributorUser(), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $filename = 'expense-report.xlsx';
         $executive_id = $request->executive_id;
@@ -415,6 +419,10 @@ class ExpensesController extends Controller
         $expense_id = $request->expense_id;
 
         $expenses = Expenses::with(['expense_type', 'users', 'approve_reject', 'get_time_history']);
+        // same visibility as the expense list: only own team unless admin
+        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin')) {
+            $expenses->whereIn('user_id', getUsersReportingToAuth());
+        }
 
         if (!empty($payroll)) {
             $userid = User::where('payroll', $payroll)->pluck('id');

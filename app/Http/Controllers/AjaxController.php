@@ -2584,7 +2584,9 @@ public function userCityList(Request $request)
                 }
             }
         }
-        if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Service Admin') && !Auth::user()->hasRole('CRM_Support')) {
+        if (isDistributorUser()) {
+            $query->visibleToDistributor();
+        } else if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Service Admin') && !Auth::user()->hasRole('CRM_Support')) {
             $query->where('assign_user', Auth::user()->id);
         }
         foreach ($filters as $key => $value) {

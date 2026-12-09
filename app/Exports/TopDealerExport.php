@@ -81,7 +81,10 @@ class TopDealerExport implements FromCollection, WithHeadings, WithMapping, Shou
 
         // team scope: everyone below superadmin / Admin sees only their reporting employees' distributors
         $user = Auth::user();
-        if ($user && !$user->hasRole('superadmin') && !$user->hasRole('Admin')) {
+        if (isDistributorUser()) {
+            // a distributor sees only its own Bill to code
+            $query->whereIn('dealer_code', authDistributorCodes());
+        } elseif ($user && !$user->hasRole('superadmin') && !$user->hasRole('Admin')) {
             $query->whereIn('user_id', getUsersReportingToAuth());
         }
         if ($request->filled('dealer_id')) {

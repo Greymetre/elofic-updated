@@ -58,6 +58,20 @@ class PromotionalActivity extends Model
     }
 
     // Retailer
+    /** Distributor login: activities of the distributor or of its linked retailers. Others: unchanged. */
+    public function scopeVisibleToDistributor($query)
+    {
+        if (! isDistributorUser()) {
+            return $query;
+        }
+        $distributorId = (int) auth()->user()->customerid;
+
+        return $query->where(function ($q) use ($distributorId) {
+            $q->where('distributor_id', $distributorId)
+                ->orWhereIn('retailer_id', SecondaryCustomer::where('distributor_name', $distributorId)->select('id'));
+        });
+    }
+
     public function retailer()
     {
         return $this->belongsTo(SecondaryCustomer::class, 'retailer_id','id');

@@ -23,7 +23,7 @@ class PromotionalActivityExport implements
 
     public function __construct()
     {
-        $activities = PromotionalActivity::all();
+        $activities = PromotionalActivity::visibleToDistributor()->get();
 
         foreach ($activities as $activity) {
 
@@ -50,7 +50,7 @@ class PromotionalActivityExport implements
 
     public function collection()
     {
-        return PromotionalActivity::with([
+        return PromotionalActivity::visibleToDistributor()->with([
             'retailer',
             'distributor',
             'approvedBy',

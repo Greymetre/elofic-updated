@@ -1838,3 +1838,41 @@ if (! function_exists('authDistributorCode')) {
         return $code !== '' ? $code : '__no_distributor_code__';
     }
 }
+
+if (! function_exists('authDistributorCodes')) {
+    /**
+     * Every spelling of the logged-in distributor's code found in SAP sales (bill_to_code) and
+     * dealer targets (customer_code): codes are matched like TargetAchievementService::normCode
+     * (case and leading zeros ignored). Use with whereIn; never empty, so a filter cannot fall open.
+     */
+    function authDistributorCodes(): array
+    {
+        $code = authDistributorCode();
+        if ($code === '__no_distributor_code__') {
+            return [$code];
+        }
+
+        static $cache = [];
+        if (isset($cache[$code])) {
+            return $cache[$code];
+        }
+
+        $norm = ltrim(mb_strtolower(trim($code)), '0');
+        $sql = \App\Services\TargetAchievementService::normCodeSql('%s') . ' = ?';
+
+        $codes = Illuminate\Support\Facades\Cache::remember('distributor_codes:' . md5($code), 3600, function () use ($code, $norm, $sql) {
+            $found = [$code];
+            foreach (['sap_primary_sales' => 'bill_to_code', 'salestargetcustomers' => 'customer_code'] as $table => $column) {
+                if (Illuminate\Support\Facades\Schema::hasTable($table)) {
+                    $found = array_merge($found, DB::table($table)
+                        ->whereRaw(sprintf($sql, $column), [$norm])
+                        ->distinct()->pluck($column)->all());
+                }
+            }
+
+            return array_values(array_unique(array_map('strval', $found)));
+        });
+
+        return $cache[$code] = $codes;
+    }
+}

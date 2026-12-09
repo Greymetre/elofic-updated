@@ -73,6 +73,15 @@
                                 ['class' => 'form-control select2', 'id' => 'sales_executive_id', ]) !!}
                             </div>
 
+                            <!-- Distributor (hidden for a distributor login: it only sees its own mechanics) -->
+                            @unless(isDistributorUser())
+                            <div class="col-md-3 mt-3">
+                                <label>Distributor</label>
+                                {!! Form::select('distributor_id', ['' => 'All Distributors'] + ($distributors ?? []), null,
+                                ['class' => 'form-control select2', 'id' => 'distributor_id', ]) !!}
+                            </div>
+                            @endunless
+
                             <!-- State -->
                             <div class="col-md-3 mt-3">
                                 <label>State</label>
@@ -340,6 +349,7 @@
                     d.mobile = $('#mobile').val() || '';
                     d.beat_id = $('#beat_id').val() || '';
                     d.sales_executive_id = $('#sales_executive_id').val() || '';
+                    d.distributor_id = $('#distributor_id').val() || '';
                     d.state_id = $('#state_id').val() || '';
                     d.city_id = $('#city_id').val() || '';
                     d.opportunity_status = $('#opportunity_status').val() || '';
@@ -410,6 +420,7 @@
                 mobile: $('#mobile').val() || '',
                 beat_id: $('#beat_id').val() || '',
                 sales_executive_id: $('#sales_executive_id').val() || '',
+                distributor_id: $('#distributor_id').val() || '',
                 state_id: $('#state_id').val() || '',
                 city_id: $('#city_id').val() || '',
                 opportunity_status: $('#opportunity_status').val() || '',
@@ -467,14 +478,14 @@
 
         // Normal change events (text inputs aur normal selects)
         $(document).on('change',
-            '#owner_name, #shop_name, #mobile, #beat_id, #sales_executive_id, #state_id, #city_id, #opportunity_status, #awareness_status',
+            '#owner_name, #shop_name, #mobile, #beat_id, #sales_executive_id, #distributor_id, #state_id, #city_id, #opportunity_status, #awareness_status',
             function() {
                 table.draw();
             });
 
         // Select2 ke special events (jab clear ya select kare)
         $(document).on('select2:select select2:clear',
-            '#owner_name, #shop_name, #mobile, #beat_id, #sales_executive_id, #state_id, #city_id, #opportunity_status, #awareness_status',
+            '#owner_name, #shop_name, #mobile, #beat_id, #sales_executive_id, #distributor_id, #state_id, #city_id, #opportunity_status, #awareness_status',
             function() {
                 table.draw();
             });

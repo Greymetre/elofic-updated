@@ -32,7 +32,9 @@ class SalesExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
     {
         return SalesDetails::with(['products', 'sales.orders.orderdetails', 'sales.orders.createdbyname', 'sales.orders.getuserdetails.getbranch'])
             ->where('quantity', '>', '0')->whereHas('sales', function ($query) {
-            if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+            if (isDistributorUser()) {
+                $query->whereHas('orders', fn ($o) => $o->ofDistributor((int) Auth::user()->customerid));
+            } elseif (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
                 $query->whereIn('created_by', $this->userids);
             }
             if ($this->startdate) {

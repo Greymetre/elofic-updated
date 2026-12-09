@@ -13,6 +13,19 @@ class CustomerOutstanting extends Model
 
     public $timestamps = true;
 
+    /** Distributor login: only its own outstanding (by master id or its SAP code). Others: unchanged. */
+    public function scopeVisibleToDistributor($query)
+    {
+        if (! isDistributorUser()) {
+            return $query;
+        }
+
+        return $query->where(function ($q) {
+            $q->where('customer_id', (int) auth()->user()->customerid)
+                ->orWhereIn('customer_code', authDistributorCodes());
+        });
+    }
+
     public function distributor()
     {
         return $this->belongsTo(\App\Models\MasterDistributor::class, 'customer_id', 'id');

@@ -23,6 +23,7 @@ class PromotionalActivitysController extends Controller
                 'approvedBy:id,name',
                 'createdBy:id,name'
             ])
+            ->visibleToDistributor()
             ->latest();
             return DataTables::of($query)
                 ->addIndexColumn()

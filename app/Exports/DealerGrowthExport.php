@@ -73,7 +73,9 @@ class DealerGrowthExport implements FromCollection, WithHeadings, WithMapping, S
             ->whereNotNull('dealer_code')->where('dealer_code', '<>', '');
 
         $user = Auth::user();
-        if ($user && !$user->hasRole('superadmin') && !$user->hasRole('Admin')) {
+        if (isDistributorUser()) {
+            $grouped->whereIn('dealer_code', authDistributorCodes());
+        } elseif ($user && !$user->hasRole('superadmin') && !$user->hasRole('Admin')) {
             $grouped->whereIn('user_id', getUsersReportingToAuth());
         }
         if ($request->filled('dealer_id')) {

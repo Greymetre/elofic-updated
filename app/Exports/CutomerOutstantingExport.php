@@ -52,6 +52,7 @@ class CutomerOutstantingExport implements FromCollection, WithHeadings, ShouldAu
             DB::raw("SUM(CASE WHEN days IN ('210','210+') THEN amount ELSE 0 END) as slot_210_plus")
         );
         
+        $data->visibleToDistributor();
         if($this->request->customer_id && !empty($this->request->customer_id)){
             $data->where('customer_id', $this->request->customer_id);                
         }

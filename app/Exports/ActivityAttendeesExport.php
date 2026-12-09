@@ -18,7 +18,9 @@ class ActivityAttendeesExport implements FromCollection, WithHeadings
             'address',
             'remarks',
             'created_at'
-        )->get();
+        )
+        ->when(isDistributorUser(), fn ($q) => $q->whereIn('activity_id', \App\Models\PromotionalActivity::visibleToDistributor()->select('id')))
+        ->get();
     }
 
     public function headings(): array

@@ -101,7 +101,7 @@ class OrderDataTable extends DataTable
         $query = $model->with('sellers', 'buyers', 'statusname', 'createdbyname', 'executive.branch', 'orderdetails');
 
         if (auth()->user()->hasRole('Distributor')) {
-            $query->where('seller_id', auth()->user()->customerid);
+            $query->ofDistributor((int) auth()->user()->customerid);
         } else {
 
             if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Sub billing')  && !Auth::user()->hasRole('Customer Dealer')) {

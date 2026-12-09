@@ -90,7 +90,7 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
         });
 
         if (isDistributorUser()) {
-            $data->where('customer_code', authDistributorCode());
+            $data->whereIn('customer_code', authDistributorCodes());
         }
 
         // code-based targets (distributors not in customers) have no customer_id: group them by code

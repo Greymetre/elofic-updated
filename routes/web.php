@@ -1451,7 +1451,7 @@ Route::any('getStateDataSelect', [AjaxController::class, 'getStateDataSelect'])-
 Route::any('getPincodeDataSelect', [AjaxController::class, 'getPincodeDataSelect'])->name('getPincodeDataSelect');
 Route::any('getCategoryData', [AjaxController::class, 'getCategoryData']);
 Route::any('getPrimaryGroup', [AjaxController::class, 'getPrimaryGroup']);
-Route::any('getExpensesData', [AjaxController::class, 'getExpensesData'])->name('getExpensesData');
+Route::any('getExpensesData', [AjaxController::class, 'getExpensesData'])->middleware('auth')->name('getExpensesData');
 Route::any('getSubCategoryData', [AjaxController::class, 'getSubCategoryData']);
 Route::any('getGiftSubCategoryData', [AjaxController::class, 'getGiftSubCategoryData']);
 Route::any('getGiftModelData', [AjaxController::class, 'getGiftModelData']);

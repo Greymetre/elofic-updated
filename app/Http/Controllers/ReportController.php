@@ -3693,6 +3693,7 @@ class ReportController extends Controller
 
         $distributors = DB::table('sap_primary_sales')
             ->whereNotNull('bill_to_code')->where('bill_to_code', '<>', '')
+            ->when(isDistributorUser(), fn ($q) => $q->whereIn('bill_to_code', authDistributorCodes()))
             ->groupBy('bill_to_code')
             ->selectRaw('bill_to_code as code, MAX(bill_to_name) as name')
             ->orderBy('name')
@@ -3700,6 +3701,7 @@ class ReportController extends Controller
         // executives seen on SAP invoices of this and last financial year
         $salesPersons = \App\Models\SapPrimarySale::dashboardQuery(Carbon::create($currentFy - 1, 4, 1)->toDateString(), Carbon::today()->toDateString())
             ->whereNotNull('user_id')
+            ->when(isDistributorUser(), fn ($q) => $q->whereIn('dealer_code', authDistributorCodes()))
             ->groupBy('user_id')
             ->selectRaw('user_id, MAX(sales_person) as name')
             ->orderBy('name')
@@ -4116,7 +4118,9 @@ class ReportController extends Controller
     public function customer_outstanting(Request $request)
     {
         $userids = getUsersReportingToAuth();
-        $customers = MasterDistributor::whereIn('id', CustomerOutstanting::pluck('customer_id')->unique())->select('id', 'trade_name')->get();
+        $customers = MasterDistributor::whereIn('id', CustomerOutstanting::visibleToDistributor()->pluck('customer_id')->unique())
+            ->when(isDistributorUser(), fn ($q) => $q->where('id', auth()->user()->customerid))
+            ->select('id', 'trade_name')->get();
         // $dealers = MasterDistributor::where('customertype', ['1', '3'])->get();
         $branchs = Branch::where('active', 'Y')->select('id', 'branch_name')->get();
         $divisions = Division::where('active', 'Y')->select('id', 'division_name')->get();
@@ -4150,6 +4154,7 @@ class ReportController extends Controller
                 'posting_date',
                 'due_date'
             );
+            $data->visibleToDistributor();
 
             if ($request->customer_id) {
                 $data->where('customer_id', $request->customer_id);
@@ -4257,7 +4262,8 @@ class ReportController extends Controller
 
             $query = CustomerOutstanting::with('branch', 'customer')
                 ->select('customer_id', 'branch_id', 'user_id', 'division_id', 'year', 'quarter', DB::raw('SUM(amount) as total_amounts'))
-                ->groupBy('customer_id', 'branch_id', 'year', 'quarter');
+                ->groupBy('customer_id', 'branch_id', 'year', 'quarter')
+                ->visibleToDistributor();
 
             if ($request->customer_id && !empty($request->customer_id)) {
                 $query->where('customer_id', $request->customer_id);

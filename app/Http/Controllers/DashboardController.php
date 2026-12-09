@@ -1444,7 +1444,8 @@ class DashboardController extends Controller
                 ->where('zu.branch_id', $zoneId);
         }
         if ($distributorId !== null) {
-            $activeBreakdown->where('sc.distributor_name', $distributorId)->where('o.seller_id', $distributorId);
+            $activeBreakdown->where('sc.distributor_name', $distributorId)->where('o.seller_id', $distributorId)
+                ->where(fn ($t) => $t->whereNull('o.seller_type')->orWhere('o.seller_type', '!=', 'RETAILER'));
         } elseif ($scopeIds !== null) {
             $activeBreakdown->whereIn('o.created_by', $scopeIds);
         }
@@ -2066,7 +2067,7 @@ class DashboardController extends Controller
             if ($codes) {
                 $primary = DB::table('sap_primary_sales')
                     ->whereBetween('posting_date', [$fromdate, $todate])
-                    ->when(isDistributorUser(), fn ($q) => $q->where('bill_to_code', authDistributorCode()))
+                    ->when(isDistributorUser(), fn ($q) => $q->whereIn('bill_to_code', authDistributorCodes()))
                     ->whereIn('item_code', $codes)
                     ->groupBy('item_code')
                     ->selectRaw('item_code, SUM(value_after_discount) as value, SUM(quantity) as qty, COUNT(DISTINCT commercial_invoice_no) as invoices')
@@ -2390,7 +2391,7 @@ class DashboardController extends Controller
     {
         $code = trim((string) $request->input('dealer_code'));
         abort_if($code === '', 404, 'Distributor not found');
-        abort_if(isDistributorUser() && strcasecmp($code, authDistributorCode()) !== 0, 403, 'Not allowed');
+        abort_if(isDistributorUser() && !in_array(mb_strtolower($code), array_map('mb_strtolower', authDistributorCodes()), true), 403, 'Not allowed');
         $name = DB::table('sap_primary_sales')->where('bill_to_code', $code)->value('bill_to_name');
         abort_if($name === null && !DB::table('sap_primary_sales')->where('bill_to_code', $code)->exists(), 404, 'Distributor not found');
 
@@ -3328,7 +3329,7 @@ class DashboardController extends Controller
     {
         // Distributor login: only the SAP lines billed to its own code (dealer_code = bill_to_code).
         if (isDistributorUser()) {
-            return $query->where($prefix . 'dealer_code', authDistributorCode());
+            return $query->whereIn($prefix . 'dealer_code', authDistributorCodes());
         }
 
         $users = $this->eloficScopeUsers();
@@ -3376,7 +3377,8 @@ class DashboardController extends Controller
                 ->where('zu.branch_id', $zoneId);
         }
         if (($distributorId = $this->efDistributorId()) !== null) {
-            $query->where('o.seller_id', $distributorId);
+            $query->where('o.seller_id', $distributorId)
+                ->where(fn ($t) => $t->whereNull('o.seller_type')->orWhere('o.seller_type', '!=', 'RETAILER'));
         } elseif (($scopeIds = $this->eloficScopeUserIds()) !== null) {
             $query->whereIn('o.created_by', $scopeIds);
         }
@@ -3399,7 +3401,7 @@ class DashboardController extends Controller
         $from = Carbon::parse($fromdate)->startOfDay();
         $to = Carbon::parse($todate)->startOfDay();
         $rows = DB::table('salestargetcustomers')
-            ->where('customer_code', authDistributorCode())
+            ->whereIn('customer_code', authDistributorCodes())
             ->whereRaw('LOWER(type) = ?', [$type])
             ->get(['month', 'year', 'target']);
 
@@ -4045,6 +4047,21 @@ class DashboardController extends Controller
         $startOfFinancialYear = $today->month >= 4
             ? Carbon::create($today->year, 4, 1)
             : Carbon::create($today->year - 1, 4, 1);
+
+        if (isDistributorUser()) {
+            // users.customerid is a master_distributors id: its sales are the SAP lines of its Bill to code
+            $sap = fn () => DB::table('sap_primary_sales')->whereIn('bill_to_code', authDistributorCodes());
+            $salesSummary = [
+                'month' => $sap()->whereBetween('posting_date', [$today->copy()->startOfMonth()->toDateString(), $today->toDateString()])
+                    ->sum('value_after_discount') / 100000,
+                'quarter' => $sap()->whereBetween('posting_date', [$startOfQuarter->toDateString(), $endOfQuarter->toDateString()])
+                    ->sum('value_after_discount') / 100000,
+                'financial_year' => $sap()->whereBetween('posting_date', [$startOfFinancialYear->toDateString(), $today->toDateString()])
+                    ->sum('value_after_discount') / 100000,
+            ];
+
+            return view('dashboard.dealer_dashboard', compact('dealer_poster_setting', 'salesSummary'));
+        }
 
         $salesSummary = [
             'month' => DB::table('primary_sales')

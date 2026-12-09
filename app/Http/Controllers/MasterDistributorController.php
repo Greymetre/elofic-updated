@@ -589,10 +589,17 @@ $data['credit_days'] = $request->input('credit_days') !== null
 }
 
     /* ================= EDIT ================= */
+    /** A Distributor login may only open its own master record. */
+    private function denyOtherDistributor($id): void
+    {
+        abort_if(isDistributorUser() && (int) $id !== (int) auth()->user()->customerid, 403, '403 Forbidden');
+    }
+
     public function edit($id)
     {
 
         $distributor = MasterDistributor::findOrFail($id);
+        $this->denyOtherDistributor($distributor->id);
         $users = User::where('active', 'Y')
             ->orderBy('name')
             ->pluck('name', 'id');
@@ -612,6 +619,7 @@ $data['credit_days'] = $request->input('credit_days') !== null
 
     // dd($request);
     $distributor = MasterDistributor::findOrFail($id);
+        $this->denyOtherDistributor($distributor->id);
     $beats = Beat::where('active', 'Y')
                   ->orderBy('beat_name')
                   ->pluck('beat_name', 'id');
@@ -774,6 +782,7 @@ try {
     // }
     public function show($id)
 {
+    $this->denyOtherDistributor($id);
     $distributor = MasterDistributor::with([
         // 👇 Orders with deep relations
         'orders.orderdetails.products',
@@ -808,6 +817,7 @@ try {
     /* ================= DELETE ================= */
     public function destroy($id)
 {
+    abort_if(isDistributorUser(), 403, '403 Forbidden');
     $distributor = MasterDistributor::findOrFail($id);
 
     // Delete associated files
@@ -891,6 +901,10 @@ private function uploadFile(Request $request, $field)
 {
     // Same filters jo index mein use kar rahe ho, unko yahan bhi apply karo
     $query = MasterDistributor::query();
+    // A distributor exports only its own record (bank / KYC fields of others must not leak).
+    if (isDistributorUser()) {
+        $query->where('id', auth()->user()->customerid);
+    }
     // dd($request);
 
     if ($request->code) {
@@ -1034,6 +1048,7 @@ public function getPincodes($city_id)
 
 public function toggleStatus(Request $request)
 {
+    abort_if(isDistributorUser(), 403, '403 Forbidden');
     $id = $request->id;
     $distributor = MasterDistributor::findOrFail($id);
 
@@ -1068,6 +1083,7 @@ public function getCitiesForState($state_id)
 
 public function import(Request $request)
 {
+    abort_if(isDistributorUser(), 403, '403 Forbidden');
     $request->validate([
         'import_file' => 'required|mimes:xlsx,xls,csv|max:10240',
     ]);

@@ -78,7 +78,7 @@ class SapPrimarySale extends Model
     public function scopeVisibleToAuth($query)
     {
         if (isDistributorUser()) {
-            $query->where('bill_to_code', authDistributorCode());
+            $query->whereIn('bill_to_code', authDistributorCodes());
         }
 
         return $query;

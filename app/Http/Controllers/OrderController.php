@@ -49,14 +49,22 @@
         public function index(OrderDataTable $dataTable)
         {
             abort_if(Gate::denies('order_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
-            $sellers_ids = $this->orders->distinct()->pluck('seller_id');
-            $createdByIds = $this->orders->whereNotNull('created_by')->distinct()->pluck('created_by');
-            $executiveIds = $this->orders->whereNotNull('executive_id')->distinct()->pluck('executive_id');
+            // Distributor login: filter dropdowns only list parties from its own orders.
+            $scopedOrders = fn () => Order::visibleToDistributor();
+            $sellers_ids = $scopedOrders()->distinct()->pluck('seller_id');
+            $createdByIds = $scopedOrders()->whereNotNull('created_by')->distinct()->pluck('created_by');
+            $executiveIds = $scopedOrders()->whereNotNull('executive_id')->distinct()->pluck('executive_id');
             $user_ids = $createdByIds->merge($executiveIds)->filter()->unique()->values();
-            $buyer_ids = $this->orders->distinct()->pluck('buyer_id');
+            $buyer_ids = $scopedOrders()->distinct()->pluck('buyer_id');
             $divisions = Category::where('active', 'Y')->get();
-            $retailers = SecondaryCustomer::whereIn("id", $buyer_ids)->get();
-            $distributors = MasterDistributor::whereIn("id", $sellers_ids)->get();
+            $retailers = SecondaryCustomer::whereIn("id", $buyer_ids)
+                ->when(isDistributorUser(), fn ($q) => $q->visibleToAuth())
+                ->get();
+            $distributors = MasterDistributor::when(
+                    isDistributorUser(),
+                    fn ($q) => $q->where('id', Auth::user()->customerid),
+                    fn ($q) => $q->whereIn("id", $sellers_ids)
+                )->get();
             $customer_types = ['RETAILER', 'WORKSHOP', 'MECHANIC', 'GARAGE', 'DISTRIBUTOR'];
             $users = User::whereIn('id', $user_ids)->orderBy('name')->get();
             return $dataTable->render('orders.index', compact('divisions', 'retailers', 'distributors', 'customer_types' , 'users'));
@@ -84,9 +92,13 @@
 
             $userids = getUsersReportingToAuth();
             $sellers = array();
-            $masterDistributors = MasterDistributor::select('id','legal_name')->get();
+            $masterDistributors = MasterDistributor::select('id','legal_name')
+                ->when(isDistributorUser(), fn ($q) => $q->where('id', Auth::user()->customerid))
+                ->get();
 
-            $secondaryCustomers = SecondaryCustomer::select('id','shop_name','owner_name')->get();
+            $secondaryCustomers = SecondaryCustomer::select('id','shop_name','owner_name')
+                ->when(isDistributorUser(), fn ($q) => $q->visibleToAuth())
+                ->get();
 
             // $buyers = Customers::whereIn('customertype', ['1', '3', '4', '5', '6'])
             //     ->where(function ($query) use ($userids) {
@@ -336,10 +348,20 @@
          * @param  \App\Models\Order  $order
          * @return \Illuminate\Http\Response
          */
+        /** A Distributor login may only open / change its own orders. */
+        private function denyForeignOrder($orderId): void
+        {
+            if (isDistributorUser()) {
+                $order = Order::find($orderId);
+                abort_if($order && !$order->belongsToAuthDistributor(), 403, '403 Forbidden');
+            }
+        }
+
         public function show($id, Request $request)
         {
             abort_if(Gate::denies('order_show'), Response::HTTP_FORBIDDEN, '403 Forbidden');
             $id = decrypt($id);
+            $this->denyForeignOrder($id);
             $orders = $this->orders->with('sellers', 'createdbyname', 'buyers')->find($id);
             $orders?->resolveCustomerRelations();
             $orderdetails = OrderDetails::with('products')->where('order_id', '=', $id)->get();
@@ -379,6 +401,7 @@
             abort_if(Gate::denies('order_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
             
             $id = decrypt($id);
+            $this->denyForeignOrder($id);
             $userids = getUsersReportingToAuth();
             $orders = $this->orders->with([
                 'buyers.city',
@@ -456,6 +479,7 @@
         // dd($request);
             abort_if(Gate::denies('order_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
             $id = decrypt($id);
+            $this->denyForeignOrder($id);
 
             $request['cluster_amount'] = $request['extra_cluster_discount'];
             $request['deal_discount'] = $request['extra_discount'] ?? NULL;
@@ -749,6 +773,7 @@
         {
             if ($request->ajax()) {
                 $data = Order::with('sellers', 'buyers')
+                    ->visibleToDistributor()
                     ->latest();
                     
                 return Datatables::of($data)
@@ -851,6 +876,7 @@
             // }
 
             $orderid = decrypt($orderid);
+            $this->denyForeignOrder($orderid);
             $orders = $this->orders->with('orderdetails')->find($orderid);
             $orders?->resolveCustomerRelations();
             $category = Category::where('active', 'Y')->get();
@@ -945,6 +971,7 @@
         public function orderPartiallyDispatched($orderid)
         {
             $orderid = decrypt($orderid);
+            $this->denyForeignOrder($orderid);
             $orders = $this->orders->find($orderid);
             $orders?->resolveCustomerRelations();
             $category = Category::where('active', 'Y')->get();
@@ -954,6 +981,7 @@
         public function orderCancle($orderid, Request $request)
         {
             $orderid = decrypt($orderid);
+            $this->denyForeignOrder($orderid);
             $orders = $this->orders->with('orderdetails')->find($orderid);
             if ($orders) {
                 $orders->status_id = '4';
@@ -968,6 +996,7 @@
         public function orderPendding($orderid, Request $request)
         {
             $orderid = decrypt($orderid);
+            $this->denyForeignOrder($orderid);
             $orders = $this->orders->find($orderid);
             if ($orders) {
                 $orders->status_id = NULL;

@@ -120,6 +120,19 @@ class Complaint extends Model implements HasMedia
         }
     }
 
+    /** Distributor login: its own complaints (distributor_id) and those assigned to it. Others: unchanged. */
+    public function scopeVisibleToDistributor($query)
+    {
+        if (! isDistributorUser()) {
+            return $query;
+        }
+
+        return $query->where(function ($q) {
+            $q->where('distributor_id', (int) auth()->user()->customerid)
+                ->orWhere('assign_user', auth()->id());
+        });
+    }
+
     public function distributor()
 {
     return $this->belongsTo(MasterDistributor::class, 'distributor_id', 'id');

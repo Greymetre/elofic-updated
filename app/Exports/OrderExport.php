@@ -76,7 +76,9 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
 
         if ($this->pending_status != '' && $this->pending_status != NULL) {
             $query = OrderDetails::with('orders', 'orders.createdbyname', 'orders.buyers')->whereHas('orders', function ($query) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (isDistributorUser()) {
+                    $query->ofDistributor((int) Auth::user()->customerid);
+                } elseif (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
                     $query->whereIn('created_by', $this->userids);
                 }
                 $status = match ((string) $this->pending_status) {
@@ -110,7 +112,9 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
             return $query;
         } else {
             $query =  OrderDetails::with('orders', 'orders.createdbyname')->whereHas('orders', function ($query) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
+                if (isDistributorUser()) {
+                    $query->ofDistributor((int) Auth::user()->customerid);
+                } elseif (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
                     $query->whereIn('created_by', $this->userids);
                 }
 

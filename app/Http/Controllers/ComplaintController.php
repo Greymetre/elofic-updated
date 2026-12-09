@@ -53,7 +53,7 @@ class ComplaintController extends Controller
     public function index(ComplaintDataTable $dataTable, Request $request)
     {
         abort_if(Gate::denies('complaint_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
-        $assign_users_ids = Complaint::whereNotNull('assign_user')->pluck('assign_user')->toArray();
+        $assign_users_ids = Complaint::visibleToDistributor()->whereNotNull('assign_user')->pluck('assign_user')->toArray();
         $roleNames = ["Service Eng", "Service Admin"];
 
         $assign_users = User::whereIn('id', $assign_users_ids)
@@ -63,11 +63,12 @@ class ComplaintController extends Controller
             ->with(['roles.permissions']) // Eager load roles and permissions
             ->select('id', 'name', 'employee_codes')
             ->get();
-        $service_centers_id = Complaint::pluck('service_center');
+        $service_centers_id = Complaint::visibleToDistributor()->pluck('service_center');
         $service_centers  = Customers::whereIn('id' , $service_centers_id)->get();
         $complaint_types =  ComplaintType::where('active' , 'Y')->select('id' , 'name')->get();
         $categories = Category::where('active' , 'Y')->select('id' , 'category_name')->get();
         $distributors = MasterDistributor::select('id', 'trade_name')
+        ->when(isDistributorUser(), fn ($q) => $q->where('id', Auth::user()->customerid))
         ->orderBy('trade_name')
         ->get();
         return view('complaint.index' , compact('service_centers' , 'assign_users' , 'complaint_types' , 'categories','distributors'));
@@ -99,7 +100,9 @@ class ComplaintController extends Controller
             'distributor',
             'createdbyname'
         ])->latest()->newQuery();
-        if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Service Admin') &&  !Auth::user()->hasRole('CRM_Support')){
+        if (isDistributorUser()) {
+            $query->visibleToDistributor();
+        } else if(!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Service Admin') &&  !Auth::user()->hasRole('CRM_Support')){
            $query->where('assign_user' , Auth::user()->id);
         }
 
@@ -629,7 +632,7 @@ class ComplaintController extends Controller
             'legal_name',
             'trade_name',
             'distributor_code'
-        )->get();
+        )->when(isDistributorUser(), fn ($q) => $q->where('id', Auth::user()->customerid))->get();
         $service_centers = Customers::where('customertype', '4')->select('id', 'name', 'customer_code')->get();
         $branchs = Branch::where('active', 'Y')->select('id', 'branch_name', 'branch_code')->get();
         $pincodes = Pincode::where('active', 'Y')->select('id', 'pincode')->get();
@@ -819,8 +822,19 @@ class ComplaintController extends Controller
      * @param  \App\Models\Complaint  $complaint
      * @return \Illuminate\Http\Response
      */
+    /** A Distributor login may only open / act on its own (or assigned) complaints. */
+    private function denyForeignComplaint($complaint): void
+    {
+        if (! isDistributorUser() || ! $complaint) {
+            return;
+        }
+        $id = $complaint instanceof Complaint ? $complaint->getKey() : $complaint;
+        abort_if(! Complaint::whereKey($id)->visibleToDistributor()->exists(), 403, '403 Forbidden');
+    }
+
     public function show(Complaint $complaint)
     {
+        $this->denyForeignComplaint($complaint);
         $timelines = ComplaintTimeline::with('created_by_details')->where('complaint_id', $complaint->id)->orderBy('created_at', 'desc')->get();
         
         $assign_users = User::with(['roles' => function ($query) {
@@ -849,6 +863,7 @@ class ComplaintController extends Controller
      */
     public function edit(Complaint $complaint)
     {
+        $this->denyForeignComplaint($complaint);
         $this->complaint = $complaint;
         $assign_users = User::with(['roles' => function ($query) {
                 $query->with('permissions');
@@ -874,6 +889,7 @@ class ComplaintController extends Controller
      */
     public function update(Request $request, Complaint $complaint)
     {
+        $this->denyForeignComplaint($complaint);
         if ($request->file('files') && count($request->file('files')) > 0) {
             foreach ($request->file('files') as $file) {
                 $customname = time() . '.' . $file->getClientOriginalExtension();
@@ -899,6 +915,7 @@ class ComplaintController extends Controller
      */
     public function destroy(Complaint $complaint)
     {
+        $this->denyForeignComplaint($complaint);
         //
     }
 
@@ -931,6 +948,7 @@ class ComplaintController extends Controller
 
     public function cancelComplaint(Request $request)
     {
+        $this->denyForeignComplaint($request->id);
         try {
             $compalint = Complaint::find($request->id);
             $compalint->complaint_status = '5';
@@ -950,6 +968,7 @@ class ComplaintController extends Controller
 
     public function pendingComplaint(Request $request)
     {
+        $this->denyForeignComplaint($request->id);
         try {
             $compalint = Complaint::find($request->id);
             $compalint->complaint_status = '1';
@@ -969,6 +988,7 @@ class ComplaintController extends Controller
 
     public function openComplaint(Request $request)
     {
+        $this->denyForeignComplaint($request->id);
         try {
             $compalint = Complaint::find($request->id);
             $compalint->complaint_status = '0';
@@ -996,11 +1016,13 @@ class ComplaintController extends Controller
 
     public function work_done(Complaint $complaint)
     {
+        $this->denyForeignComplaint($complaint);
         return view('complaint.work_done', compact('complaint'));
     }
 
     public function work_done_submit(Request $request)
     {
+        $this->denyForeignComplaint($request->complaint_id);
         $word_done = ComplaintWorkDone::create([
             'complaint_id' => $request->complaint_id,
             'done_by' => $request->done_by,
@@ -1031,6 +1053,7 @@ class ComplaintController extends Controller
 
     public function assign_user(Request $request)
     {
+        $this->denyForeignComplaint($request->complaint_id);
 
         $compalint = Complaint::find($request->complaint_id);
         $compalint->assign_user = $request->user_id;
@@ -1048,6 +1071,7 @@ class ComplaintController extends Controller
 
     public function assign_service_center(Request $request)
     {
+        $this->denyForeignComplaint($request->complaint_id);
 
         $compalint = Complaint::find($request->complaint_id);
         $compalint->service_center = $request->service_center_id;
@@ -1089,6 +1113,7 @@ class ComplaintController extends Controller
 
     public function completeComplaint(Request $request)
     {
+        $this->denyForeignComplaint($request->id);
         $complaint = Complaint::find($request->id);
         if ($complaint) {
             $complaint->complaint_status = '3';
@@ -1107,6 +1132,7 @@ class ComplaintController extends Controller
     }
     public function closeComplaint(Request $request)
     {
+        $this->denyForeignComplaint($request->id);
         $complaint = Complaint::find($request->id);
         if ($complaint) {
             $complaint->complaint_status = '4';
@@ -1207,6 +1233,7 @@ class ComplaintController extends Controller
 
     public function changeStatus(Request $request)
     {
+        $this->denyForeignComplaint($request->id);
 
     // dd($request);
         $complaint = Complaint::findOrFail($request->id);

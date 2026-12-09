@@ -42,8 +42,14 @@ class SalesController extends Controller
         $sellers_ids = $this->sales->distinct()->pluck('seller_id');
         $buyer_ids = $this->sales->distinct()->pluck('buyer_id');
         $divisions = Category::where('active', 'Y')->get();
-        $retailers = SecondaryCustomer::whereIn('id', $buyer_ids)->where('active', 'Y')->get();
-        $distributors = MasterDistributor::whereIn('id', $sellers_ids)->where('business_status', 'Active')->get();
+        $retailers = SecondaryCustomer::whereIn('id', $buyer_ids)->where('active', 'Y')
+            ->when(isDistributorUser(), fn ($q) => $q->visibleToAuth())
+            ->get();
+        $distributors = MasterDistributor::when(
+                isDistributorUser(),
+                fn ($q) => $q->where('id', Auth::user()->customerid),
+                fn ($q) => $q->whereIn('id', $sellers_ids)->where('business_status', 'Active')
+            )->get();
         $customer_types = ['RETAILER', 'WORKSHOP', 'MECHANIC', 'GARAGE', 'DISTRIBUTOR'];
         return $dataTable->render('sales.index', compact('divisions', 'retailers', 'distributors', 'customer_types'));
     }
@@ -123,10 +129,20 @@ class SalesController extends Controller
      * @param  \App\Models\Sales  $sales
      * @return \Illuminate\Http\Response
      */
+    /** A Distributor login may only open / change dispatches of its own orders. */
+    private function denyForeignSale($saleId): void
+    {
+        if (isDistributorUser()) {
+            $sale = Sales::with('orders')->find($saleId);
+            abort_if($sale && (!$sale->orders || !$sale->orders->belongsToAuthDistributor()), 403, '403 Forbidden');
+        }
+    }
+
     public function show($id)
     {
         abort_if(Gate::denies('sale_show'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $id = decrypt($id);
+        $this->denyForeignSale($id);
         $sales = $this->sales
             ->with('saledetails', 'saledetails.products', 'saledetails.productdetails', 'orders')
             ->findOrFail($id);
@@ -154,6 +170,7 @@ class SalesController extends Controller
     {
         abort_if(Gate::denies('sale_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $id = decrypt($id);
+        $this->denyForeignSale($id);
         $products = Product::where('active', '=', 'Y')->select('id', 'display_name', 'product_image')->get();
         $userids = getUsersReportingToAuth();
         $sales = $this->sales->with('saledetails', 'saledetails.products', 'saledetails.products.productdetails')->find($id);
@@ -180,6 +197,7 @@ class SalesController extends Controller
         try {
             abort_if(Gate::denies('sale_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
             
+            $this->denyForeignSale($request->sales_id);
             $sales = Sales::find($request->sales_id);
             $sales->transport_details = $request->transport_details;
             $sales->lr_no = $request->lr_no;
@@ -223,6 +241,7 @@ class SalesController extends Controller
     {
         abort_if(Gate::denies('sale_active'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $id = decrypt($id);
+        $this->denyForeignSale($id);
         salesApproval($id);
         return redirect()->back()->with('message_success', 'Sales Approved Successfully');
     }
@@ -254,6 +273,7 @@ class SalesController extends Controller
     {
         if ($request->ajax()) {
             $data = Sales::with('sellers', 'buyers')
+                ->when(isDistributorUser(), fn ($q) => $q->whereHas('orders', fn ($o) => $o->visibleToDistributor()))
                 ->latest();
             return Datatables::of($data)
                 ->addIndexColumn()

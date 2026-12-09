@@ -8,6 +8,36 @@ use Illuminate\Database\Eloquent\Builder;
 
 class Order extends Model
 {
+    /**
+     * Orders that belong to a master distributor: orders it supplies (seller, not a retailer
+     * seller whose id lives in secondary_customers) and its own orders to the company (buyer).
+     */
+    public function scopeOfDistributor(Builder $query, int $distributorId): Builder
+    {
+        return $query->where(function ($q) use ($distributorId) {
+            $q->where(function ($seller) use ($distributorId) {
+                $seller->where('seller_id', $distributorId)
+                    ->where(fn ($t) => $t->whereNull('seller_type')->orWhere('seller_type', '!=', 'RETAILER'));
+            })->orWhere(function ($buyer) use ($distributorId) {
+                $buyer->where('buyer_id', $distributorId)
+                    ->where(fn ($t) => $t->whereRaw('UPPER(customer_type) = ?', ['DISTRIBUTOR'])
+                        ->orWhereIn('order_type', ['MASTER_DISTRIBUTER', 'MASTER_DISTRIBUTOR']));
+            });
+        });
+    }
+
+    /** Distributor login: only its own orders. Others: unchanged. */
+    public function scopeVisibleToDistributor(Builder $query): Builder
+    {
+        return isDistributorUser() ? $query->ofDistributor((int) auth()->user()->customerid) : $query;
+    }
+
+    public function belongsToAuthDistributor(): bool
+    {
+        return ! isDistributorUser()
+            || static::query()->whereKey($this->getKey())->ofDistributor((int) auth()->user()->customerid)->exists();
+    }
+
     use HasFactory;
 
     protected $table = 'orders';

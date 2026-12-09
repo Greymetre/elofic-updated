@@ -153,6 +153,11 @@ class SecondaryCustomerController extends Controller
         $query->whereRaw('FIND_IN_SET(?, REPLACE(employee_id, " ", ""))', [(int) $request->sales_executive_id]);
     }
 
+    // Distributor filter (secondary_customers.distributor_name holds the master distributor id)
+    if ($request->filled('distributor_id')) {
+        $query->where('distributor_name', (int) $request->distributor_id);
+    }
+
     if ($request->filled('state_id') && $request->state_id != '') {
         $query->where('state_id', $request->state_id);
     }
@@ -324,6 +329,18 @@ class SecondaryCustomerController extends Controller
         ->pluck('name', 'id')
         ->toArray();
 
+    // Distributor dropdown: distributors linked to the visible records of this type
+    $distributorIds = SecondaryCustomer::where('type', $type)
+        ->visibleToAuth()
+        ->whereNotNull('distributor_name')
+        ->distinct()
+        ->pluck('distributor_name');
+    $distributors = MasterDistributor::whereIn('id', $distributorIds)
+        ->get(['id', 'trade_name', 'legal_name', 'distributor_code'])
+        ->mapWithKeys(fn ($d) => [$d->id => trim(($d->trade_name ?: $d->legal_name) . ($d->distributor_code ? ' (' . $d->distributor_code . ')' : ''))])
+        ->sort()
+        ->toArray();
+
     $folder = strtolower($type) . 's'; // MECHANIC → mechanics
     $typeTitle = $this->getTypeTitle($type);
 
@@ -343,6 +360,7 @@ class SecondaryCustomerController extends Controller
         'beatsArray',
         'states',
         'salesExecutives',
+        'distributors',
         'downloadRoute',
         'templateRoute',
         'totalRecords'));

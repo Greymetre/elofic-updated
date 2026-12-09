@@ -58,6 +58,17 @@ class SalesTargetUsersController extends Controller
     {
         // achievements are recalculated by TargetAchievementService (list / download), not on every request
         $this->middleware('auth');
+        // Employee and branch targets are internal data: a distributor login only gets its own dealer targets.
+        $this->middleware(function ($request, $next) {
+            abort_if(isDistributorUser(), Response::HTTP_FORBIDDEN, '403 Forbidden');
+            return $next($request);
+        })->only([
+            'sales_target_users', 'sales_target_users_list', 'sales_target_users_summary',
+            'target_users_upload', 'target_users_download', 'sales_target_users_delete', 'template',
+            'update_target_user_modal', 'update_target_user_updte', 'achievement_template', 'achievement_upload',
+            'branches_sales_target', 'branch_target_list', 'branch_target_template', 'branch_target_upload',
+            'branch_target_delete', 'branch_target_download', 'branch_achievement_template', 'branch_achievement_upload',
+        ]);
         $this->subcategories = new SalesTargetUsers();
         $this->path = 'salestargetusers';
     }
@@ -251,6 +262,7 @@ class SalesTargetUsersController extends Controller
 
     public function sales_target_users(Request $request)
     {
+        abort_if(Gate::denies('target_users_access_sales'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $sales_target_users = SalesTargetUsers::latest()->get();
         $users = User::whereDoesntHave('roles', function ($query) {
             $query->where('id', 29);
@@ -342,6 +354,7 @@ class SalesTargetUsersController extends Controller
 
     public function sales_target_users_delete(Request $request)
     {
+        abort_if(Gate::denies('target_users_access_sales'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         SalesTargetUsers::where('id', $request->id)->delete();
 
         return response()->json(['status' => 'success', 'message' => 'Sales Target User Deleted successfully']);
@@ -357,6 +370,7 @@ class SalesTargetUsersController extends Controller
 
     public function update_target_user_modal(Request $request, $id)
     {
+        abort_if(Gate::denies('target_users_access_sales'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $id = decrypt($id);
         $sales_target_user = SalesTargetUsers::find($id);
         return response()->json($sales_target_user);
@@ -364,6 +378,7 @@ class SalesTargetUsersController extends Controller
 
     public function update_target_user_updte(Request $request)
     {
+        abort_if(Gate::denies('target_users_access_sales'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $data = $request->all();
         SalesTargetUsers::where('id', $data['id'])->update([
@@ -475,7 +490,7 @@ class SalesTargetUsersController extends Controller
             }
         })
         // Outside the closure above: its financial-year orWhere must not bypass this.
-        ->when(isDistributorUser(), fn ($q) => $q->where('customer_code', authDistributorCode()))
+        ->when(isDistributorUser(), fn ($q) => $q->whereIn('customer_code', authDistributorCodes()))
         ->orderBy('id', 'asc');
 
         // $data = SalesTargetUsers::with(['user','user.getbranch'])->get();
@@ -660,7 +675,7 @@ class SalesTargetUsersController extends Controller
     private function applyDealerTargetFilters($query, Request $request): void
     {
         if (isDistributorUser()) {
-            $query->where('customer_code', authDistributorCode());
+            $query->whereIn('customer_code', authDistributorCodes());
         }
         if (auth()->user()->hasRole('Customer Dealer')) {
             $query->where('customer_id', auth()->user()->customerid);
