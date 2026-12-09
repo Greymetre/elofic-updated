@@ -82,10 +82,18 @@ return [
                 'customer_user_create' => 'Create Customer User',
             ]],
             'distributor_customer' => ['Distributor Customers', ['distributor_customer_access']],
-            'mechanic_customer'    => ['Mechanic Customers', ['mechanic_customer_access']],
-            'garages_customer'     => ['Garage Customers', ['garages_customer_access']],
-            'retailers_customer'   => ['Retailer Customers', ['retailers_customer_access']],
-            'workshops_customer'   => ['Workshop Customers', ['workshops_customer_access']],
+            'mechanic_customer' => ['Mechanic Customers', [
+                'mechanic_customer_access', 'mechanic_customer_create', 'mechanic_customer_edit', 'mechanic_customer_show', 'mechanic_customer_delete', 'mechanic_customer_active', 'mechanic_customer_upload', 'mechanic_customer_download', 'mechanic_customer_template',
+            ]],
+            'garages_customer' => ['Garage Customers', [
+                'garages_customer_access', 'garages_customer_create', 'garages_customer_edit', 'garages_customer_show', 'garages_customer_delete', 'garages_customer_active', 'garages_customer_upload', 'garages_customer_download', 'garages_customer_template',
+            ]],
+            'retailers_customer' => ['Retailer Customers', [
+                'retailers_customer_access', 'retailers_customer_create', 'retailers_customer_edit', 'retailers_customer_show', 'retailers_customer_delete', 'retailers_customer_active', 'retailers_customer_upload', 'retailers_customer_download', 'retailers_customer_template',
+            ]],
+            'workshops_customer' => ['Workshop Customers', [
+                'workshops_customer_access', 'workshops_customer_create', 'workshops_customer_edit', 'workshops_customer_show', 'workshops_customer_delete', 'workshops_customer_active', 'workshops_customer_upload', 'workshops_customer_download', 'workshops_customer_template',
+            ]],
             'distributor' => ['Distributors', [
                 'distributor_access', 'distributor_create', 'distributor_edit', 'distributor_delete', 'distributor_active',
             ]],
@@ -463,8 +471,10 @@ return [
         'field' => [
             'dashboard',
             'lead_management', 'lead:view', 'lead_visit', 'opportunities_status',
-            'customer:view,create,edit,show', 'distributor_customer', 'mechanic_customer',
-            'garages_customer', 'retailers_customer', 'workshops_customer',
+            'customer:view,create,edit,show', 'distributor_customer',
+            // Customer types: same actions as generic customers (never delete)
+            'mechanic_customer:view,create,edit,show', 'garages_customer:view,create,edit,show',
+            'retailers_customer:view,create,edit,show', 'workshops_customer:view,create,edit,show',
             'market_intelligence:view,create', 'survey:view',
             'order:view,create,edit,show', 'sale:view,show',
             'tasks:view,create,edit,show', 'notes:view,create,edit,show',
@@ -479,6 +489,8 @@ return [
             '@dashboard',
             'lead:view,download,upload,template,other', 'call_log',
             'customer:view,create,edit,show,download', 'distributor:view',
+            'mechanic_customer:view,create,edit,show,download', 'garages_customer:view,create,edit,show,download',
+            'retailers_customer:view,create,edit,show,download', 'workshops_customer:view,create,edit,show,download',
             'dealer_appointment:view,show,edit,download,other',
             'order:view,create,edit,show,download,other', 'sale:view,show,download', 'primary_sales:view,download',
             'sales_target:view,other', 'sales_target_dealers:view,download',

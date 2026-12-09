@@ -17,7 +17,7 @@
                                 data-target="#advanceFilter">
                                 <i class="material-icons">filter_list</i> Filters
                             </button>
-                            @if(auth()->user()->can(['customer_create']))
+                            @if(auth()->user()->can(['mechanic_customer_create']))
                             <a href="{{ route('mechanics.create') }}" class="btn btn-theme">
                                 <i class="material-icons">add_circle</i> Add New Mechanic
                             </a>
@@ -28,7 +28,7 @@
 
                 <!-- Advanced Filters -->
                 <div class="collapse" id="advanceFilter">
-                    @if(auth()->user()->can(['customer_download']))
+                    @if(auth()->user()->can(['mechanic_customer_download']))
                     <form method="GET" action="{{ $downloadRoute }}" id="downloadForm">
                         <div class="d-flex flex-wrap flex-row">
                             @if(!isCustomerUser())
@@ -169,7 +169,7 @@
                     </form>
                     @endif
                     <div class="next-btn">
-                        @if(auth()->user()->can(['customer_upload']))
+                        @if(auth()->user()->can(['mechanic_customer_upload']))
                         <form action="{{ route(strtolower($type).'s.import') }}" method="POST"
                             enctype="multipart/form-data">
 
@@ -215,12 +215,12 @@
             </div>
         </form> -->
                         @endif
-                        @if(auth()->user()->can(['customer_template']))
+                        @if(auth()->user()->can(['mechanic_customer_template']))
                         <a href="{{ $templateRoute }}" class="btn btn-just-icon btn-theme"
                             title="{!!  trans('panel.global.template') !!} {!! trans('panel.customers.title_singular') !!}"><i
                                 class="material-icons">text_snippet</i></a>
                         @endif
-                        <!-- @if(auth()->user()->can(['customer_create']))
+                        <!-- @if(auth()->user()->can(['mechanic_customer_create']))
                         <a href="{{ route('customers.create') }}" class="btn btn-just-icon btn-theme"
                             title="{!!  trans('panel.global.add') !!} {!! trans('panel.customers.title_singular') !!}"><i
                                 class="material-icons">add_circle</i></a>

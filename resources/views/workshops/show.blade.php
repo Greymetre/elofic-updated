@@ -758,10 +758,12 @@
 
                     <!-- Action Buttons -->
                     <div class="text-right mt-5">
+                        @if(auth()->user()->can(['workshops_customer_edit']))
                         <a href="{{ route('workshops.edit', encrypt($customer->id)) }}"
                            class="btn btn-warning btn-lg mr-3 shadow-sm">
                             <i class="material-icons">edit</i> Edit Workshop
                         </a>
+                        @endif
                         <a href="{{ route('workshops.index') }}"
                            class="btn btn-secondary btn-lg shadow-sm">
                             <i class="material-icons">list</i> Back to List

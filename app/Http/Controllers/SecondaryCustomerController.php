@@ -37,6 +37,7 @@ class SecondaryCustomerController extends Controller
 {
     
     $type = $this->getTypeFromRoute();
+    $this->authorizeType($type, 'access');
 
     // $ownerNames = SecondaryCustomer::where('type', $type)
     //     ->distinct()
@@ -207,26 +208,27 @@ class SecondaryCustomerController extends Controller
         ->addColumn('action', function ($row) use ($type) {
             $routePrefix = strtolower($type) . 's';
             $encryptedId = encrypt($row->id);
-            if(auth()->user()->can(['customer_edit']))
+            $btn = '';
+            if (auth()->user()->can($this->typePermission($type, 'edit')))
             {
-            $btn = '<a href="' . route($routePrefix . '.edit', $encryptedId) . '" class="btn btn-info btn-just-icon btn-sm" title="Edit">
+            $btn .= '<a href="' . route($routePrefix . '.edit', $encryptedId) . '" class="btn btn-info btn-just-icon btn-sm" title="Edit">
                         <i class="material-icons">edit</i>
                     </a>';
             }
-            if(auth()->user()->can(['customer_show']))
+            if (auth()->user()->can($this->typePermission($type, 'show')))
             { 
             $btn .= '<a href="' . route($routePrefix . '.show', $encryptedId) . '" class="btn btn-theme btn-just-icon btn-sm" title="View">
                         <i class="material-icons">visibility</i>
                     </a>';
             }
             // DELETE
-            if(auth()->user()->can(['customer_delete']))
+            if (auth()->user()->can($this->typePermission($type, 'delete')))
             { 
             $btn .= '<button data-url="'.route($routePrefix.'.destroy',$row->id).'" 
             class="btn btn-danger btn-just-icon btn-sm deleteCustomer">
             <i class="material-icons">delete</i></button>';            // ACTIVE / INACTIVE
             }
-            if (auth()->user()->can(['customer_active'])) {
+            if (auth()->user()->can($this->typePermission($type, 'active'))) {
             $checked = $row->active == 'Y' ? 'checked' : '';
 
             $btn .= '<div class="togglebutton">
@@ -360,6 +362,25 @@ private function getTypeFromRoute()
     return strtoupper($segment) === 'RETAILERS' ? 'RETAILER' : 'MECHANIC';
 }
 
+/** MECHANIC → mechanic_customer_edit, GARAGE → garages_customer_edit, ... */
+private function typePermission(string $type, string $action): string
+{
+    $prefix = match ($type) {
+        'MECHANIC' => 'mechanic_customer',
+        'GARAGE'   => 'garages_customer',
+        'RETAILER' => 'retailers_customer',
+        'WORKSHOP' => 'workshops_customer',
+        default    => 'customer',
+    };
+
+    return "{$prefix}_{$action}";
+}
+
+private function authorizeType(string $type, string $action): void
+{
+    abort_if(! auth()->user()->can($this->typePermission($type, $action)), 403, '403 Forbidden');
+}
+
 private function getTypeTitle($type)
 {
     return match($type) {
@@ -378,6 +399,7 @@ public function create(Request $request)
 {
     
     $type = $this->getTypeFromRoute(); // MECHANIC, GARAGE, etc.
+    $this->authorizeType($type, 'create');
 
     $customer = new SecondaryCustomer();
     $customer->type = $type; // Pre-fill type
@@ -409,6 +431,7 @@ public function edit($id)
 
     
     $type = $customer->type;
+    $this->authorizeType($type, 'edit');
 
     $beats = Beat::where('active', 'Y')
                   ->orderBy('beat_name')
@@ -457,6 +480,7 @@ foreach ($distributors as $dist) {
 {
     // dd($request);
     $type = $this->getTypeFromRoute(); // MECHANIC, GARAGE etc.
+    $this->authorizeType($type, 'create');
 
     $validated = $this->validateData($request);
     $validated['created_by'] = Auth::id();
@@ -543,6 +567,7 @@ if (!empty($validated['gps_location'])) {
 
     // Actual type customer ke record se lo (safe)
     $type = $customer->type;
+    $this->authorizeType($type, 'edit');
     $routePrefix = strtolower($type) . 's'; // MECHANIC → mechanics, GARAGE → garages etc.
 
     $validated = $this->validateData($request, $id);
@@ -653,6 +678,7 @@ public function show($id)
         'orders.statusname',
         'orders.executive',
     ])->findOrFail(decrypt($id));
+    $this->authorizeType($customer->type, 'show');
 
     $totalOrderValue = $customer->orders->sum('grand_total');
 
@@ -701,6 +727,7 @@ public function show($id)
 public function destroy($id)
 {
     $customer = SecondaryCustomer::findOrFail($id);
+    $this->authorizeType($customer->type, 'delete');
     $customer->delete();
 
     if (request()->ajax()) {
@@ -842,6 +869,7 @@ public function downloadExcel(Request $request)
 {
     // dd($request);
     $type = $this->getTypeFromRoute();
+    $this->authorizeType($type, 'download');
 
    
     $filename = strtolower($type) . 's_' . now()->format('Y-m-d') . '.xlsx';
@@ -855,6 +883,7 @@ public function downloadExcel(Request $request)
 public function downloadTemplate(Request $request)
 {
     $type = $this->getTypeFromRoute(); // MECHANIC, GARAGE etc.
+    $this->authorizeType($type, 'template');
 
     $filename = 'template_' . strtolower($type) . 's_upload.xlsx';
 
@@ -888,6 +917,7 @@ public function import(Request $request)
     ]);
 
     $type = $this->getTypeFromRoute();
+    $this->authorizeType($type, 'upload');
 
     // ✅ Single instance with both params
     $import = new SecondaryCustomersImport($type, auth()->id());
@@ -913,6 +943,11 @@ public function toggleActive(Request $request)
         'active' => $request->input('active'),
         'id'     => $request->input('id'),
     ]);
+
+    // Checked before the try: its catch would turn a 403 into a 422.
+    if ($target = SecondaryCustomer::find($request->input('id'))) {
+        $this->authorizeType($target->type, 'active');
+    }
 
     try {
         $validated = $request->validate([
