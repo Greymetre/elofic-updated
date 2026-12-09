@@ -1788,3 +1788,53 @@ if (! function_exists('loginCaptchaCheck')) {
         return Illuminate\Support\Facades\Hash::check(Str::upper(trim($value)), $hash);
     }
 }
+
+/*
+|--------------------------------------------------------------------------
+| Distributor login scoping
+|--------------------------------------------------------------------------
+| A "Distributor" user is linked to master_distributors through
+| users.customerid. Its distributor_code is the code used in targets and
+| SAP sales (bill_to_code / dealer_code).
+*/
+
+if (! function_exists('isDistributorUser')) {
+    function isDistributorUser(): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && $user->hasRole('Distributor');
+    }
+}
+
+if (! function_exists('authDistributor')) {
+    /** The master distributor of the logged-in Distributor user, or null. */
+    function authDistributor(): ?App\Models\MasterDistributor
+    {
+        if (! isDistributorUser()) {
+            return null;
+        }
+
+        static $cache = [];
+        $id = (int) Auth::user()->customerid;
+
+        if (! array_key_exists($id, $cache)) {
+            $cache[$id] = $id ? App\Models\MasterDistributor::find($id) : null;
+        }
+
+        return $cache[$id];
+    }
+}
+
+if (! function_exists('authDistributorCode')) {
+    /**
+     * Distributor code of the logged-in Distributor user. When it is unknown a
+     * value that matches nothing is returned, so a filter never falls open.
+     */
+    function authDistributorCode(): string
+    {
+        $code = trim((string) optional(authDistributor())->distributor_code);
+
+        return $code !== '' ? $code : '__no_distributor_code__';
+    }
+}

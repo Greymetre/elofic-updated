@@ -54,36 +54,43 @@ class SalesTargetDealersExport implements FromCollection, WithHeadings, ShouldAu
             DB::raw('type'),
         ]);
 
-        if ($this->month == '' && empty($this->month)) {
-            $data->where(function ($query) use ($f_year_array) {
-                $query->where('year', '=', $f_year_array[0])
-                    ->where('month', '>=', 'Apr');
-            })->orWhere(function ($query) use ($f_year_array) {
-                $query->where('year', '=', $f_year_array[1])
-                    ->where('month', '<=', 'Mar');
-            });
-        } else {
-            if ($this->month != '' && !empty($this->month)) {
-                if ($this->month == 'Jan' || $this->month == 'Feb' || $this->month == 'Mar') {
-                    $data->where(function ($query) use ($f_year_array, $month) {
-                        $query->where('year', '=', $f_year_array[1])
-                            ->where('month', '=', $month);
-                    });
-                } else {
-                    $data->where(function ($query) use ($f_year_array, $month) {
-                        $query->where('year', '=', $f_year_array[0])
-                            ->where('month', '=', $month);
-                    });
-                }
-            } else {
+        // Year/month rules use orWhere: keep them in one group so the distributor filter below applies to all rows.
+        $data->where(function ($data) use ($f_year_array, $month) {
+            if ($this->month == '' && empty($this->month)) {
                 $data->where(function ($query) use ($f_year_array) {
                     $query->where('year', '=', $f_year_array[0])
-                        ->where('month', '>=', $this->month);
+                        ->where('month', '>=', 'Apr');
                 })->orWhere(function ($query) use ($f_year_array) {
                     $query->where('year', '=', $f_year_array[1])
-                        ->where('month', '<=', $this->month);
+                        ->where('month', '<=', 'Mar');
                 });
+            } else {
+                if ($this->month != '' && !empty($this->month)) {
+                    if ($this->month == 'Jan' || $this->month == 'Feb' || $this->month == 'Mar') {
+                        $data->where(function ($query) use ($f_year_array, $month) {
+                            $query->where('year', '=', $f_year_array[1])
+                                ->where('month', '=', $month);
+                        });
+                    } else {
+                        $data->where(function ($query) use ($f_year_array, $month) {
+                            $query->where('year', '=', $f_year_array[0])
+                                ->where('month', '=', $month);
+                        });
+                    }
+                } else {
+                    $data->where(function ($query) use ($f_year_array) {
+                        $query->where('year', '=', $f_year_array[0])
+                            ->where('month', '>=', $this->month);
+                    })->orWhere(function ($query) use ($f_year_array) {
+                        $query->where('year', '=', $f_year_array[1])
+                            ->where('month', '<=', $this->month);
+                    });
+                }
             }
+        });
+
+        if (isDistributorUser()) {
+            $data->where('customer_code', authDistributorCode());
         }
 
         // code-based targets (distributors not in customers) have no customer_id: group them by code

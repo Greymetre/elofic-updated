@@ -398,7 +398,8 @@ class SalesTargetUsersController extends Controller
     public function sales_target_dealers(Request $request)
     {
         $sales_target_users = SalesTargetCustomers::latest()->get();
-        $users = Customers::where('customertype', [3, 4])->get();
+        // A distributor must not see other firms in the dealer filter.
+        $users = isDistributorUser() ? collect() : Customers::where('customertype', [3, 4])->get();
         $branches = Branch::latest()->get();
         $divisions = Division::latest()->get();
         $currentYear = Carbon::now()->year;
@@ -472,7 +473,10 @@ class SalesTargetUsersController extends Controller
             if ($request->min_range && $request->min_range != '' && $request->min_range != null && $request->max_range && $request->max_range != '' && $request->max_range != null) {
                 $query->whereBetween('points', [$request->min_range, $request->max_range]);
             }
-        })->orderBy('id', 'asc');
+        })
+        // Outside the closure above: its financial-year orWhere must not bypass this.
+        ->when(isDistributorUser(), fn ($q) => $q->where('customer_code', authDistributorCode()))
+        ->orderBy('id', 'asc');
 
         // $data = SalesTargetUsers::with(['user','user.getbranch'])->get();
 
@@ -655,6 +659,9 @@ class SalesTargetUsersController extends Controller
     /** Branch / dealer / division / type filters of the dealer target list (no month / year). */
     private function applyDealerTargetFilters($query, Request $request): void
     {
+        if (isDistributorUser()) {
+            $query->where('customer_code', authDistributorCode());
+        }
         if (auth()->user()->hasRole('Customer Dealer')) {
             $query->where('customer_id', auth()->user()->customerid);
         }
@@ -743,6 +750,7 @@ class SalesTargetUsersController extends Controller
 
     public function sales_target_dealer_delete(Request $request)
     {
+        abort_if(isDistributorUser(), Response::HTTP_FORBIDDEN, '403 Forbidden');
         SalesTargetCustomers::where('id', $request->id)->delete();
 
         return response()->json(['status' => 'success', 'message' => 'Sales Target Dealer Deleted successfully']);
@@ -750,6 +758,7 @@ class SalesTargetUsersController extends Controller
 
     public function update_target_dealer_modal(Request $request, $id)
     {
+        abort_if(isDistributorUser(), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $id = decrypt($id);
         $sales_target_user = SalesTargetCustomers::find($id);
         // dd($sales_target_user->customer_id);
@@ -762,6 +771,7 @@ class SalesTargetUsersController extends Controller
 
     public function update_target_dealer_update(Request $request)
     {
+        abort_if(isDistributorUser(), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $data = $request->all();
         SalesTargetCustomers::where('id', $data['id'])->update([
