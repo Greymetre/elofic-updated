@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\InvalidateLoggedOutSession;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
 use App\Models\UserLogin;
@@ -68,13 +69,17 @@ class AuthenticatedSessionController extends Controller
             $usersLogin->logout($user);
         }
         $request->session()->forget('executive_id');
-        
+
+        // Block the old session id so an in-flight request cannot bring it back.
+        InvalidateLoggedOutSession::remember($request->session()->getId());
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
 
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        // Ask the browser to drop its cached pages for this site.
+        return redirect('/')->header('Clear-Site-Data', '"cache"');
     }
 }

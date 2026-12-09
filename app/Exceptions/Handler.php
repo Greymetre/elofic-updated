@@ -3,6 +3,7 @@
 namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Session\TokenMismatchException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -61,6 +62,14 @@ class Handler extends ExceptionHandler
                 'error'   => $e->getMessage(),
                 // 'trace'   => $e->getTraceAsString(),   // ← uncomment only in dev!
             ], $status);
+        }
+
+        // Expired/mismatched CSRF token on the login form: show the login page
+        // again with a message instead of the bare "419 Page Expired" screen.
+        if ($e instanceof TokenMismatchException && $request->is('login')) {
+            return redirect()->route('login')
+                ->withInput($request->only('email'))
+                ->with('error', 'Your session has expired. Please log in again.');
         }
 
         return parent::render($request, $e);
