@@ -1417,7 +1417,10 @@ class DashboardController extends Controller
                 ->where('scu.branch_id', $zoneId);
         }
         $scopeIds = $this->eloficScopeUserIds();
-        if ($scopeIds !== null) {
+        $distributorId = $this->efDistributorId();
+        if ($distributorId !== null) {
+            $registrations->where('sc.distributor_name', $distributorId);
+        } elseif ($scopeIds !== null) {
             if ($this->efHasColumn('secondary_customers', 'created_by')) {
                 $registrations->whereIn('sc.created_by', $scopeIds);
             } else {
@@ -1440,7 +1443,9 @@ class DashboardController extends Controller
             $activeBreakdown->join('users as zu', 'zu.id', '=', 'o.created_by')
                 ->where('zu.branch_id', $zoneId);
         }
-        if ($scopeIds !== null) {
+        if ($distributorId !== null) {
+            $activeBreakdown->where('sc.distributor_name', $distributorId)->where('o.seller_id', $distributorId);
+        } elseif ($scopeIds !== null) {
             $activeBreakdown->whereIn('o.created_by', $scopeIds);
         }
 
@@ -2061,6 +2066,7 @@ class DashboardController extends Controller
             if ($codes) {
                 $primary = DB::table('sap_primary_sales')
                     ->whereBetween('posting_date', [$fromdate, $todate])
+                    ->when(isDistributorUser(), fn ($q) => $q->where('bill_to_code', authDistributorCode()))
                     ->whereIn('item_code', $codes)
                     ->groupBy('item_code')
                     ->selectRaw('item_code, SUM(value_after_discount) as value, SUM(quantity) as qty, COUNT(DISTINCT commercial_invoice_no) as invoices')
@@ -2384,6 +2390,7 @@ class DashboardController extends Controller
     {
         $code = trim((string) $request->input('dealer_code'));
         abort_if($code === '', 404, 'Distributor not found');
+        abort_if(isDistributorUser() && strcasecmp($code, authDistributorCode()) !== 0, 403, 'Not allowed');
         $name = DB::table('sap_primary_sales')->where('bill_to_code', $code)->value('bill_to_name');
         abort_if($name === null && !DB::table('sap_primary_sales')->where('bill_to_code', $code)->exists(), 404, 'Distributor not found');
 
@@ -3319,6 +3326,11 @@ class DashboardController extends Controller
     /** Restricts a primary_sales query to rows of the scoped users (emp_code, else sales_person name). */
     private function eloficApplyPrimaryScope($query, string $prefix = '')
     {
+        // Distributor login: only the SAP lines billed to its own code (dealer_code = bill_to_code).
+        if (isDistributorUser()) {
+            return $query->where($prefix . 'dealer_code', authDistributorCode());
+        }
+
         $users = $this->eloficScopeUsers();
         if ($users === null) {
             return $query;
@@ -3363,11 +3375,51 @@ class DashboardController extends Controller
             $query->join('users as zu', 'zu.id', '=', 'o.created_by')
                 ->where('zu.branch_id', $zoneId);
         }
-        if (($scopeIds = $this->eloficScopeUserIds()) !== null) {
+        if (($distributorId = $this->efDistributorId()) !== null) {
+            $query->where('o.seller_id', $distributorId);
+        } elseif (($scopeIds = $this->eloficScopeUserIds()) !== null) {
             $query->whereIn('o.created_by', $scopeIds);
         }
 
         return $query;
+    }
+
+    /** master_distributors.id of a Distributor login (orders.seller_id, secondary_customers.distributor_name), else null. */
+    private function efDistributorId(): ?int
+    {
+        return isDistributorUser() ? (int) Auth::user()->customerid : null;
+    }
+
+    /**
+     * Target of a Distributor login from the dealer / distributor targets (lakh per month, by
+     * distributor code), pro-rated for months the period covers only partly. Returns rupees.
+     */
+    private function eloficDistributorTargetTotal(string $fromdate, string $todate, string $type): float
+    {
+        $from = Carbon::parse($fromdate)->startOfDay();
+        $to = Carbon::parse($todate)->startOfDay();
+        $rows = DB::table('salestargetcustomers')
+            ->where('customer_code', authDistributorCode())
+            ->whereRaw('LOWER(type) = ?', [$type])
+            ->get(['month', 'year', 'target']);
+
+        $total = 0.0;
+        foreach ($rows as $row) {
+            try {
+                $start = Carbon::parse('1 ' . $row->month . ' ' . $row->year)->startOfDay();
+            } catch (\Throwable $e) {
+                continue;
+            }
+            $end = $start->copy()->endOfMonth()->startOfDay();
+            $overlapFrom = $start->gt($from) ? $start : $from;
+            $overlapTo = $end->lt($to) ? $end : $to;
+            if ($overlapFrom->gt($overlapTo)) {
+                continue;
+            }
+            $total += (float) $row->target * (($overlapFrom->diffInDays($overlapTo) + 1) / $start->daysInMonth);
+        }
+
+        return $this->eloficTargetLakhToRupees($total);
     }
 
     private function eloficPrimarySalesBase(string $fromdate, string $todate, ?string $branchName = null)
@@ -3413,6 +3465,9 @@ class DashboardController extends Controller
 
     private function eloficTargetTotal(string $fromdate, string $todate, ?int $zoneId = null): float
     {
+        if (isDistributorUser()) {
+            return $this->eloficDistributorTargetTotal($fromdate, $todate, 'secondary');
+        }
         $target = $this->eloficTargetLakhToRupees((float) $this->eloficTargetBase($fromdate, $todate, $zoneId)->sum('amount'));
         if ($target <= 0 && $this->efHasTable('salestargetusers')) {
             $target = (float) $this->eloficLegacyTargetTotal($fromdate, $todate, $zoneId);
@@ -3479,6 +3534,9 @@ class DashboardController extends Controller
 
     private function eloficPrimaryTargetTotal(string $fromdate, string $todate, ?string $branchName = null): float
     {
+        if (isDistributorUser()) {
+            return $this->eloficDistributorTargetTotal($fromdate, $todate, 'primary');
+        }
         $monthNames = $this->eloficMonthlyBuckets($fromdate, $todate)->pluck('label')->map(function ($label) {
             return Carbon::createFromFormat('M y', $label)->format('M');
         })->values();
@@ -3612,7 +3670,7 @@ class DashboardController extends Controller
         ];
         // Scoped viewers (BM etc.) get their own cache entry; full-access roles share one.
         $scopeIds = $this->eloficScopeUserIds();
-        $params['scope'] = $scopeIds === null ? 'all' : 'u' . Auth::id();
+        $params['scope'] = isDistributorUser() ? 'd' . Auth::id() : ($scopeIds === null ? 'all' : 'u' . Auth::id());
         // bumped by every Primary Sales import so the dashboard shows new data at once
         $params['pv'] = Cache::get('elofic_dash:primary_version', 0);
         $key = 'elofic_dash:v3:' . $name . ':' . Carbon::today()->toDateString() . ':' . md5(json_encode($params));
