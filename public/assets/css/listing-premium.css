@@ -1,0 +1,787 @@
+/* =====================================================================
+   Listing screens – premium skin
+   Loaded last in layouts/app.blade.php (after sidebar-premium.css), so it
+   only restyles the markup every listing page already shares:
+     .card > .card-header.card-header-icon (.card-icon + h4.card-title)
+     filter panels (.header-frm-btn forms, .card > .collapse)
+     DataTables tables, action buttons, length/info/pagination.
+   No Blade or controller markup changes are needed.
+   ===================================================================== */
+
+html body .main-panel {
+    --lp-primary: #3860a4;
+    --lp-primary-2: #3694cc;
+    --lp-ink: #0f172a;
+    --lp-text: #334155;
+    --lp-muted: #64748b;
+    --lp-line: #e6ebf2;
+    --lp-line-2: #eef2f7;
+    --lp-field: #d9e1ec;
+    --lp-head: #f6f8fb;
+    --lp-zebra: #fafbfd;
+    --lp-hover: #f1f6fe;
+    --lp-ring: 0 0 0 3px rgba(56, 96, 164, .14);
+    --lp-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+/* ---------------------------------------------------------------------
+   Card shell
+   --------------------------------------------------------------------- */
+html body .main-panel .card:has(> .card-header.card-header-icon) {
+    border-radius: 16px;
+    border: 1px solid var(--lp-line);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 14px 34px -20px rgba(15, 23, 42, .22);
+    margin-top: 18px;
+    padding: 0 !important; /* theme adds 25px 3px; header/body carry their own */
+}
+
+/* flash messages placed straight inside the card */
+html body .main-panel .card:has(> .card-header.card-header-icon) > .alert,
+html body .main-panel .card:has(> .card-header.card-header-icon) > .card {
+    margin: 14px 22px 0;
+    border-radius: 10px;
+}
+
+html body .main-panel .card:has(> .card-header.card-header-icon) > .card-body {
+    padding: 18px 22px 22px;
+}
+
+/* ---------------------------------------------------------------------
+   Header: icon tile + title on one line, controls aligned right
+   --------------------------------------------------------------------- */
+html body .main-panel .card > .card-header.card-header-icon {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 18px 22px !important;
+    margin: 0 !important;
+    background: #fff;
+    border-bottom: 1px solid var(--lp-line);
+    border-radius: 16px 16px 0 0;
+}
+
+/* anything other than the icon / title gets its own full-width row */
+html body .main-panel .card > .card-header.card-header-icon > :not(.card-icon):not(.card-title) {
+    flex: 1 1 100%;
+}
+
+html body .main-panel .card > .card-header.card-header-icon > .card-icon {
+    float: none !important;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px !important;
+    background: linear-gradient(135deg, var(--lp-primary) 0%, var(--lp-primary-2) 100%) !important;
+    box-shadow: 0 10px 20px -10px rgba(56, 96, 164, .75) !important;
+}
+
+html body .main-panel .card > .card-header.card-header-icon > .card-title .btn-group {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+html body .main-panel .card > .card-header.card-header-icon > .card-icon i {
+    font-size: 22px !important;
+    line-height: 1 !important;
+    width: auto !important;
+    height: auto !important;
+    color: #fff !important;
+}
+
+html body .main-panel .card > .card-header.card-header-icon > .card-title {
+    flex: 1 1 0;
+    min-width: 240px;
+    margin: 0 !important;
+    font-family: 'Poppins', sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -.01em;
+    color: var(--lp-ink) !important;
+    padding-top: 10px; /* first line centred on the 44px icon */
+}
+
+/* titles laid out as a flex row of [text | 40px controls] centre themselves */
+html body .main-panel .card > .card-header.card-header-icon > .card-title.d-flex {
+    padding-top: 2px;
+}
+
+/* title + a few right-aligned buttons (no filter form): keep them on one line */
+html body .main-panel .card > .card-header.card-header-icon > .card-title:has(> .pull-right):not(:has(form)):not(:has(.collapse)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    align-self: center;
+    padding-top: 0;
+}
+
+html body .main-panel .card > .card-header.card-header-icon > .card-title:has(> .pull-right):not(:has(form)):not(:has(.collapse)) > .pull-right {
+    float: none !important;
+    width: auto !important;
+    margin: 0 0 0 auto !important;
+}
+
+/* ---------------------------------------------------------------------
+   Fields inside the header and in filter panels
+   --------------------------------------------------------------------- */
+html body .main-panel .card-header-icon .form-control,
+html body .main-panel .card > .collapse .form-control {
+    height: 40px;
+    padding: 8px 12px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--lp-text);
+    background: #fff !important;
+    border: 1px solid var(--lp-field) !important;
+    border-radius: 10px !important;
+    box-shadow: none;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+html body .main-panel .card-header-icon .form-control::placeholder,
+html body .main-panel .card > .collapse .form-control::placeholder {
+    color: #94a3b8;
+    text-transform: none !important;
+    font-size: 13px !important;
+}
+
+html body .main-panel .card-header-icon .form-control:focus,
+html body .main-panel .card > .collapse .form-control:focus {
+    border-color: var(--lp-primary) !important;
+    box-shadow: var(--lp-ring);
+    outline: 0;
+}
+
+/* select2 */
+html body .main-panel .card-header-icon .select2-container--default .select2-selection--single,
+html body .main-panel .card > .collapse .select2-container--default .select2-selection--single {
+    height: 40px !important;
+    background: #fff !important;
+    border: 1px solid var(--lp-field) !important;
+    border-radius: 10px !important;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+html body .main-panel .card-header-icon .select2-container--default.select2-container--open .select2-selection--single,
+html body .main-panel .card > .collapse .select2-container--default.select2-container--open .select2-selection--single {
+    border-color: var(--lp-primary) !important;
+    box-shadow: var(--lp-ring);
+}
+
+html body .main-panel .card-header-icon .select2-container--default .select2-selection--single .select2-selection__rendered,
+html body .main-panel .card > .collapse .select2-container--default .select2-selection--single .select2-selection__rendered {
+    height: 38px !important;
+    line-height: 38px !important;
+    padding-left: 12px;
+    padding-right: 30px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13px !important;
+    font-weight: 400;
+    text-transform: none !important;
+    color: var(--lp-text) !important;
+}
+
+html body .main-panel .card-header-icon .select2-container--default .select2-selection--single .select2-selection__placeholder,
+html body .main-panel .card > .collapse .select2-container--default .select2-selection--single .select2-selection__placeholder {
+    color: #94a3b8 !important;
+}
+
+html body .main-panel .card-header-icon .select2-container--default .select2-selection--single .select2-selection__arrow,
+html body .main-panel .card > .collapse .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 38px !important;
+    top: 0 !important;
+    right: 8px !important;
+}
+
+html body .main-panel .card-header-icon .select2-container--default .select2-selection--single .select2-selection__arrow b,
+html body .main-panel .card > .collapse .select2-container--default .select2-selection--single .select2-selection__arrow b {
+    top: 50% !important;
+    margin-top: -2px !important;
+    border-width: 5px 4px 0 4px !important;
+    border-color: var(--lp-muted) transparent transparent transparent !important;
+}
+
+/* bootstrap-select (selectpicker) */
+html body .main-panel .card-header-icon .bootstrap-select > .btn.dropdown-toggle,
+html body .main-panel .card > .collapse .bootstrap-select > .btn.dropdown-toggle {
+    height: 40px;
+    margin: 0;
+    padding: 0 12px !important;
+    background: #fff !important;
+    border: 1px solid var(--lp-field) !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+    color: var(--lp-text) !important;
+    font-size: 13px;
+    font-weight: 400;
+    text-transform: none;
+}
+
+/* ---------------------------------------------------------------------
+   Header buttons: one height, rounded-square, filter = secondary
+   --------------------------------------------------------------------- */
+html body .main-panel .card-header-icon .btn:not(.btn-sm):not(.btn-link),
+html body .main-panel .card > .collapse .btn:not(.btn-sm):not(.btn-link) {
+    height: 40px;
+    min-height: 40px;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 10px !important;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    box-shadow: 0 6px 14px -8px rgba(56, 96, 164, .55);
+    transition: transform .15s var(--lp-ease), box-shadow .15s, background-color .15s, border-color .15s;
+}
+
+html body .main-panel .card-header-icon .btn:not(.btn-sm):not(.btn-link):hover,
+html body .main-panel .card > .collapse .btn:not(.btn-sm):not(.btn-link):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 18px -10px rgba(56, 96, 164, .7);
+}
+
+html body .main-panel .card-header-icon .btn i.material-icons,
+html body .main-panel .card > .collapse .btn i.material-icons {
+    font-size: 20px !important;
+    line-height: 1 !important;
+    width: auto !important;
+    height: auto !important;
+    position: static !important;
+    transform: none !important;
+    margin: 0 !important;
+}
+
+/* icon-only buttons are square */
+html body .main-panel .card-header-icon .btn.btn-just-icon:not(.btn-sm),
+html body .main-panel .card > .collapse .btn.btn-just-icon:not(.btn-sm),
+html body .main-panel .card-header-icon .next-btn .btn-just-icon,
+html body .main-panel .card > .collapse .next-btn .btn-just-icon {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+}
+
+html body .main-panel .card-header-icon .next-btn .btn-just-icon i,
+html body .main-panel .card > .collapse .next-btn .btn-just-icon i {
+    display: inline-block !important;
+    width: auto !important;
+    height: auto !important;
+}
+
+/* filter toggle (btn-info in the header) reads as a secondary action */
+html body .main-panel .card-header-icon .btn.btn-info:not(.btn-sm) {
+    background: #fff !important;
+    color: var(--lp-primary) !important;
+    border: 1px solid var(--lp-field) !important;
+    box-shadow: none;
+}
+
+html body .main-panel .card-header-icon .btn.btn-info:not(.btn-sm) i.material-icons {
+    color: var(--lp-primary) !important;
+}
+
+html body .main-panel .card-header-icon .btn.btn-info:not(.btn-sm):hover,
+html body .main-panel .card-header-icon .btn.btn-info:not(.btn-sm)[aria-expanded="true"] {
+    background: var(--lp-hover) !important;
+    border-color: #c3d3ea !important;
+    box-shadow: none;
+}
+
+/* ---------------------------------------------------------------------
+   Filter panels
+   --------------------------------------------------------------------- */
+html body .main-panel .btn-group.header-frm-btn > form,
+html body .main-panel .card > .collapse > form {
+    margin-top: 14px;
+    padding: 12px !important;
+    background: #f8fafc;
+    border: 1px solid var(--lp-line);
+    border-radius: 14px !important;
+    box-shadow: none !important;
+}
+
+html body .main-panel .card > .collapse {
+    padding: 0 22px;
+}
+
+html body .main-panel .card > .collapse .next-btn,
+html body .main-panel .card-header-icon .next-btn {
+    gap: 8px;
+    margin-top: 12px;
+}
+
+html body .main-panel .card > .collapse .next-btn form,
+html body .main-panel .card-header-icon .next-btn form {
+    margin-right: 0;
+}
+
+/* attach + upload sit in an .input-group: space them like the rest */
+html body .main-panel .card > .collapse .next-btn .input-group,
+html body .main-panel .card-header-icon .next-btn .input-group {
+    flex-wrap: nowrap;
+    gap: 8px;
+}
+
+html body .main-panel .card > .collapse .next-btn .input-group-append,
+html body .main-panel .card-header-icon .next-btn .input-group-append {
+    margin-left: 0;
+}
+
+html body .main-panel .card > .collapse .next-btn a.btn,
+html body .main-panel .card > .collapse .next-btn span.btn,
+html body .main-panel .card-header-icon .next-btn a.btn,
+html body .main-panel .card-header-icon .next-btn span.btn {
+    margin-right: 0 !important;
+}
+
+/* ---------------------------------------------------------------------
+   Table
+   --------------------------------------------------------------------- */
+html body .main-panel .table {
+    margin: 12px 0 !important;
+    border: 1px solid var(--lp-line) !important;
+    border-radius: 12px !important;
+    border-collapse: separate !important;
+    border-spacing: 0;
+    overflow: hidden;
+    background: #fff !important;
+}
+
+html body .main-panel .table thead {
+    background: var(--lp-head) !important;
+    box-shadow: none !important;
+}
+
+html body .main-panel .table thead tr th {
+    padding: 12px 16px !important;
+    font-family: 'Poppins', sans-serif !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.4 !important;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: #5b6b82 !important;
+    background: var(--lp-head);
+    border: 0 !important;
+    border-bottom: 1px solid var(--lp-line) !important;
+    vertical-align: middle;
+}
+
+/* scrolling tables keep one-line headers (columns size to the header) */
+html body .main-panel .table-responsive .table thead tr th {
+    white-space: nowrap;
+}
+
+html body .main-panel .table tbody tr {
+    box-shadow: none !important;
+    background: #fff;
+    transition: background-color .15s;
+}
+
+html body .main-panel .table.table-striped tbody tr:nth-of-type(odd) {
+    background: #fff;
+}
+
+html body .main-panel .table.table-striped tbody tr:nth-of-type(even) {
+    background: var(--lp-zebra);
+}
+
+html body .main-panel .table > tbody > tr > td {
+    padding: 12px 16px !important;
+    font-size: 13.5px !important;
+    line-height: 1.5 !important;
+    color: var(--lp-text) !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--lp-line-2) !important;
+    vertical-align: middle !important;
+}
+
+html body .main-panel .table > tbody > tr:last-child > td {
+    border-bottom: 0 !important;
+}
+
+html body .main-panel .table > tbody > tr:hover > td {
+    background: var(--lp-hover) !important;
+}
+
+html body .main-panel .table > tbody > tr > td a:not(.btn) {
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    color: var(--lp-primary) !important;
+}
+
+html body .main-panel .table > tbody > tr > td a:not(.btn):hover {
+    text-decoration: underline;
+}
+
+html body .main-panel .table > tbody > tr > td.dataTables_empty {
+    padding: 44px 16px !important;
+    text-align: center;
+    color: var(--lp-muted) !important;
+    background: #fff !important;
+}
+
+html body .main-panel .table .badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .02em;
+}
+
+/* sort indicators: neutral ↕ on sortable columns, coloured arrow when active */
+html body .main-panel table.dataTable thead th.sorting,
+html body .main-panel table.dataTable thead th.sorting_asc,
+html body .main-panel table.dataTable thead th.sorting_desc {
+    position: relative;
+    padding-right: 28px !important;
+    cursor: pointer;
+}
+
+html body .main-panel table.dataTable thead th.sorting:before,
+html body .main-panel table.dataTable thead th.sorting_asc:before,
+html body .main-panel table.dataTable thead th.sorting_desc:before {
+    display: none !important;
+}
+
+html body .main-panel table.dataTable thead th.sorting:after,
+html body .main-panel table.dataTable thead th.sorting_asc:after,
+html body .main-panel table.dataTable thead th.sorting_desc:after {
+    display: block !important;
+    position: absolute;
+    top: 50% !important;
+    right: 10px !important;
+    bottom: auto !important;
+    transform: translateY(-50%);
+    font-family: 'Poppins', sans-serif;
+    font-size: 12px;
+    line-height: 1;
+    opacity: .35 !important;
+    color: #5b6b82;
+    content: "\2195" !important;
+}
+
+html body .main-panel table.dataTable thead th.sorting_asc:after {
+    content: "\2191" !important;
+    opacity: 1 !important;
+    color: var(--lp-primary);
+}
+
+html body .main-panel table.dataTable thead th.sorting_desc:after {
+    content: "\2193" !important;
+    opacity: 1 !important;
+    color: var(--lp-primary);
+}
+
+html body .main-panel table.dataTable thead th.sorting_asc,
+html body .main-panel table.dataTable thead th.sorting_desc {
+    color: var(--lp-primary) !important;
+}
+
+/* ---------------------------------------------------------------------
+   Row actions: soft tinted icon buttons, solid on hover
+   --------------------------------------------------------------------- */
+html body .main-panel .table td .btn-group {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    box-shadow: none;
+}
+
+html body .main-panel .table td .btn-group > form {
+    display: inline-flex !important;
+    margin: 0;
+}
+
+html body .main-panel .table td .btn {
+    margin: 0 2px !important;
+    border: 0;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    text-transform: none;
+    transition: background-color .15s, color .15s, transform .15s var(--lp-ease);
+}
+
+html body .main-panel .table td .btn-group > .btn,
+html body .main-panel .table td .btn-group > form > .btn {
+    margin: 0 !important;
+}
+
+html body .main-panel .table td .btn.btn-just-icon {
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    font-size: 0;
+}
+
+html body .main-panel .table td .btn.btn-just-icon i.material-icons {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    margin: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    font-size: 17px !important;
+    line-height: 1 !important;
+}
+
+html body .main-panel .table td .btn:hover {
+    transform: translateY(-1px);
+}
+
+html body .main-panel .table td .btn.btn-info { background: #e8f1fd !important; color: #2563eb !important; }
+html body .main-panel .table td .btn.btn-info i.material-icons { color: #2563eb !important; }
+html body .main-panel .table td .btn.btn-info:hover { background: #2563eb !important; color: #fff !important; }
+
+html body .main-panel .table td .btn.btn-theme,
+html body .main-panel .table td .btn.btn-primary { background: #e9effa !important; color: var(--lp-primary) !important; }
+html body .main-panel .table td .btn.btn-theme i.material-icons,
+html body .main-panel .table td .btn.btn-primary i.material-icons { color: var(--lp-primary) !important; }
+html body .main-panel .table td .btn.btn-theme:hover,
+html body .main-panel .table td .btn.btn-primary:hover { background: var(--lp-primary) !important; color: #fff !important; }
+
+html body .main-panel .table td .btn.btn-danger { background: #fdecec !important; color: #dc2626 !important; }
+html body .main-panel .table td .btn.btn-danger i.material-icons { color: #dc2626 !important; }
+html body .main-panel .table td .btn.btn-danger:hover { background: #dc2626 !important; color: #fff !important; }
+
+html body .main-panel .table td .btn.btn-success { background: #e7f6ee !important; color: #15803d !important; }
+html body .main-panel .table td .btn.btn-success i.material-icons { color: #15803d !important; }
+html body .main-panel .table td .btn.btn-success:hover { background: #16a34a !important; color: #fff !important; }
+
+html body .main-panel .table td .btn.btn-warning { background: #fff4e0 !important; color: #b45309 !important; }
+html body .main-panel .table td .btn.btn-warning i.material-icons { color: #b45309 !important; }
+html body .main-panel .table td .btn.btn-warning:hover { background: #d97706 !important; color: #fff !important; }
+
+html body .main-panel .table td .btn:hover i.material-icons {
+    color: #fff !important;
+}
+
+/* status toggle sitting next to the action buttons */
+html body .main-panel .table td .togglebutton {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+}
+
+html body .main-panel .table td .togglebutton label input[type=checkbox]:checked + .toggle {
+    background-color: rgba(56, 96, 164, .35);
+}
+
+html body .main-panel .table td .togglebutton label input[type=checkbox]:checked + .toggle:after {
+    border-color: var(--lp-primary);
+}
+
+/* ---------------------------------------------------------------------
+   DataTables chrome: length, search, info, pagination, processing
+   --------------------------------------------------------------------- */
+html body .main-panel .dataTables_wrapper {
+    position: relative;
+    font-family: 'Poppins', sans-serif;
+}
+
+html body .main-panel .dataTables_wrapper .dataTables_length label,
+html body .main-panel .dataTables_wrapper .dataTables_filter label,
+html body .main-panel .dataTables_wrapper .dataTables_info {
+    margin: 0;
+    font-size: 13px !important;
+    font-weight: 400;
+    color: var(--lp-muted) !important;
+}
+
+html body .main-panel .dataTables_wrapper .dataTables_info {
+    padding-top: 0 !important;
+}
+
+html body .main-panel .dataTables_wrapper .dataTables_length select {
+    width: auto !important;
+    min-width: 68px;
+    height: 34px !important;
+    margin: 0 6px;
+    padding: 0 26px 0 10px !important;
+    font-size: 13px;
+    color: var(--lp-text);
+    background-color: #fff !important;
+    border: 1px solid var(--lp-field) !important;
+    border-radius: 8px !important;
+    box-shadow: none;
+}
+
+html body .main-panel .dataTables_wrapper .dataTables_filter input {
+    height: 36px;
+    margin-left: 6px;
+    padding: 0 12px;
+    font-size: 13px;
+    background: #fff !important;
+    border: 1px solid var(--lp-field) !important;
+    border-radius: 10px !important;
+    box-shadow: none;
+}
+
+html body .main-panel .dataTables_wrapper .dataTables_filter input:focus,
+html body .main-panel .dataTables_wrapper .dataTables_length select:focus {
+    border-color: var(--lp-primary) !important;
+    box-shadow: var(--lp-ring);
+    outline: 0;
+}
+
+html body .main-panel .dataTables_wrapper > .row:last-child {
+    align-items: center;
+    row-gap: 10px;
+}
+
+html body .main-panel .dataTables_wrapper .dataTables_paginate {
+    padding-top: 0 !important;
+}
+
+html body .main-panel .dataTables_wrapper .dataTables_paginate .pagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin: 0 !important;
+}
+
+html body .main-panel .dataTables_wrapper .pagination .page-item .page-link {
+    min-width: 34px;
+    height: 34px;
+    margin: 0 !important;
+    padding: 0 10px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--lp-text) !important;
+    background: #fff !important;
+    border: 1px solid var(--lp-line) !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+
+html body .main-panel .dataTables_wrapper .pagination .page-item .page-link i.material-icons {
+    font-size: 18px;
+    line-height: 1;
+    color: inherit !important;
+}
+
+html body .main-panel .dataTables_wrapper .pagination .page-item:not(.active):not(.disabled) .page-link:hover {
+    color: var(--lp-primary) !important;
+    background: var(--lp-hover) !important;
+    border-color: #c3d3ea !important;
+}
+
+html body .main-panel .dataTables_wrapper .pagination .page-item.active .page-link {
+    color: #fff !important;
+    background: linear-gradient(135deg, var(--lp-primary) 0%, var(--lp-primary-2) 100%) !important;
+    border-color: transparent !important;
+    box-shadow: 0 6px 14px -8px rgba(56, 96, 164, .8) !important;
+}
+
+html body .main-panel .dataTables_wrapper .pagination .page-item.disabled .page-link {
+    opacity: .45;
+    pointer-events: none;
+}
+
+html body .main-panel .dataTables_wrapper .dataTables_processing {
+    position: absolute;
+    top: 50% !important;
+    left: 50% !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 10px 18px !important;
+    transform: translate(-50%, -50%);
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--lp-text) !important;
+    background: #fff !important;
+    border: 1px solid var(--lp-line) !important;
+    border-radius: 999px !important;
+    box-shadow: 0 14px 30px -14px rgba(15, 23, 42, .4) !important;
+    z-index: 6;
+}
+
+/* DataTables toggles this with an inline display:block / none */
+html body .main-panel .dataTables_wrapper .dataTables_processing:not([style*="none"]) {
+    display: inline-flex !important;
+}
+
+html body .main-panel .lp-spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid rgba(56, 96, 164, .2);
+    border-top-color: var(--lp-primary);
+    animation: lpSpin .7s linear infinite;
+}
+
+@keyframes lpSpin {
+    to { transform: rotate(360deg); }
+}
+
+/* ---------------------------------------------------------------------
+   Bootstrap 5 helpers that listing pages use but Bootstrap 4 lacks
+   --------------------------------------------------------------------- */
+html body .main-panel .gap-1 { gap: .25rem; }
+html body .main-panel .gap-2 { gap: .5rem; }
+html body .main-panel .gap-3 { gap: 1rem; }
+
+@media (min-width: 768px) {
+    html body .main-panel .w-md-auto { width: auto !important; }
+}
+
+/* ---------------------------------------------------------------------
+   Small screens
+   --------------------------------------------------------------------- */
+@media (max-width: 767px) {
+    html body .main-panel .card > .card-header.card-header-icon {
+        padding: 14px 14px !important;
+    }
+
+    html body .main-panel .card > .card-header.card-header-icon > .card-title {
+        min-width: 0;
+        flex-basis: calc(100% - 58px);
+        font-size: 16px;
+    }
+
+    html body .main-panel .card:has(> .card-header.card-header-icon) > .card-body {
+        padding: 14px;
+    }
+
+    html body .main-panel .card > .collapse {
+        padding: 0 14px;
+    }
+
+    html body .main-panel .dataTables_wrapper .dataTables_paginate .pagination {
+        justify-content: center;
+    }
+}

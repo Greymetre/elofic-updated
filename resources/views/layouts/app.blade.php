@@ -860,6 +860,7 @@
     </style>
     </style>
     <link href="{{ asset('assets/css/sidebar-premium.css?v=' . now()->timestamp) }}" rel="stylesheet" />
+    <link href="{{ asset('assets/css/listing-premium.css?v=' . now()->timestamp) }}" rel="stylesheet" />
     <!-- Scripts -->
 </head>
 
@@ -3046,6 +3047,27 @@
     <!-- DataTables -->
     <script src="{{ asset('assets/js/plugins/jquery.dataTables.min.js') }}"></script>
     <script src="{{ asset('assets/js/plugins/dataTables.responsive.min.js') }}"></script>
+    <script>
+        // Shared look for every listing table (styled by listing-premium.css).
+        // Deep-merged, so a page that passes its own `language` keeps it.
+        if ($.fn.dataTable) {
+            $.extend(true, $.fn.dataTable.defaults, {
+                language: {
+                    processing: '<span class="lp-spinner"></span><span>Loading…</span>',
+                    search: '',
+                    searchPlaceholder: 'Search…',
+                    emptyTable: 'No records found',
+                    zeroRecords: 'No matching records found',
+                    info: 'Showing _START_–_END_ of _TOTAL_ entries',
+                    infoEmpty: 'Showing 0 entries',
+                    paginate: {
+                        previous: '<i class="material-icons">chevron_left</i>',
+                        next: '<i class="material-icons">chevron_right</i>'
+                    }
+                }
+            });
+        }
+    </script>
     <script src="{{ asset('assets/js/plugins/bootstrap-tagsinput.js') }}"></script>
     <!-- OPTIONAL SCRIPTS -->
     <!-- Select2 -->
