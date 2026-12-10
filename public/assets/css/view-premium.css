@@ -1,0 +1,528 @@
+/* =====================================================================
+   Detail (view / show) screens – premium skin
+   Loaded after listing-premium.css in layouts/app.blade.php. Restyles the
+   markup the show pages already share:
+     .ctmr-box sections with an <h6> heading
+     <li class="list-group-item"><strong>Label:</strong> value</li> rows
+   and adds a few opt-in pieces (.vp-hero, .vp-kpis, .vp-photos) used by
+   pages that have been reworked.
+   ===================================================================== */
+
+html body .main-panel {
+    --vp-label: 38%;
+}
+
+/* ---------------------------------------------------------------------
+   Section boxes
+   --------------------------------------------------------------------- */
+html body .main-panel .ctmr-box {
+    margin-bottom: 18px;
+    background: #fff;
+    border: 1px solid var(--lp-line) !important;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 26px -22px rgba(15, 23, 42, .3);
+    overflow: hidden;
+}
+
+html body .main-panel .ctmr-box > h6 {
+    position: relative;
+    margin: 0;
+    padding: 14px 18px 14px 30px !important;
+    font-family: 'Poppins', sans-serif;
+    font-size: 12.5px !important;
+    font-weight: 600;
+    line-height: 1.3 !important;
+    letter-spacing: .06em;
+    text-transform: uppercase !important;
+    color: var(--lp-primary) !important;
+    background: var(--lp-head);
+    border-bottom: 1px solid var(--lp-line);
+}
+
+html body .main-panel .ctmr-box > h6::before {
+    content: "";
+    position: absolute;
+    left: 18px;
+    top: 50%;
+    width: 4px;
+    height: 14px;
+    margin-top: -7px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, var(--lp-primary) 0%, var(--lp-primary-2) 100%);
+}
+
+/* a box nested in another box (e.g. shipping inside billing) */
+html body .main-panel .ctmr-box .ctmr-box {
+    margin: 12px 18px 14px;
+    box-shadow: none;
+}
+
+/* the card-plain / tab-content wrappers around the boxes only add padding */
+html body .main-panel .card.card-plain:has(.ctmr-box) {
+    margin: 0;
+    padding: 0 !important;
+    background: transparent;
+    box-shadow: none;
+}
+
+html body .main-panel .tab-content:has(> .tab-pane .ctmr-box) {
+    margin-top: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* chips inside a value cell sit on the value line */
+html body .main-panel .list-group-item .lp-chips {
+    min-width: 0;
+    max-width: none;
+}
+
+html body .main-panel .card.card-plain:has(.ctmr-box) > .card-body {
+    padding: 0 !important;
+}
+
+/* ---------------------------------------------------------------------
+   Label / value rows: label in a fixed left column, value beside it
+   --------------------------------------------------------------------- */
+html body .main-panel .list-group-item:has(> strong:first-child) {
+    position: relative;
+    min-height: 42px;
+    margin: 0;
+    padding: 11px 18px 11px calc(var(--vp-label) + 10px) !important;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13.5px !important;
+    font-weight: 500;
+    line-height: 1.55;
+    color: var(--lp-ink) !important;
+    word-break: break-word;
+    background: transparent;
+    border: 0 !important;
+    border-bottom: 1px solid var(--lp-line-2) !important;
+}
+
+html body .main-panel .list-group-item:has(> strong:first-child):last-child {
+    border-bottom: 0 !important;
+}
+
+html body .main-panel .list-group-item:has(> strong:first-child):hover {
+    background: #fbfcfe;
+}
+
+html body .main-panel .list-group-item > strong:first-child {
+    position: absolute;
+    left: 18px;
+    top: 11px;
+    width: calc(var(--vp-label) - 18px);
+    padding-right: 8px;
+    font-size: 12.5px;
+    font-weight: 500 !important;
+    line-height: 1.6;
+    color: var(--lp-muted) !important;
+}
+
+/* a label/value list that is not inside a section box gets its own frame */
+html body .main-panel .list-group:not(.ctmr-box .list-group):has(> .list-group-item > strong:first-child) {
+    margin-bottom: 18px;
+    background: #fff;
+    border: 1px solid var(--lp-line);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+/* rows without a label (e.g. "No Shipping Address") */
+html body .main-panel .ctmr-box .list-group-item:not(:has(> strong:first-child)) {
+    padding: 11px 18px !important;
+    font-size: 13.5px;
+    color: var(--lp-text) !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--lp-line-2) !important;
+}
+
+html body .main-panel .list-group-item .badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .03em;
+}
+
+html body .main-panel .list-group-item a:not(.btn) {
+    font-weight: 500;
+}
+
+/* small "View" style buttons inside a value */
+html body .main-panel .list-group-item .btn.btn-sm {
+    height: 28px;
+    margin: -3px 0;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: none;
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+html body .main-panel .list-group-item .btn.btn-sm i.material-icons {
+    font-size: 16px;
+    line-height: 1;
+    position: static;
+    top: auto;
+}
+
+/* images inside a section */
+html body .main-panel .ctmr-box img.img-fluid {
+    border-radius: 12px !important;
+    border: 1px solid var(--lp-line) !important;
+    box-shadow: none !important;
+}
+
+/* ---------------------------------------------------------------------
+   Page hero (opt-in): avatar + name + meta on the left, actions right
+   --------------------------------------------------------------------- */
+html body .main-panel .vp-hero {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    margin: 18px 0;
+    padding: 22px 24px;
+    background:
+        radial-gradient(420px 180px at 100% 0%, rgba(54, 148, 204, .10), transparent 70%),
+        #fff;
+    border: 1px solid var(--lp-line);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 14px 34px -20px rgba(15, 23, 42, .22);
+    font-family: 'Poppins', sans-serif;
+}
+
+html body .main-panel .vp-hero-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    min-width: 0;
+    flex: 1 1 420px;
+}
+
+html body .main-panel .vp-avatar {
+    flex: none;
+    width: 72px;
+    height: 72px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-size: 24px;
+    font-weight: 600;
+    color: #fff;
+    background: linear-gradient(135deg, var(--lp-primary) 0%, var(--lp-primary-2) 100%);
+    border-radius: 18px;
+    box-shadow: 0 12px 22px -12px rgba(56, 96, 164, .8);
+}
+
+html body .main-panel .vp-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+html body .main-panel .vp-eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--lp-muted);
+}
+
+html body .main-panel .vp-code {
+    padding: 2px 8px;
+    font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--lp-primary);
+    background: #eef3fb;
+    border: 1px solid #dde6f4;
+    border-radius: 6px;
+}
+
+html body .main-panel .vp-title {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -.01em;
+    color: var(--lp-ink);
+    word-break: break-word;
+}
+
+html body .main-panel .vp-subtitle {
+    margin-top: 2px;
+    font-size: 13.5px;
+    color: var(--lp-muted);
+}
+
+html body .main-panel .vp-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--lp-text);
+}
+
+html body .main-panel .vp-meta > span,
+html body .main-panel .vp-meta > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--lp-text);
+}
+
+html body .main-panel .vp-meta > a:hover {
+    color: var(--lp-primary);
+}
+
+html body .main-panel .vp-meta i.material-icons {
+    font-size: 17px;
+    color: #94a3b8;
+}
+
+html body .main-panel .vp-meta .fa-whatsapp {
+    font-size: 15px;
+    color: #16a34a;
+}
+
+html body .main-panel .vp-status {
+    padding: 4px 10px 4px 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    border-radius: 999px;
+}
+
+html body .main-panel .vp-status::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+html body .main-panel .vp-status.is-on { color: #15803d !important; background: #e7f6ee; }
+html body .main-panel .vp-status.is-off { color: #b91c1c !important; background: #fdecec; }
+
+html body .main-panel .vp-assigned {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--lp-line);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--lp-muted);
+}
+
+html body .main-panel .vp-assigned .lp-chips {
+    min-width: 0;
+    max-width: none;
+    letter-spacing: 0;
+}
+
+html body .main-panel .vp-hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+html body .main-panel .vp-hero-actions .btn {
+    height: 40px;
+    margin: 0;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    border-radius: 10px !important;
+}
+
+html body .main-panel .vp-hero-actions .btn i.material-icons {
+    font-size: 18px;
+    line-height: 1;
+    position: static;
+}
+
+html body .main-panel .vp-hero-actions .btn.vp-btn-ghost {
+    color: var(--lp-text) !important;
+    background: #fff !important;
+    border: 1px solid var(--lp-field) !important;
+    box-shadow: none !important;
+}
+
+html body .main-panel .vp-hero-actions .btn.vp-btn-ghost:hover {
+    background: var(--lp-hover) !important;
+}
+
+/* ---------------------------------------------------------------------
+   KPI tiles (opt-in)
+   --------------------------------------------------------------------- */
+html body .main-panel .vp-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+html body .main-panel .vp-kpi {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    background: #fff;
+    border: 1px solid var(--lp-line);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    font-family: 'Poppins', sans-serif;
+}
+
+html body .main-panel .vp-kpi-icon {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    color: var(--lp-primary);
+    background: #eef3fb;
+}
+
+html body .main-panel .vp-kpi-icon i.material-icons { font-size: 22px; }
+html body .main-panel .vp-kpi-icon.is-green { color: #15803d; background: #e7f6ee; }
+html body .main-panel .vp-kpi-icon.is-amber { color: #b45309; background: #fff4e0; }
+html body .main-panel .vp-kpi-icon.is-violet { color: #6d28d9; background: #f1ebfd; }
+
+html body .main-panel .vp-kpi-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--lp-muted);
+}
+
+html body .main-panel .vp-kpi-value {
+    margin-top: 2px;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--lp-ink);
+}
+
+/* ---------------------------------------------------------------------
+   Photo tiles (opt-in)
+   --------------------------------------------------------------------- */
+html body .main-panel .vp-photos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+    padding: 16px 18px 18px;
+}
+
+html body .main-panel .vp-photo {
+    display: block;
+    margin: 0;
+}
+
+html body .main-panel .vp-photo-frame {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 170px;
+    overflow: hidden;
+    background: var(--lp-head);
+    border: 1px solid var(--lp-line);
+    border-radius: 12px;
+}
+
+html body .main-panel .vp-photo-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .35s var(--lp-ease);
+}
+
+html body .main-panel a.vp-photo:hover .vp-photo-frame img {
+    transform: scale(1.04);
+}
+
+html body .main-panel .vp-photo-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: #94a3b8;
+}
+
+html body .main-panel .vp-photo-empty i.material-icons {
+    font-size: 30px;
+    color: #cbd5e1;
+}
+
+html body .main-panel .vp-photo figcaption {
+    margin-top: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--lp-text);
+}
+
+/* ---------------------------------------------------------------------
+   Small screens: stack label above value
+   --------------------------------------------------------------------- */
+@media (max-width: 575px) {
+    html body .main-panel .list-group-item:has(> strong:first-child) {
+        padding: 10px 14px !important;
+    }
+
+    html body .main-panel .list-group-item > strong:first-child {
+        position: static;
+        display: block;
+        width: auto;
+        padding: 0;
+    }
+
+    html body .main-panel .vp-hero {
+        padding: 18px;
+    }
+
+    html body .main-panel .vp-avatar {
+        width: 56px;
+        height: 56px;
+        font-size: 20px;
+        border-radius: 14px;
+    }
+
+    html body .main-panel .vp-title {
+        font-size: 18px;
+    }
+}

@@ -861,6 +861,7 @@
     </style>
     <link href="{{ asset('assets/css/sidebar-premium.css?v=' . now()->timestamp) }}" rel="stylesheet" />
     <link href="{{ asset('assets/css/listing-premium.css?v=' . now()->timestamp) }}" rel="stylesheet" />
+    <link href="{{ asset('assets/css/view-premium.css?v=' . now()->timestamp) }}" rel="stylesheet" />
     <!-- Scripts -->
 </head>
 

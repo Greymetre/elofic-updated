@@ -356,129 +356,146 @@
             </div>
         </div>
     </div> -->
-<div class="row mb-3">
-    <div class="col-md-4">
-        <div class="card p-3 shadow-sm" style="background:#fff; color:#000;">
-            <h6 class="text-muted">Total Order Value</h6>
-            <h4 class="fw-bold text-dark">₹{{ number_format($totalOrderValue, 2) }}</h4>
+    {{-- ================= HERO (styled by view-premium.css) ================= --}}
+    @php
+        $mdActive = $distributor->business_status === 'Active';
+        $mdName = $distributor->legal_name ?: ($distributor->trade_name ?: 'Distributor');
+        $mdWords = preg_split('/\s+/', trim($mdName), -1, PREG_SPLIT_NO_EMPTY);
+        $mdInitials = mb_strtoupper(mb_substr($mdWords[0] ?? 'D', 0, 1) . (count($mdWords) > 1 ? mb_substr(end($mdWords), 0, 1) : ''));
+        $mdPlace = collect([$distributor->billing_city_export_name, $distributor->billing_state_export_name])->filter()->implode(', ');
+        $mdPhotos = [
+            ['label' => 'Shop Image', 'path' => $distributor->shop_image, 'icon' => 'storefront'],
+            ['label' => 'Profile Image', 'path' => $distributor->profile_image, 'icon' => 'account_circle'],
+        ];
+    @endphp
+
+    <div class="vp-hero">
+        <div class="vp-hero-main">
+            <div class="vp-avatar">
+                @if($distributor->profile_image)
+                    <img src="{{ asset('storage/' . $distributor->profile_image) }}" alt="{{ $mdName }}">
+                @else
+                    {{ $mdInitials }}
+                @endif
+            </div>
+
+            <div style="min-width:0;">
+                <div class="vp-eyebrow">
+                    Master Distributor
+                    @if($distributor->distributor_code)
+                        <span class="vp-code">{{ $distributor->distributor_code }}</span>
+                    @endif
+                </div>
+
+                <h3 class="vp-title">{{ $mdName }}</h3>
+
+                @if($distributor->trade_name && $distributor->trade_name !== $distributor->legal_name)
+                    <div class="vp-subtitle">Trade name: {{ $distributor->trade_name }}</div>
+                @endif
+
+                <div class="vp-meta">
+                    <span class="vp-status {{ $mdActive ? 'is-on' : 'is-off' }}">{{ $distributor->business_status ?: 'N/A' }}</span>
+
+                    @if($distributor->contact_person)
+                        <span><i class="material-icons">person</i>{{ $distributor->contact_person }}</span>
+                    @endif
+
+                    @if($distributor->mobile)
+                        <a href="https://wa.me/{{ preg_replace('/\D/', '', $distributor->mobile) }}" target="_blank">
+                            <i class="fab fa-whatsapp"></i>{{ $distributor->mobile }}
+                        </a>
+                    @endif
+
+                    @if($distributor->email)
+                        <a href="mailto:{{ $distributor->email }}"><i class="material-icons">mail</i>{{ $distributor->email }}</a>
+                    @endif
+
+                    @if($mdPlace)
+                        <span><i class="material-icons">place</i>{{ $mdPlace }}</span>
+                    @endif
+                </div>
+
+                <div class="vp-assigned">
+                    Assigned to
+                    {!! nameChips($distributor->salesExecutives()->pluck('name'), 6) !!}
+                </div>
+            </div>
+        </div>
+
+        <div class="vp-hero-actions">
+            <a href="{{ route('master-distributors.index') }}" class="btn vp-btn-ghost">
+                <i class="material-icons">arrow_back</i> Back
+            </a>
+            @if(auth()->user()->can(['master_distributor_edit']))
+                <a href="{{ route('master-distributors.edit', encrypt($distributor->id)) }}" class="btn btn-theme">
+                    <i class="material-icons">edit</i> Edit
+                </a>
+            @endif
         </div>
     </div>
 
-    <div class="col-md-4">
-        <div class="card p-3 shadow-sm" style="background:#fff; color:#000;">
-            <h6 class="text-muted">Total Quantity</h6>
-            <h4 class="fw-bold text-dark">{{ $totalOrderQty }}</h4>
+    {{-- ================= KPIs ================= --}}
+    <div class="vp-kpis">
+        <div class="vp-kpi">
+            <span class="vp-kpi-icon"><i class="material-icons">payments</i></span>
+            <div>
+                <div class="vp-kpi-label">Total Order Value</div>
+                <div class="vp-kpi-value">₹{{ number_format($totalOrderValue, 2) }}</div>
+            </div>
+        </div>
+        <div class="vp-kpi">
+            <span class="vp-kpi-icon is-green"><i class="material-icons">inventory_2</i></span>
+            <div>
+                <div class="vp-kpi-label">Total Quantity</div>
+                <div class="vp-kpi-value">{{ number_format($totalOrderQty) }}</div>
+            </div>
+        </div>
+        <div class="vp-kpi">
+            <span class="vp-kpi-icon is-violet"><i class="material-icons">receipt_long</i></span>
+            <div>
+                <div class="vp-kpi-label">Total Orders</div>
+                <div class="vp-kpi-value">{{ number_format($distributor->orders->count()) }}</div>
+            </div>
+        </div>
+        <div class="vp-kpi">
+            <span class="vp-kpi-icon is-amber"><i class="material-icons">event</i></span>
+            <div>
+                <div class="vp-kpi-label">Last Order Date</div>
+                <div class="vp-kpi-value">{{ $lastOrderDate ? \Carbon\Carbon::parse($lastOrderDate)->format('d M Y') : '-' }}</div>
+            </div>
         </div>
     </div>
-
-    <div class="col-md-4">
-        <div class="card p-3 shadow-sm" style="background:#fff; color:#000;">
-            <h6 class="text-muted">Last Order Date</h6>
-            <h4 class="fw-bold text-dark">{{ $lastOrderDate ?? '-' }}</h4>
-        </div>
-    </div>
-</div>
 
     <div class="row">
         <div class="col">
-            <div class="card card-body">
-                <!-- Edit & Download Buttons -->
-                <div class="row">
-                    <div class="col-md-12">
-                        <span class="float-right">
-                            <div class="btn-group">
-                                @if(auth()->user()->can(['master_distributor_edit']))
-                                <a href="{{ route('master-distributors.edit', encrypt($distributor->id)) }}" class="btn btn-just-icon btn-theme">
-                                    <i class="material-icons">edit</i>
-                                </a>
-                                @endif
+            <div class="vp-sections">
 
-                                <!-- Agar transaction history download chahiye to add kar sakte ho -->
-                            </div>
-                        </span>
+                {{-- ================= PHOTOS ================= --}}
+                <div class="ctmr-box">
+                    <h6>Photos</h6>
+                    <div class="vp-photos">
+                        @foreach($mdPhotos as $photo)
+                            @if($photo['path'])
+                                <a class="vp-photo" href="{{ asset('storage/' . $photo['path']) }}" target="_blank">
+                                    <div class="vp-photo-frame">
+                                        <img src="{{ asset('storage/' . $photo['path']) }}" alt="{{ $photo['label'] }}">
+                                    </div>
+                                    <figcaption>{{ $photo['label'] }}</figcaption>
+                                </a>
+                            @else
+                                <figure class="vp-photo">
+                                    <div class="vp-photo-frame">
+                                        <span class="vp-photo-empty">
+                                            <i class="material-icons">{{ $photo['icon'] }}</i>
+                                            No {{ strtolower($photo['label']) }}
+                                        </span>
+                                    </div>
+                                    <figcaption>{{ $photo['label'] }}</figcaption>
+                                </figure>
+                            @endif
+                        @endforeach
                     </div>
                 </div>
-
-                
-
-                <!-- Profile Header with Image and Name -->
-
-<div class="ctmr-box mt-4">
-    <h6>Distributor Images</h6>
-
-    {{-- Legal & Trade Name --}}
-    <div class="mb-4">
-        <ul class="list-group">
-
-            <li class="list-group-item border-0 ps-0 text-sm">
-                <strong class="text-dark">Legal Name:</strong>
-                &nbsp;
-                {{ $distributor->legal_name ?? '-' }}
-            </li>
-
-            <li class="list-group-item border-0 ps-0 text-sm">
-                <strong class="text-dark">Trade Name:</strong>
-                &nbsp;
-                {{ $distributor->trade_name ?? '-' }}
-            </li>
-
-        </ul>
-    </div>
-
-    <div class="row">
-
-        {{-- Shop Image --}}
-        <div class="col-md-6 text-center mb-4">
-
-            <h6 class="mb-2 text-dark">Shop Image</h6>
-
-            @if($distributor->shop_image)
-
-                <a href="{{ asset('storage/' . $distributor->shop_image) }}" target="_blank">
-
-                    <img src="{{ asset('storage/' . $distributor->shop_image) }}"
-                         class="img-fluid rounded shadow border"
-                         style="height:300px; width:100%; object-fit:cover;">
-
-                </a>
-
-            @else
-
-                <div class="border rounded p-4 bg-light">
-                    <p class="text-muted mb-0">No Shop Image</p>
-                </div>
-
-            @endif
-
-        </div>
-
-        {{-- Profile Image --}}
-        <div class="col-md-6 text-center mb-4">
-
-            <h6 class="mb-2 text-dark">Profile Image</h6>
-
-            @if($distributor->profile_image)
-
-                <a href="{{ asset('storage/' . $distributor->profile_image) }}" target="_blank">
-
-                    <img src="{{ asset('storage/' . $distributor->profile_image) }}"
-                         class="img-fluid rounded shadow border"
-                         style="height:300px; width:100%; object-fit:cover;">
-
-                </a>
-
-            @else
-
-                <div class="border rounded p-4 bg-light">
-                    <p class="text-muted mb-0">No Profile Image</p>
-                </div>
-
-            @endif
-
-        </div>
-
-    </div>
-</div>              
 
 
                 <div class="">
@@ -689,23 +706,8 @@
                                                     </li>
 
                                                     <li class="list-group-item border-0 ps-0 text-sm">
-                                                        <strong class="text-dark">Sales Executives:</strong> &nbsp;
-
-                                                        @if($distributor->salesExecutives()->count())
-
-                                                            @foreach($distributor->salesExecutives() as $executive)
-
-                                                                <span class="badge bg-info text-dark">
-                                                                    {{ $executive->name }}
-                                                                </span>
-
-                                                            @endforeach
-
-                                                        @else
-
-                                                            <span class="text-muted">-</span>
-
-                                                        @endif
+                                                        <strong class="text-dark">Sales Executives:</strong>
+                                                        {!! nameChips($distributor->salesExecutives()->pluck('name'), 6) !!}
                                                     </li>
                                                     <li class="list-group-item border-0 ps-0 text-sm">
                                                         <strong class="text-dark">Supervisor:</strong> &nbsp;
