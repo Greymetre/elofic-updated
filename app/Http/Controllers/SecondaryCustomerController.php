@@ -258,7 +258,7 @@ class SecondaryCustomerController extends Controller
         })
 
         ->addColumn('assigned_employee_name', function ($row) {
-            return $row->employee_names;
+            return nameChips($row->employee_names);
         })
 
         ->addColumn('awareness_status', function ($row) use ($type) {
@@ -307,7 +307,7 @@ class SecondaryCustomerController extends Controller
 
         
 
-        ->rawColumns(['action', 'awareness_status', 'opportunity_status','active'])
+        ->rawColumns(['action', 'awareness_status', 'opportunity_status','active','assigned_employee_name'])
         ->make(true);
     }
 

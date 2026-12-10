@@ -81,8 +81,7 @@ class TasksDataTable extends DataTable
             ->addColumn('assigned_users', function($data)
             {
                 $assignedUsers = TaskAssignment::with('users')->where('task_id',$data->id)->get();
-                $userNames = $assignedUsers->pluck('users.name')->filter()->implode(', ');
-                return $userNames;
+                return nameChips($assignedUsers->pluck('users.name'));
             })   
             ->editColumn('task_department.name', function($data)
             {

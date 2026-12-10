@@ -447,6 +447,63 @@ html body .main-panel .table .badge {
     letter-spacing: .02em;
 }
 
+/* people chips (nameChips() helper) */
+html body .main-panel .lp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    min-width: 300px; /* two chips per line keeps rows short */
+    max-width: 380px;
+}
+
+html body .main-panel .lp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    height: 26px;
+    padding: 0 10px 0 3px;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    text-transform: none;
+    color: #1e3a6e;
+    background: #eef3fb;
+    border: 1px solid #dde6f4;
+    border-radius: 999px;
+    cursor: default;
+}
+
+html body .main-panel .lp-chip-tx {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-transform: capitalize;
+}
+
+html body .main-panel .lp-chip-av {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #fff;
+    background: linear-gradient(135deg, var(--lp-primary) 0%, var(--lp-primary-2) 100%);
+    border-radius: 50%;
+}
+
+html body .main-panel .lp-chip.lp-chip-more {
+    padding: 0 10px;
+    color: var(--lp-muted);
+    background: #fff;
+    border-style: dashed;
+    cursor: help;
+}
+
 /* sort indicators: neutral ↕ on sortable columns, coloured arrow when active */
 html body .main-panel table.dataTable thead th.sorting,
 html body .main-panel table.dataTable thead th.sorting_asc,

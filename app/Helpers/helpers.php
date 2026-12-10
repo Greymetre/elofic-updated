@@ -1876,3 +1876,51 @@ if (! function_exists('authDistributorCodes')) {
         return $cache[$code] = $codes;
     }
 }
+
+if (!function_exists('nameChips')) {
+    /**
+     * Render a list of people as chips for listing tables (styled by
+     * public/assets/css/listing-premium.css). Shows the first $max names,
+     * then a "+N" chip whose tooltip lists the rest.
+     *
+     * @param  iterable|string|null  $names  names, or a ", " separated string
+     */
+    function nameChips($names, int $max = 3): string
+    {
+        if (is_string($names)) {
+            $names = explode(',', $names);
+        }
+
+        $names = collect($names ?? [])
+            ->map(fn ($name) => trim((string) $name))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($names->isEmpty()) {
+            return '<span class="text-muted">-</span>';
+        }
+
+        $chip = function (string $name): string {
+            // first + last word: "Rashmi Ranjan Behera" -> "RB"
+            $parts = preg_split('/\s+/', $name, -1, PREG_SPLIT_NO_EMPTY);
+            $initials = mb_strtoupper(mb_substr($parts[0], 0, 1)
+                . (count($parts) > 1 ? mb_substr(end($parts), 0, 1) : ''));
+
+            return '<span class="lp-chip" title="' . e($name) . '">'
+                . '<span class="lp-chip-av">' . e($initials) . '</span>'
+                . '<span class="lp-chip-tx">' . e($name) . '</span>'
+                . '</span>';
+        };
+
+        $html = $names->take($max)->map($chip)->implode('');
+
+        $rest = $names->slice($max);
+        if ($rest->isNotEmpty()) {
+            $html .= '<span class="lp-chip lp-chip-more" title="' . e($rest->implode(', ')) . '">+'
+                . $rest->count() . '</span>';
+        }
+
+        return '<div class="lp-chips">' . $html . '</div>';
+    }
+}

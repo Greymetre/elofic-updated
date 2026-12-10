@@ -246,7 +246,7 @@ if ($request->filled('billing_city')) {
                 return showdatetimeformat($row->created_at);
             })
             ->addColumn('assigned_employee_name', function ($row) {
-                return $row->salesExecutives()->pluck('name')->filter()->implode(', ');
+                return nameChips($row->salesExecutives()->pluck('name'));
             })
             ->editColumn('beat_route', function ($row) {
     return $row->beat_route 
@@ -263,7 +263,7 @@ if ($request->filled('billing_city')) {
 })
 // ->rawColumns(['beat_route'])
             // YE TEENO RAW COLUMNS ZAROORI HAIN!
-            ->rawColumns(['checkbox', 'action', 'business_status','beat_route'])
+            ->rawColumns(['checkbox', 'action', 'business_status','beat_route','assigned_employee_name'])
             
             ->make(true);
             
