@@ -173,6 +173,32 @@ html body .main-panel .list-group-item .btn.btn-sm i.material-icons {
     top: auto;
 }
 
+/* extra content after a section's list (e.g. "View Location on Map") */
+html body .main-panel .ctmr-box > div:last-child:not(.vp-photos) {
+    margin-top: 0 !important;
+    padding: 14px 18px 18px;
+    border-top: 1px solid var(--lp-line-2);
+}
+
+html body .main-panel .ctmr-box .btn.btn-round {
+    height: 40px;
+    margin: 0;
+    padding: 0 18px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    text-transform: none;
+    border-radius: 10px !important;
+}
+
+html body .main-panel .ctmr-box .btn.btn-round i.material-icons {
+    font-size: 18px;
+    position: static;
+}
+
 /* images inside a section */
 html body .main-panel .ctmr-box img.img-fluid {
     border-radius: 12px !important;
@@ -324,6 +350,12 @@ html body .main-panel .vp-status::before {
 
 html body .main-panel .vp-status.is-on { color: #15803d !important; background: #e7f6ee; }
 html body .main-panel .vp-status.is-off { color: #b91c1c !important; background: #fdecec; }
+
+/* lead temperature (HOT / WARM / COLD) */
+html body .main-panel .vp-opportunity { color: #475569 !important; background: #f1f5f9; }
+html body .main-panel .vp-opportunity.is-hot { color: #c2410c !important; background: #fff1e8; }
+html body .main-panel .vp-opportunity.is-warm { color: #b45309 !important; background: #fff6dd; }
+html body .main-panel .vp-opportunity.is-cold { color: #0369a1 !important; background: #e6f3fb; }
 
 html body .main-panel .vp-assigned {
     display: flex;

@@ -313,95 +313,17 @@
     }
 }
     </style>
+    @include('secondary_customers.partials.hero', [
+        'typeLabel' => 'Retailer',
+        'routePrefix' => 'retailers',
+        'editPermission' => 'retailers_customer_edit',
+    ])
+
     <div class="row">
         <div class="col-md-12">
-            <div class="card">
-                <div class="card-header card-header-icon card-header-theme">
-                    <div class="card-icon">
-                        <i class="material-icons">storefront</i>
-                    </div>
-                    <h4 class="card-title">
-                        View Retailer Details
-                        <span class="pull-right">
-                            <a href="{{ route('retailers.index') }}" class="btn btn-theme">
-                                <i class="material-icons">arrow_back</i> Back to List
-                            </a>
-                        </span>
-                    </h4>
-                </div>
-
-                <div class="row mb-3">
-                    <div class="col-md-4">
-                        <div class="card p-3 shadow-sm" style="background:#fff; color:#000;">
-                            <h6 class="text-muted">Total Order Value</h6>
-                            <h4 class="fw-bold text-dark">₹{{ number_format($totalOrderValue, 2) }}</h4>
-                        </div>
-                    </div>
-
-                    <div class="col-md-4">
-                        <div class="card p-3 shadow-sm" style="background:#fff; color:#000;">
-                            <h6 class="text-muted">Total Quantity</h6>
-                            <h4 class="fw-bold text-dark">{{ $totalOrderQty }}</h4>
-                        </div>
-                    </div>
-
-                    <div class="col-md-4">
-                        <div class="card p-3 shadow-sm" style="background:#fff; color:#000;">
-                            <h6 class="text-muted">Last Order Date</h6>
-                            <h4 class="fw-bold text-dark">{{ $lastOrderDate ?? '-' }}</h4>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card-body">
-                    <!-- Photos Section (Dono images upar cards mein) -->
-                    <h5 class="mt-3 mb-4 text-theme font-weight-bold">Retailer Photos</h5>
-                    <div class="row mb-5">
-                        <div class="col-md-6 text-center">
-                            <div class="card shadow-sm border-0 h-100">
-                                <div class="card-header bg-light">
-                                    <h6 class="mb-0 text-dark">ID / Owner Photo</h6>
-                                </div>
-                                <div class="card-body p-3">
-                                    @if($customer->owner_photo)
-                                        <img src="{{ asset('storage/'.$customer->owner_photo) }}"
-                                             class="img-fluid rounded shadow-sm retailer-image-popup cursor-pointer"
-                                             style="max-height: 250px; object-fit: cover;"
-                                             alt="Owner Photo">
-                                    @else
-                                        <img src="{{ asset('assets/img/placeholder.jpg') }}"
-                                             class="img-fluid rounded shadow-sm"
-                                             style="max-height: 250px; object-fit: cover;"
-                                             alt="No Owner Photo">
-                                        <p class="text-muted mt-3 mb-0"><em>No photo uploaded</em></p>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6 text-center">
-                            <div class="card shadow-sm border-0 h-100">
-                                <div class="card-header bg-light">
-                                    <h6 class="mb-0 text-dark">Shop Photo</h6>
-                                </div>
-                                <div class="card-body p-3">
-                                    @if($customer->shop_photo)
-                                        <img src="{{ asset('storage/'.$customer->shop_photo) }}"
-                                             class="img-fluid rounded shadow-sm retailer-image-popup cursor-pointer"
-                                             style="max-height: 250px; object-fit: cover;"
-                                             alt="Shop Photo">
-                                    @else
-                                        <img src="{{ asset('assets/img/placeholder.jpg') }}"
-                                             class="img-fluid rounded shadow-sm"
-                                             style="max-height: 250px; object-fit: cover;"
-                                             alt="No Shop Photo">
-                                        <p class="text-muted mt-3 mb-0"><em>No photo uploaded</em></p>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
+            <div class="vp-sections">
+                <div>
+                    @include('secondary_customers.partials.photos', ['popupClass' => 'retailer-image-popup'])
                     <!-- Details in Two Cards -->
                     <div class="row mt-3">
                         <!-- Basic Information Card -->
@@ -716,19 +638,6 @@
     </div>
 </div>
 
-                    <!-- Action Buttons -->
-                    <div class="text-right mt-5">
-                        @if(auth()->user()->can(['retailers_customer_edit']))
-                        <a href="{{ route('retailers.edit', encrypt($customer->id)) }}"
-                           class="btn btn-warning btn-lg mr-3 shadow-sm">
-                            <i class="material-icons">edit</i> Edit Retailer
-                        </a>
-                        @endif
-                        <a href="{{ route('retailers.index') }}"
-                           class="btn btn-secondary btn-lg shadow-sm">
-                            <i class="material-icons">list</i> Back to List
-                        </a>
-                    </div>
                 </div>
             </div>
         </div>
