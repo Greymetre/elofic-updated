@@ -1087,6 +1087,215 @@ html body .main-panel .pc-empty b {
 }
 
 /* ---------------------------------------------------------------------
+   Order list (orders/index): labelled filter grid, two-line cells, status
+   --------------------------------------------------------------------- */
+html body .main-panel .card-header-icon > .card-title.ol-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    align-self: center;
+    padding-top: 0 !important;
+}
+
+html body .main-panel .card-header-icon > .ol-title .next-btn {
+    width: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0 0 0 auto;
+}
+
+html body .main-panel .ol-filters {
+    padding: 16px;
+    background: #f8fafc;
+    border: 1px solid var(--lp-line);
+    border-radius: 14px;
+}
+
+html body .main-panel .ol-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 12px 14px;
+}
+
+html body .main-panel .ol-field {
+    min-width: 0;
+}
+
+html body .main-panel .ol-field label {
+    display: block;
+    margin: 0 0 5px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--lp-muted);
+}
+
+html body .main-panel .ol-field .select2-container {
+    width: 100% !important;
+}
+
+html body .main-panel .ol-field .form-control {
+    width: 100%;
+    cursor: pointer;
+}
+
+html body .main-panel .ol-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+html body .main-panel .ol-foot:has(.ol-export),
+html body .main-panel .ol-foot:has(.ol-clear:not([style*="none"])) {
+    margin-top: 14px;
+}
+
+html body .main-panel .ol-foot .ol-clear {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 40px;
+    margin: 0;
+    padding: 0 6px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    text-transform: none;
+    color: var(--lp-primary) !important;
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+
+html body .main-panel .ol-foot .ol-clear:hover {
+    text-decoration: underline;
+}
+
+html body .main-panel .ol-foot .ol-clear i.material-icons {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    font-size: 17px !important;
+    line-height: 1 !important;
+}
+
+html body .main-panel .ol-export {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    margin-left: auto;
+}
+
+html body .main-panel .ol-export select.form-control {
+    width: 180px;
+}
+
+html body .main-panel .ol-export #od_part_wrap select.form-control {
+    width: 230px;
+}
+
+html body .main-panel .ol-export small {
+    display: block;
+    font-family: 'Poppins', sans-serif;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--lp-muted);
+}
+
+html body .main-panel .ol-export .ol-export-note {
+    align-self: center;
+}
+
+html body .main-panel #getorder_filter input[type="search"] {
+    width: 290px;
+    max-width: 100%;
+}
+
+html body .main-panel .table.ol-table thead tr th,
+html body .main-panel .table.ol-table > tbody > tr > td {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+}
+
+html body .main-panel .ol-table .ol-main,
+html body .main-panel .ol-table .ol-sub {
+    display: block;
+}
+
+html body .main-panel .ol-table .ol-sub {
+    margin-top: 1px;
+    font-size: 12px;
+    color: var(--lp-muted);
+    text-transform: capitalize;
+    white-space: nowrap;
+}
+
+html body .main-panel .ol-table .ol-no {
+    font-weight: 500;
+    text-transform: none;
+    white-space: nowrap;
+    color: var(--lp-ink);
+}
+
+html body .main-panel .ol-table .ol-nowrap {
+    white-space: nowrap;
+}
+
+html body .main-panel .ol-table td.ol-party {
+    min-width: 130px;
+    white-space: normal;
+}
+
+html body .main-panel .ol-table tr > .ol-num {
+    text-align: right !important;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+html body .main-panel .ol-table td.ol-num {
+    font-weight: 500;
+    color: var(--lp-ink) !important;
+}
+
+html body .main-panel .ol-status {
+    display: inline-block;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    white-space: nowrap;
+    border-radius: 999px;
+}
+
+html body .main-panel .ol-status-wait { color: #92400e; background: #fef3c7; }
+html body .main-panel .ol-status-part { color: #1d4ed8; background: #e3edfd; }
+html body .main-panel .ol-status-ok { color: #166534; background: #e2f5ea; }
+html body .main-panel .ol-status-off { color: #b91c1c; background: #fdeaea; }
+
+@media (max-width: 767px) {
+    html body .main-panel .ol-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    html body .main-panel .ol-export,
+    html body .main-panel .ol-export select.form-control,
+    html body .main-panel .ol-export #od_part_wrap,
+    html body .main-panel .ol-export #od_part_wrap select.form-control,
+    html body .main-panel .ol-export .btn {
+        width: 100%;
+    }
+}
+
+/* ---------------------------------------------------------------------
    Small screens
    --------------------------------------------------------------------- */
 @media (max-width: 767px) {

@@ -68,6 +68,35 @@ class Order extends Model
             ->whereRaw("COALESCE(orders.order_type, '') NOT IN ('MASTER_DISTRIBUTER', 'MASTER_DISTRIBUTOR')");
     }
 
+    /** Buyer is a master distributor on primary orders and a secondary customer on all others. */
+    public function scopeBuyerNameLike(Builder $query, string $name): Builder
+    {
+        return $query->where(fn ($q) => $q
+            ->where(fn ($p) => $p->primary()->whereIn('orders.buyer_id', self::distributorIdsNamed($name)))
+            ->orWhere(fn ($s) => $s->secondary()->whereIn('orders.buyer_id', self::secondaryIdsNamed($name))));
+    }
+
+    /** Seller is a secondary customer when seller_type is RETAILER, otherwise a master distributor. */
+    public function scopeSellerNameLike(Builder $query, string $name): Builder
+    {
+        return $query->where(fn ($q) => $q
+            ->where(fn ($r) => $r->where('orders.seller_type', 'RETAILER')->whereIn('orders.seller_id', self::secondaryIdsNamed($name)))
+            ->orWhere(fn ($d) => $d
+                ->where(fn ($t) => $t->whereNull('orders.seller_type')->orWhere('orders.seller_type', '!=', 'RETAILER'))
+                ->whereIn('orders.seller_id', self::distributorIdsNamed($name))));
+    }
+
+    private static function distributorIdsNamed(string $name)
+    {
+        return MasterDistributor::where(fn ($q) => $q
+            ->where('trade_name', 'like', "%{$name}%")->orWhere('legal_name', 'like', "%{$name}%"))->select('id');
+    }
+
+    private static function secondaryIdsNamed(string $name)
+    {
+        return SecondaryCustomer::where('shop_name', 'like', "%{$name}%")->select('id');
+    }
+
     public function isPrimary(): bool
     {
         return in_array(strtoupper((string) $this->customer_type), ['DISTRIBUTOR', 'DISTRIBUTER'], true)

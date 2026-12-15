@@ -42,6 +42,9 @@ class OrderDataTable extends DataTable
                 $data->resolveCustomerRelations();
                 return $data->sellers->shop_name ?? $data->sellers->trade_name ?? $data->sellers->legal_name ?? '-';
             })
+            // Buyer and seller are resolved per row, so the search box needs its own lookup for their names
+            ->filterColumn('buyer_name', fn ($query, $keyword) => $query->buyerNameLike($keyword))
+            ->filterColumn('seller_name', fn ($query, $keyword) => $query->sellerNameLike($keyword))
             ->addColumn('action', function ($query) {
                 $btn = '';
                 $activebtn = '';
@@ -134,6 +137,9 @@ class OrderDataTable extends DataTable
         }
         if (request()->get('enddate')) {
             $query->where('order_date', '<=', request()->get('enddate'));
+        }
+        if (request()->get('dividion_id')) {
+            $query->where('product_cat_id', request()->get('dividion_id'));
         }
         if (request()->get('user_id')) {
             $query->where('executive_id', request()->get('user_id'));
