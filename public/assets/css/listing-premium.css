@@ -1296,6 +1296,317 @@ html body .main-panel .ol-status-off { color: #b91c1c; background: #fdeaea; }
 }
 
 /* ---------------------------------------------------------------------
+   Order form (orders/create)
+   --------------------------------------------------------------------- */
+html body .main-panel .of-form {
+    font-family: 'Poppins', sans-serif;
+}
+
+html body .main-panel .of-section {
+    margin-bottom: 26px;
+}
+
+html body .main-panel .of-heading {
+    margin: 0 0 14px;
+    padding-bottom: 8px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--lp-ink);
+    border-bottom: 1px solid var(--lp-line-2);
+}
+
+html body .main-panel .of-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 20px;
+}
+
+html body .main-panel .of-grid.of-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+html body .main-panel .of-field {
+    min-width: 0;
+}
+
+html body .main-panel .of-field label {
+    display: block;
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #475569;
+}
+
+html body .main-panel .of-field label b {
+    font-weight: 500;
+    color: #dc2626;
+}
+
+html body .main-panel .of-form .form-control {
+    width: 100%;
+    height: 42px;
+    padding: 8px 12px !important;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13.5px;
+    color: var(--lp-text);
+    background: #fff !important;
+    border: 1px solid var(--lp-field) !important;
+    border-radius: 10px !important;
+    box-shadow: none;
+}
+
+html body .main-panel .of-form textarea.form-control {
+    height: auto;
+    resize: vertical;
+}
+
+html body .main-panel .of-form .form-control:focus {
+    border-color: var(--lp-primary) !important;
+    box-shadow: var(--lp-ring);
+    outline: 0;
+}
+
+html body .main-panel .of-form .form-control::placeholder {
+    font-size: 13.5px;
+    text-transform: none;
+    color: #94a3b8;
+}
+
+html body .main-panel .of-form .select2-container {
+    display: block;
+    width: 100% !important;
+}
+
+html body .main-panel .of-form .select2-container--default .select2-selection--single {
+    height: 42px !important;
+    background: #fff !important;
+    border: 1px solid var(--lp-field) !important;
+    border-radius: 10px !important;
+}
+
+html body .main-panel .of-form .select2-container--default.select2-container--open .select2-selection--single,
+html body .main-panel .of-form .select2-container--default.select2-container--focus .select2-selection--single {
+    border-color: var(--lp-primary) !important;
+    box-shadow: var(--lp-ring);
+    outline: 0;
+}
+
+html body .main-panel .of-form .select2-container--default .select2-selection--single .select2-selection__rendered {
+    height: 40px !important;
+    padding-left: 12px;
+    padding-right: 30px;
+    font-size: 13.5px !important;
+    line-height: 40px !important;
+    text-transform: none !important;
+    color: var(--lp-text) !important;
+}
+
+html body .main-panel .of-form .select2-container--default .select2-selection--single .select2-selection__placeholder {
+    color: #94a3b8 !important;
+}
+
+html body .main-panel .of-form .select2-container--default .select2-selection--single .select2-selection__clear {
+    margin-right: 4px;
+    font-size: 16px;
+    color: var(--lp-muted);
+}
+
+html body .main-panel .of-form .select2-container--default .select2-selection--single .select2-selection__arrow {
+    top: 0 !important;
+    right: 8px !important;
+    height: 40px !important;
+}
+
+html body .main-panel .of-form .select2-container--default .select2-selection--single .select2-selection__arrow b {
+    top: 50% !important;
+    margin-top: -2px !important;
+    border-color: var(--lp-muted) transparent transparent transparent !important;
+    border-width: 5px 4px 0 4px !important;
+}
+
+html body .main-panel .of-form .select2-container--disabled .select2-selection--single,
+html body .main-panel .of-form .of-items .form-control[readonly] {
+    background: #f6f8fb !important;
+}
+
+html body .main-panel .of-warn {
+    display: block;
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #b45309;
+}
+
+html body .main-panel .of-address {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--lp-text);
+    background: #f8fafc;
+    border: 1px solid var(--lp-line);
+    border-radius: 10px;
+}
+
+html body .main-panel .of-address i.material-icons {
+    flex: none;
+    font-size: 19px;
+    line-height: 1.1;
+    color: var(--lp-primary);
+}
+
+html body .main-panel .of-address b,
+html body .main-panel .of-address span {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+html body .main-panel .of-address b {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--lp-muted);
+}
+
+html body .main-panel .of-address.of-address-none {
+    color: var(--lp-muted);
+}
+
+html body .main-panel .table.of-items {
+    min-width: 860px;
+    table-layout: fixed;
+    margin-top: 0 !important;
+}
+
+html body .main-panel .table.of-items thead tr th,
+html body .main-panel .table.of-items > tbody > tr > td {
+    padding: 10px 8px !important;
+}
+
+html body .main-panel .of-items th:nth-child(1) { width: 42px; text-align: center; }
+html body .main-panel .of-items td:nth-child(1) { text-align: center; }
+html body .main-panel .of-items th:nth-child(2) { width: 22%; }
+html body .main-panel .of-items th:nth-child(4) { width: 11%; }
+html body .main-panel .of-items th:nth-child(5) { width: 13%; }
+html body .main-panel .of-items th:nth-child(6) { width: 14%; }
+html body .main-panel .of-items th:nth-child(7) { width: 52px !important; }
+
+/* an order needs at least one product */
+html body .main-panel .of-items tbody tr:only-child .remove-rows {
+    visibility: hidden;
+}
+
+html body .main-panel .of-items th.of-num,
+html body .main-panel .of-items .price,
+html body .main-panel .of-items .total {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+}
+
+html body .main-panel .of-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 14px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--lp-primary) !important;
+    background: #fff !important;
+    border: 1px solid #c3d3ea !important;
+    border-radius: 10px;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+
+html body .main-panel .of-add:hover {
+    background: var(--lp-hover) !important;
+}
+
+html body .main-panel .of-add i.material-icons {
+    font-size: 18px;
+}
+
+html body .main-panel .of-section.of-end {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 20px 32px;
+    align-items: end;
+}
+
+html body .main-panel .of-total {
+    padding: 14px 18px;
+    font-size: 13.5px;
+    color: var(--lp-text);
+    background: #f8fafc;
+    border: 1px solid var(--lp-line);
+    border-radius: 12px;
+}
+
+html body .main-panel .of-total > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+html body .main-panel .of-total .of-grand {
+    margin-top: 8px;
+    padding-top: 10px;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--lp-ink);
+    border-top: 1px solid var(--lp-line);
+}
+
+html body .main-panel .of-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 18px;
+    border-top: 1px solid var(--lp-line-2);
+}
+
+html body .main-panel .of-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 42px;
+    margin: 0;
+    padding: 0 22px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    text-transform: none;
+    border-radius: 10px !important;
+}
+
+html body .main-panel .of-actions .of-cancel {
+    color: var(--lp-text) !important;
+    background: #fff !important;
+    border: 1px solid var(--lp-field) !important;
+    box-shadow: none !important;
+}
+
+@media (max-width: 767px) {
+    html body .main-panel .of-grid,
+    html body .main-panel .of-grid.of-grid-2,
+    html body .main-panel .of-section.of-end {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    html body .main-panel .of-actions .btn {
+        flex: 1 1 0;
+    }
+}
+
+/* ---------------------------------------------------------------------
    Small screens
    --------------------------------------------------------------------- */
 @media (max-width: 767px) {

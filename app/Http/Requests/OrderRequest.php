@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Order;
+use App\Models\SecondaryCustomer;
 use Illuminate\Foundation\Http\FormRequest;
 use Symfony\Component\HttpFoundation\Response;
 use Gate;
@@ -33,10 +35,45 @@ class OrderRequest extends FormRequest
 
     public function authorize()
     {
-        abort_if(Gate::denies('order_create') || Gate::denies('order_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+        abort_if(Gate::denies($this->isMethod('POST') ? 'order_create' : 'order_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         return true;
     }
 
+    /** Distributor login: itself / its own customers as parties, and an employee assigned to it. */
+    public function withValidator($validator): void
+    {
+        if (!isDistributorUser()) {
+            return;
+        }
+
+        $validator->after(function ($validator) {
+            $own = (int) auth()->user()->customerid;
+            $order = $this->route('order') ? Order::find(decrypt($this->route('order'))) : null;
+            // Editing an older order must not fail on a value that is not being changed
+            $kept = fn ($field) => $order && (string) $order->{$field} === (string) $this->input($field);
+            $isOwnCustomer = fn ($id) => SecondaryCustomer::whereKey($id)->visibleToAuth()->exists();
+            $primary = $this->input('type') === 'DISTRIBUTOR';
+
+            $buyerOk = $primary
+                ? (int) $this->input('buyer_id') === $own
+                : $kept('buyer_id') || $isOwnCustomer($this->input('buyer_id'));
+            if (!$buyerOk) {
+                $validator->errors()->add('buyer_id', 'Select a customer from your own list.');
+            }
+
+            $sellerOk = $primary || $kept('seller_id') || ($this->input('seller_type') === 'RETAILER'
+                ? $isOwnCustomer($this->input('seller_id'))
+                : (int) $this->input('seller_id') === $own);
+            if (!$sellerOk) {
+                $validator->errors()->add('seller_id', 'Select yourself or one of your retailers as parent.');
+            }
+
+            $employees = authDistributor()?->assignedEmployees() ?? collect();
+            if (!$kept('executive_id') && !$employees->contains('id', (int) $this->input('executive_id'))) {
+                $validator->errors()->add('executive_id', 'Select an employee assigned to you.');
+            }
+        });
+    }
 
     public function rules()
     {

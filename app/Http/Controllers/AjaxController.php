@@ -1033,6 +1033,8 @@ public function getCustomerDataSelect(Request $request)
     if (!$type || in_array($type, ['DISTRIBUTOR', 'PARENT'], true)) {
         $masterDistributors = MasterDistributor::query()
             ->where('business_status', 'Active')
+            // Distributor login: only itself, never the other distributors
+            ->when(isDistributorUser(), fn ($q) => $q->where('id', (int) auth()->user()->customerid))
             ->when($term, function ($q) use ($term) {
                 $q->where(function ($searchQuery) use ($term) {
                     $searchQuery->where('trade_name', 'LIKE', "%{$term}%")
@@ -1064,6 +1066,7 @@ public function getCustomerDataSelect(Request $request)
                     'text'         => trim(($distributor->trade_name ?: $distributor->legal_name) . ($distributor->distributor_code ? ' - ' . $distributor->distributor_code : '')),
                     'model_type'   => 'master',
                     'full_address' => $full_address,
+                    'addresses'    => $distributor->addressList(),
                     'data-type'    => 'DISTRIBUTOR',
                     'customeraddress' => [
                         'id'           => $distributor->id,
@@ -1104,6 +1107,7 @@ public function getCustomerDataSelect(Request $request)
 ])
 ->where('type', $secondaryType)
 ->where('active', 'Y')
+->when(isDistributorUser(), fn ($q) => $q->visibleToAuth())
 ->when($term, function ($q) use ($term) {
     $q->where(function ($searchQuery) use ($term) {
         $searchQuery->where('shop_name', 'LIKE', "%{$term}%")
@@ -1135,6 +1139,7 @@ $addressParts = array_filter([
                     'text'         => trim($customer->shop_name . ($customer->belt_area_market_name ? ' - ' . $customer->belt_area_market_name : '')),
                     'model_type'   => 'secondary',
                     'full_address' => $full_address,
+                    'addresses'    => $full_address === '' ? [] : [['label' => 'Address', 'text' => $full_address]],
                     'data-type'    => $secondaryType,
                     'customeraddress' => [
                         'id'           => $customer->id,

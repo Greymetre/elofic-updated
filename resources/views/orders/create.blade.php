@@ -1,90 +1,24 @@
 <x-app-layout>
-    <style>
-    .address-card {
-        border: 1px solid #e0e0e0;
-        border-radius: 8px;
-        padding: 12px;
-        background: #fafafa;
-        min-height: 70px;
-    }
-
-    .address-title {
-        font-weight: 600;
-        font-size: 13px;
-        color: #666;
-        display: flex;
-        align-items: center;
-        margin-bottom: 5px;
-    }
-
-    .address-title i {
-        font-size: 18px;
-        margin-right: 5px;
-        color: #ff9800;
-    }
-
-    .address-text {
-        font-size: 14px;
-        color: #333;
-    }
-
-    #tab_logic {
-    table-layout: fixed;
-    width: 100%;
-}
-
-#tab_logic th,
-#tab_logic td {
-    width: 16.6%;
-}
-
-#tab_logic select,
-#tab_logic input {
-    width: 100% !important;
-}
-
-#tab_logic th:nth-child(1),
-#tab_logic td:nth-child(1) {
-    width: 5%;
-}
-
-#tab_logic th:nth-child(7),
-#tab_logic td:nth-child(7) {
-    width: 8%;
-}
-
-#tab_logic th:nth-child(2),
-#tab_logic td:nth-child(2),
-#tab_logic th:nth-child(3),
-#tab_logic td:nth-child(3),
-#tab_logic th:nth-child(4),
-#tab_logic td:nth-child(4),
-#tab_logic th:nth-child(5),
-#tab_logic td:nth-child(5),
-#tab_logic th:nth-child(6),
-#tab_logic td:nth-child(6) {
-    width: 17%;
-}
-    </style>
+    @php
+    $listUrl = url('orders') . ($orderTab ? '?order_for=' . $orderTab : '');
+    $selectedType = old('type', count($customer_types) === 1 ? $customer_types[0] : '');
+    $selectedEmployee = old('executive_id', $users->count() === 1 ? $users->first()->id : '');
+    @endphp
     <div class="row">
         <div class="col-md-12">
-            <div class="card productlistpage">
+            <div class="card">
                 <div class="card-header card-header-icon card-header-theme">
                     <div class="card-icon">
-                        <i class="material-icons">perm_identity</i>
+                        <i class="material-icons">add_shopping_cart</i>
                     </div>
                     <h4 class="card-title">
-                        {{ trans('panel.global.create') }} {{ trans('panel.order.title_singular') }}
+                        {{ trans('panel.global.create') }} {{ $orderTab ? ucfirst($orderTab) . ' ' : '' }}{{ trans('panel.order.title_singular') }}
+                        @if(auth()->user()->can(['order_access']))
                         <span class="pull-right">
-                            <div class="btn-group">
-                                @if(auth()->user()->can(['order_access']))
-                                <a href="{{ url('orders') . (($orderTab ?? null) ? '?order_for=' . $orderTab : '') }}" class="btn btn-just-icon btn-theme"
-                                    title="{{ trans('panel.order.title') }} List">
-                                    <i class="material-icons">next_plan</i>
-                                </a>
-                                @endif
-                            </div>
+                            <a href="{{ $listUrl }}" class="btn btn-info"><i class="material-icons">arrow_back</i>
+                                {{ trans('panel.order.title_singular') }} {{ trans('panel.global.list') }}</a>
                         </span>
+                        @endif
                     </h4>
                 </div>
 
@@ -94,7 +28,7 @@
                         <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                             <i class="material-icons">close</i>
                         </button>
-                        <ul>
+                        <ul class="mb-0">
                             @foreach($errors->all() as $error)
                             <li>{{ $error }}</li>
                             @endforeach
@@ -102,687 +36,284 @@
                     </div>
                     @endif
 
-                    {!! Form::model($orders, [
-                    'route' => $orders->exists ? ['orders.update', encrypt($orders->id)] : 'orders.store',
-                    'method' => $orders->exists ? 'PUT' : 'POST',
-                    'id' => 'storeOrderData18',
-                    'files' => true
-                    ]) !!}
+                    <form method="POST" action="{{ route('orders.store') }}" id="storeOrderData18" class="of-form">
+                        @csrf
 
-                    <div class="row">
-                        <div class="col-md-4">
-                            <label class="col-form-label">{{ trans('panel.order.order_date') }}</label>
-                            <div class="form-group has-default bmd-form-group">
-                                <input type="text" name="order_date" class="form-control datepicker" id="order_date"
-                                    value="{{ old('order_date', $orders->order_date ?? date('Y-m-d')) }}"
-                                    autocomplete="off" readonly>
-                                @error('order_date')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <label class="col-form-label">Employee</label>
-                            <div class="form-group has-default bmd-form-group">
-                                <select class="form-control select2" name="executive_id" required style="width:100%;">
-                                    <option value="">Select Employee</option>
-                                    @foreach($users ?? [] as $employee)
-                                    <option value="{{ $employee->id }}"
-                                        {{ old('executive_id', $orders->executive_id ?? '') == $employee->id ? 'selected' : '' }}>
-                                        {{ $employee->name }}
-                                    </option>
-                                    @endforeach
-                                </select>
-                                @error('executive_id')
-                                <p class="text-danger">{{ $message }}</p>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <label class="col-form-label">Customer Type</label>
-                            <select name="type" id="type" class="form-control select2" required>
-                                <option value="">Select Customer Type</option>
-                                <option value="MECHANIC" {{ old('type') == 'MECHANIC'   ? 'selected' : '' }}>MECHANIC
-                                </option>
-                                <option value="GARAGE" {{ old('type') == 'GARAGE'     ? 'selected' : '' }}>GARAGE
-                                </option>
-                                <option value="RETAILER" {{ old('type') == 'RETAILER'   ? 'selected' : '' }}>RETAILER
-                                </option>
-                                <option value="WORKSHOP" {{ old('type') == 'WORKSHOP'   ? 'selected' : '' }}>WORKSHOP
-                                </option>
-                                <option value="DISTRIBUTOR" {{ old('type', ($orderTab ?? null) === 'primary' ? 'DISTRIBUTOR' : '') == 'DISTRIBUTOR'? 'selected' : '' }}>
-                                    DISTRIBUTOR</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="row mt-3">
-
-                        <!-- Customer -->
-                        <div class="col-md-6" id="de_dis">
-                            <label class="col-form-label">Customer <span class="text-danger">*</span></label>
-
-                            <select class="form-control select2 buyer" name="buyer_id" id="buyer_id" required>
-                                <option value="">Select Customer</option>
-                            </select>
-
-                            <div class="address-card mt-2">
-                                <div class="address-title">
-                                    <i class="material-icons">location_on</i> Customer Address
+                        <section class="of-section">
+                            <h5 class="of-heading">Order details</h5>
+                            <div class="of-grid">
+                                <div class="of-field">
+                                    <label for="order_date">{{ trans('panel.order.order_date') }}</label>
+                                    <input type="text" name="order_date" id="order_date" class="form-control datepicker"
+                                        value="{{ old('order_date', date('Y-m-d')) }}" autocomplete="off" readonly>
                                 </div>
-                                @php
-                                $city = null;
-                                if(!empty($paln) && !empty($paln->town)){
-                                $city = \App\Models\City::find($paln->town);
-                                }
-                                @endphp
-                                <div class="buyer_address address-text">
-                                    Select distributor to view address
+                                <div class="of-field">
+                                    <label for="executive_id">Employee <b>*</b></label>
+                                    <select class="select2" name="executive_id" id="executive_id" required>
+                                        <option value="">Select employee</option>
+                                        @foreach($users as $employee)
+                                        <option value="{{ $employee->id }}" {{ $selectedEmployee == $employee->id ? 'selected' : '' }}>{{ $employee->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @if($ownDistributor && $users->isEmpty())
+                                    <small class="of-warn">No employee is assigned to you yet. Please ask the company to assign one.</small>
+                                    @endif
                                 </div>
-                                
-                            </div>
-                        </div>
-
-                        <!-- Parent Customer -->
-                        <div class="col-md-6" id="seller_div" style="display:none;">
-                            <label class="col-form-label">Parent <span
-                                    class="text-danger">*</span></label>
-
-                            <select class="form-control select2" name="seller_id" id="seller_id">
-                                <option value="">Select Parent</option>
-                            </select>
-
-                            <div class="address-card mt-2">
-                                <div class="address-title">
-                                    <i class="material-icons">local_shipping</i> Distributor Address
-                                </div>
-                                <div id="customer_address_div" class="address-text">
-                                    Select customer to view address
+                                <div class="of-field">
+                                    <label for="type">Customer type <b>*</b></label>
+                                    <select class="select2" name="type" id="type" required>
+                                        @if(count($customer_types) > 1)
+                                        <option value="">Select customer type</option>
+                                        @endif
+                                        @foreach($customer_types as $customer_type)
+                                        <option value="{{ $customer_type }}" {{ $selectedType === $customer_type ? 'selected' : '' }}>{{ ucfirst(strtolower($customer_type)) }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                             </div>
-                        </div>
+                        </section>
 
-                        <div class="col-md-6" id="retailer_div" style="display:none;">
-                            <label class="col-form-label">
-                                Retailer <span class="text-danger">*</span>
-                            </label>
-
-                            <select class="form-control select2" name="retailer_id" id="retailer_id">
-                                <option value="">Select Retailer</option>
-                            </select>
-
-                            <div class="address-card mt-2">
-                                <div class="address-title">
-                                    <i class="material-icons">store</i> Retailer Address
+                        <section class="of-section">
+                            <h5 class="of-heading">Customer</h5>
+                            <div class="of-grid of-grid-2">
+                                <div class="of-field" id="de_dis">
+                                    <label for="buyer_id">Customer <b>*</b></label>
+                                    <select name="buyer_id" id="buyer_id" required>
+                                        <option value=""></option>
+                                    </select>
+                                    <div class="of-addresses" id="buyer_addresses"></div>
                                 </div>
-
-                                <div id="retailer_address_div" class="address-text">
-                                    Select retailer to view address
+                                <div class="of-field" id="seller_div" style="display:none;">
+                                    <label for="seller_id">Parent (seller) <b>*</b></label>
+                                    <select name="seller_id" id="seller_id">
+                                        <option value=""></option>
+                                    </select>
+                                    <div class="of-addresses" id="seller_addresses"></div>
                                 </div>
                             </div>
-                        </div>
+                        </section>
 
-                    </div>
-                    <div class="row mt-3">
-                        @if($orders->exists && $orders->orderno)
-                        <div class="col-md-6">
-                            <label class="col-form-label">{{ trans('panel.order.orderno') }}</label>
-                            <input type="text" class="form-control" name="orderno"
-                                value="{{ old('orderno', $orders->orderno) }}">
-                            @error('orderno')
-                            <p class="text-danger">{{ $message }}</p>
-                            @enderror
-                        </div>
-                        @endif
-                        <div class="col-md-6">
-                            <label class="col-form-label">Order Remark</label>
-                            <textarea name="order_remark" class="form-control" rows="3" maxlength="1000"
-                                placeholder="Enter order remark">{{ old('order_remark', $orders->order_remark ?? '') }}</textarea>
-                            @error('order_remark')
-                            <p class="text-danger">{{ $message }}</p>
-                            @enderror
-                        </div>
-<!-- 
-                        <div class="col-md-6">
-                            <label class="col-form-label">Division</label>
-                            <select name="product_cat_id" id="product_cat_id" class="form-control select2" required>
-                                <option value="">Select Division</option>
-                                @foreach($category ?? [] as $cat)
-                                <option value="{{ $cat->id }}">{{ $cat->category_name }}</option>
-                                @endforeach
-                            </select>
-                        </div> -->
-                    </div>
-
-                    <!-- Items Table -->
-                    <div class="row mt-4">
-                        <div class="col-12">
+                        <section class="of-section">
+                            <h5 class="of-heading">Products</h5>
                             <div class="table-responsive">
-                                <table class="table kvcodes-dynamic-rows-example" id="tab_logic">
-                                    <thead class="text-white">
+                                <table class="table of-items" id="tab_logic">
+                                    <thead>
                                         <tr>
-                                            <th class="text-center">#</th>
-                                            <th class="text-center">Segment</th>
-                                            <th class="text-center">Products</th>
-                                            <th class="text-center">Quantity</th>
-                                            <th class="text-center">MRP</th>
-                                            <th class="text-center">Amount</th>
+                                            <th>#</th>
+                                            <th>Segment</th>
+                                            <th>Product</th>
+                                            <th>Quantity</th>
+                                            <th class="of-num">MRP</th>
+                                            <th class="of-num">Amount</th>
                                             <th></th>
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        @if($orders->exists && $orders->orderdetails)
-                                        @foreach($orders->orderdetails as $key => $detail)
-                                        <tr id="addr{{ $key }}" value="{{ $key + 1 }}">
-                                            <td>{{ $key + 1 }}</td>
-                                            <td>
-                                                <select name="orderdetail[{{ $key }}][subcategory_id]"
-                                                    class="form-control select2 subcategory-select"
-                                                    data-row="{{ $key }}">
-                                                    <option value="">Select Segment</option>
-                                                    @foreach($subcategories as $sub)
-                                                    <option value="{{ $sub->id }}"
-                                                        {{ old("orderdetail.$key.subcategory_id", $detail->subcategory_id ?? '') == $sub->id ? 'selected' : '' }}>
-                                                        {{ $sub->subcategory_name }}
-                                                    </option>
-                                                    @endforeach
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <select name="orderdetail[{{ $key }}][product_id]"
-                                                    class="form-control product rowchange select2">
-                                                    <option value="">Select Product</option>
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <input type="number" name="orderdetail[{{ $key }}][quantity]"
-                                                    class="form-control quantity rowchange" min="0"
-                                                    value="{{ $detail->quantity ?? '' }}">
-                                            </td>
-                                            <td>
-                                                <input type="number" name="orderdetail[{{ $key }}][mrp]"
-                                                    class="form-control price" readonly
-                                                    value="{{ $detail->mrp ?? '' }}">
-                                            </td>
-                                            <td>
-                                                <input type="number" name="orderdetail[{{ $key }}][line_total]"
-                                                    class="form-control total" readonly
-                                                    value="{{ $detail->line_total ?? '' }}">
-                                            </td>
-                                            <td class="text-center">
-                                                <a class="remove-rows btn btn-danger btn-xs"><i
-                                                        class="fa fa-minus"></i></a>
-                                            </td>
-                                        </tr>
-                                        @endforeach
-                                        @else
-                                        <!-- New order - one empty row -->
-                                        <tr id="addr0" value="1">
-                                            <td>1</td>
-                                            <td>
-                                                <select name="orderdetail[0][subcategory_id]"
-                                                    class="form-control select2 subcategory-select" data-row="0">
-                                                    <option value="">Select Segment</option>
-                                                    @foreach($subcategories as $sub)
-                                                    <option value="{{ $sub->id }}">{{ $sub->subcategory_name }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <select name="orderdetail[0][product_id]"
-                                                    class="form-control product rowchange select2" data-row="0">
-                                                    <option value="">Select Product</option>
-                                                </select>
-                                            </td>
-                                            <td><input type="number" name="orderdetail[0][quantity]"
-                                                    class="form-control quantity rowchange" min="0"></td>
-                                            <td><input type="number" name="orderdetail[0][mrp]"
-                                                    class="form-control price rowchange" readonly></td>
-                                            <td><input type="number" name="orderdetail[0][line_total]"
-                                                    class="form-control total" readonly></td>
-                                            <td class="text-center">
-                                                <button type="button" class="btn btn-danger btn-xs remove-rows"><i
-                                                        class="fa fa-minus"></i></button>
-                                            </td>
-                                        </tr>
-                                        @endif
-                                    </tbody>
+                                    <tbody></tbody>
                                 </table>
                             </div>
-                        </div>
-                    </div>
+                            <button type="button" class="of-add add-rows"><i class="material-icons">add</i> Add product</button>
+                        </section>
 
-<div class="mt-2 text-left">
-    <button type="button" class="btn btn-success btn-sm add-rows">
-        <i class="fa fa-plus"></i> Add Row
-    </button>
-</div>
-
-                    <div class="row mt-4">
-                        <div class="col-md-6"></div>
-                        <div class="col-md-6">
-                            <div class="form-group row">
-                                <label class="col-sm-4 col-form-label">{{ trans('panel.order.grand_total') }}</label>
-                                <div class="col-sm-8">
-                                    <input type="number" class="form-control" id="grandtotal" name="grand_total"
-                                        value="{{ old('grand_total', $orders->grand_total ?? '') }}" readonly>
-                                    @error('grand_total')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
+                        <section class="of-section of-end">
+                            <div class="of-field of-remark">
+                                <label for="order_remark">Order remark</label>
+                                <textarea name="order_remark" id="order_remark" class="form-control" rows="3" maxlength="1000"
+                                    placeholder="Optional">{{ old('order_remark') }}</textarea>
                             </div>
+                            <div class="of-total">
+                                <div><span>Total quantity</span><span id="of_total_qty">0</span></div>
+                                <div class="of-grand"><span>{{ trans('panel.order.grand_total') }}</span><span id="of_grand_total">₹0.00</span></div>
+                                <input type="hidden" id="grandtotal" name="grand_total" value="0.00">
+                            </div>
+                        </section>
+
+                        <div class="of-actions">
+                            <a href="{{ $listUrl }}" class="btn of-cancel">Cancel</a>
+                            <button type="submit" class="btn btn-theme" id="of_submit">Submit Order</button>
                         </div>
-                    </div>
-
-                    <div class="card-footer text-right">
-                        <button type="submit" class="btn btn-theme">Submit</button>
-                    </div>
-
-                    {!! Form::close() !!}
+                    </form>
                 </div>
             </div>
         </div>
     </div>
 
-    <script>
-    window.cities = @json(\App\Models\City::pluck('city_name', 'id'));
-    window.states = @json(\App\Models\State::pluck('state_name', 'id'));
-    window.districts = @json(\App\Models\District::pluck('district_name', 'id'));
-    window.countries = @json(\App\Models\Country::pluck('country_name', 'id'));
-    window.pincodes = @json(\App\Models\Pincode::pluck('pincode', 'id'));
-    </script>
+    <template id="of_row">
+        <tr>
+            <td class="row-number"></td>
+            <td>
+                <select data-field="subcategory_id" class="subcategory-select">
+                    <option value="">Select segment</option>
+                    @foreach($subcategories as $sub)
+                    <option value="{{ $sub->id }}">{{ $sub->subcategory_name }}</option>
+                    @endforeach
+                </select>
+            </td>
+            <td>
+                <select data-field="product_id" class="product" required>
+                    <option value="">Select segment first</option>
+                </select>
+            </td>
+            <td><input type="number" data-field="quantity" class="form-control quantity" min="1" step="1" required></td>
+            <td><input type="number" data-field="mrp" class="form-control price" readonly tabindex="-1"></td>
+            <td><input type="number" data-field="line_total" class="form-control total" readonly tabindex="-1"></td>
+            <td class="text-center">
+                <button type="button" class="btn btn-danger btn-just-icon btn-sm remove-rows" title="Remove"><i
+                        class="material-icons">close</i></button>
+            </td>
+        </tr>
+    </template>
 
     <script>
-    $(document).ready(function() {
-        $('.select2').select2();
-        initSellerDropdown();
-        initBuyerDropdown();
+    $(function() {
+        var ownDistributor = @json($ownDistributor); // set only for a Distributor login
+        var customerUrl = "{{ route('getCustomerDataSelect') }}";
 
+        function money(value) {
+            return '₹' + value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
 
- $('#storeOrderData18').on('submit', function(e){
-
-   //  e.preventDefault();
-
-    let payload = $(this).serializeArray();
-
-    let obj = {};
-
-    payload.forEach(function(item){
-        obj[item.name] = item.value;
-    });
-
-    console.log(JSON.stringify(obj, null, 2));
-
-});
-
-        // Add new row
-        $('.add-rows').click(function(e) {
-
-    e.preventDefault();
-
-    let rowCount = $('#tab_logic tbody tr').length;
-
-    let newRow = `
-    <tr>
-        <td class="row-number">${rowCount + 1}</td>
-
-        <td>
-            <select name="orderdetail[${rowCount}][subcategory_id]" class="form-control select2 subcategory-select" data-row="${rowCount}">
-                ${$('#tab_logic tbody tr:first .subcategory-select').html().replace(/selected/g,'')}
-            </select>
-        </td>
-
-        <td>
-            <select name="orderdetail[${rowCount}][product_id]" class="form-control product rowchange select2">
-                <option value="">Select Product</option>
-            </select>
-        </td>
-
-        <td>
-            <input type="number" name="orderdetail[${rowCount}][quantity]" class="form-control quantity rowchange" min="0">
-        </td>
-
-        <td>
-            <input type="number" name="orderdetail[${rowCount}][mrp]" class="form-control price rowchange" readonly >
-        </td>
-
-        <td>
-            <input type="number" name="orderdetail[${rowCount}][line_total]" class="form-control total" readonly>
-        </td>
-
-        <td class="text-center">
-            <button type="button" class="btn btn-danger btn-xs remove-rows">
-                <i class="fa fa-minus"></i>
-            </button>
-        </td>
-    </tr>
-    `;
-
-    $('#tab_logic tbody').append(newRow);
-
-    $('.select2').select2();
-
-});
-
-        // Remove row
-$('#tab_logic').on('click', '.remove-rows', function() {
-
-    if ($('#tab_logic tbody tr').length == 1) {
-        alert('At least one row required');
-        return;
-    }
-
-    $(this).closest('tr').remove();
-
-    updateRowNumbers();
-    calc();
-
-});
-
-function updateRowNumbers(){
-
-    $('#tab_logic tbody tr').each(function(index){
-
-        $(this).find('.row-number').text(index + 1);
-
-        $(this).find('select, input').each(function(){
-
-            let name = $(this).attr('name');
-
-            if(name){
-                name = name.replace(/orderdetail\[\d+\]/, 'orderdetail['+index+']');
-                $(this).attr('name', name);
-            }
-
-        });
-
-    });
-
-}
-
-        // Recalculate on change
-        $('#tab_logic').on('change keyup', '.rowchange', calc);
-
-        // Segment → load products
-        $(document).on('change', '.subcategory-select', function() {
-            let row = $(this).data('row');
-            let subcat_id = $(this).val();
-            let $product = $(`select[name="orderdetail[${row}][product_id]"]`);
-
-            $product.html('<option value="">Loading...</option>').trigger('change');
-
-            if (!subcat_id) {
-                $product.html('<option value="">Select Product</option>');
+        /* ---------- customer and parent ---------- */
+        function showAddresses(target, addresses) {
+            var $box = $(target).empty();
+            if (!addresses) return;
+            if (!addresses.length) {
+                $('<div class="of-address of-address-none">').text('No address saved').appendTo($box);
                 return;
             }
-
-            $.get("{{ route('getProductsBySubcategory') }}", {
-                subcategory_id: subcat_id
-            }, function(res) {
-                let html = '<option value="">Select Product</option>';
-                $.each(res.products || [], function(i, p) {
-                    html += `<option value="${p.id}" data-hsn="${p.price ?? 0}">
-                        ${p.product_name} (${p.product_code || ''})
-                    </option>`;
-                });
-                $product.html(html).trigger('change');
+            $.each(addresses, function(i, address) {
+                $('<div class="of-address">')
+                    .append('<i class="material-icons">location_on</i>')
+                    .append($('<div>').append($('<b>').text(address.label)).append($('<span>').text(address.text)))
+                    .appendTo($box);
             });
-        });
+        }
 
-        // Product selected → show HSN in price field (temporary — you may want real MRP later)
-        $(document).on('change', '.product', function() {
-            let $row = $(this).closest('tr');
-            let hsn = $(this).find('option:selected').data('hsn') || '';
-            $row.find('.price').val(hsn);
-            calc();
-        });
+        function customerSelect(select, addressBox, placeholder, typeOf) {
+            $(select).select2({
+                width: '100%',
+                placeholder: placeholder,
+                allowClear: true,
+                ajax: {
+                    url: customerUrl,
+                    dataType: 'json',
+                    delay: 250,
+                    data: function(params) {
+                        return { term: params.term || '', type: typeOf(), page: params.page || 1 };
+                    }
+                }
+            }).on('select2:select', function(e) {
+                showAddresses(addressBox, e.params.data.addresses || []);
+            }).on('select2:unselect', function() {
+                showAddresses(addressBox, null);
+            });
+        }
 
-        // Customer Type logic
+        function choose(select, addressBox, id, party) {
+            $(select).append(new Option(party.text, id, true, true)).trigger('change');
+            showAddresses(addressBox, party.addresses);
+        }
+
+        function parentType() { return $('#type').val() === 'RETAILER' ? 'DISTRIBUTOR' : 'PARENT'; }
+
+        customerSelect('#buyer_id', '#buyer_addresses', 'Select customer', function() { return $('#type').val(); });
+        customerSelect('#seller_id', '#seller_addresses', 'Select parent', parentType);
+
         $('#type').on('change', function() {
+            var type = $(this).val();
+            var hasParent = type !== '' && type !== 'DISTRIBUTOR';
 
-            let type = $(this).val();
+            $('#buyer_id, #seller_id').find('option[value!=""]').remove();
+            $('#buyer_id, #seller_id').val(null).trigger('change');
+            showAddresses('#buyer_addresses', null);
+            showAddresses('#seller_addresses', null);
 
-            $('#seller_div').hide();
-            $('#de_dis').hide();
-            $('#retailer_div').hide();
+            $('#buyer_id').prop('disabled', type === '');
+            $('#seller_div').toggle(hasParent);
+            $('#seller_id').prop('required', hasParent);
 
-            $('#seller_id').prop('required', false);
-            $('#buyer_id').prop('required', false);
-            $('#retailer_id').prop('required', false);
-
+            if (!ownDistributor) return;
             if (type === 'DISTRIBUTOR') {
-
-                $('#de_dis').show();
-                $('#buyer_id').prop('required', true);
-
-            } 
-            else if (type === 'RETAILER') {
-
-                $('#seller_div').show();
-                $('#de_dis').show();
-
-                $('#seller_id').prop('required', true);
-                $('#buyer_id').prop('required', true);
-
-            } 
-            else if (type === 'GARAGE' || type === 'WORKSHOP') {
-
-                $('#seller_div').show();
-                $('#de_dis').show();
-
-                $('#seller_id').prop('required', true);
-                $('#buyer_id').prop('required', true);
-
-            } 
-            else if (type === 'MECHANIC') {
-
-                $('#seller_div').show();
-                $('#de_dis').show();
-
-                $('#seller_id').prop('required', true);
-                $('#buyer_id').prop('required', true);
+                choose('#buyer_id', '#buyer_addresses', ownDistributor.id, ownDistributor);
+            } else if (hasParent) {
+                // A mechanic / garage / workshop may also buy from a retailer, so its parent ids carry the party type
+                var id = type === 'RETAILER' ? ownDistributor.id : 'DISTRIBUTOR:' + ownDistributor.id;
+                choose('#seller_id', '#seller_addresses', id, ownDistributor);
             }
-
-            $('#seller_id').val(null).trigger('change');
-            $('#buyer_id').val(null).trigger('change');
-            $('#retailer_id').val(null).trigger('change');
-
-            initSellerDropdown();
-            initBuyerDropdown();
-            initRetailerDropdown();
-
         }).trigger('change');
 
-        function initSellerDropdown() {
+        /* ---------- products ---------- */
+        var nextRow = 0;
 
-            $('#seller_id').select2({
-
-                    placeholder: 'Select Parent...',
-                    allowClear: true,
-
-                    ajax: {
-                        url: "{{ route('getCustomerDataSelect') }}",
-                        dataType: 'json',
-                        delay: 250,
-
-                        data: params => ({
-                            term: params.term || '',
-                            type: $('#type').val() === 'RETAILER' ? 'DISTRIBUTOR' : 'PARENT',
-                            page: params.page || 1
-                        }),
-
-                        processResults: data => ({
-
-                            results: data.results.map(item => {
-
-                                let addr = item.customeraddress || {};
-
-                                let cityname = window.cities[addr.city_id] || '';
-                                let districtname = window.districts[addr.district_id] || '';
-                                let statename = window.states[addr.state_id] || '';
-                                let countryname = window.countries[addr.country_id] || '';
-                                let pincodename = window.pincodes[addr.pincode_id] || '';
-
-                                let fullAddress = [
-                                    addr.address1,
-                                    cityname,
-                                    districtname,
-                                    statename,
-                                    countryname,
-                                    pincodename
-                                ].filter(Boolean).join(', ');
-
-                                return {
-                                    id: item.id,
-                                    text: item.text,
-
-                                    address1: addr.address1,
-                                    cityname: cityname,
-                                    districtname: districtname,
-                                    statename: statename,
-                                    countryname: countryname,
-                                    pincodename: pincodename,
-
-                                    full_address: fullAddress
-                                };
-
-                            }),
-
-                            pagination: {
-                                more: data.pagination.more
-                            }
-
-                        }),
-
-                        cache: true
-                    }
-
-                })
-
-                .on('select2:select', function(e) {
-
-                    let data = e.params.data;
-
-                    let address = [
-                        data.address1,
-                        data.cityname,
-                        data.districtname,
-                        data.statename,
-                        data.countryname,
-                        data.pincodename
-                    ].filter(Boolean).join(', ');
-
-                    $('#customer_address_div').text(address);
-
-                })
-
-                .on('select2:unselect', function() {
-
-                    $('#customer_address_div').text('');
-
-                });
-
-        }
-
-        function initBuyerDropdown() {
-            $('#buyer_id').select2({
-                placeholder: 'Select Customer...',
-                allowClear: true,
-                ajax: {
-                    url: "{{ route('getCustomerDataSelect') }}",
-                    dataType: 'json',
-                    delay: 250,
-                    data: params => ({
-                        term: params.term || '',
-                        type: $('#type').val(),
-                        page: params.page || 1
-                    }),
-                    processResults: data => ({
-                        results: data.results.map(item => ({
-                            id: item.id,
-                            text: item.text,
-                            full_address: item.full_address
-                        })),
-                        pagination: {
-                            more: data.pagination.more
-                        }
-                    }),
-                    cache: true
-                }
-            }).on('select2:select', e => {
-                $('.buyer_address').text(e.params.data.full_address || '');
-            }).on('select2:unselect', () => {
-                $('.buyer_address').text('');
+        function addRow() {
+            var $row = $(document.getElementById('of_row').content.firstElementChild.cloneNode(true));
+            $row.find('[data-field]').each(function() {
+                this.name = 'orderdetail[' + nextRow + '][' + this.getAttribute('data-field') + ']';
             });
-        }
-
-
-        function initRetailerDropdown() {
-
-            $('#retailer_id').select2({
-
-                placeholder: 'Select Retailer...',
-                allowClear: true,
-
-                ajax: {
-
-                    url: "{{ route('getCustomerDataSelect') }}",
-                    dataType: 'json',
-                    delay: 250,
-
-                    data: params => ({
-                        term: params.term || '',
-                        type: 'RETAILER',
-                        page: params.page || 1
-                    }),
-
-                    processResults: data => ({
-
-                        results: data.results.map(item => ({
-
-                            id: item.id,
-                            text: item.text,
-                            full_address: item.full_address
-
-                        })),
-
-                        pagination: {
-                            more: data.pagination.more
-                        }
-
-                    }),
-
-                    cache: true
-                }
-
-            }).on('select2:select', function(e) {
-
-                $('#retailer_address_div')
-                    .text(e.params.data.full_address || '');
-
-            }).on('select2:unselect', function() {
-
-                $('#retailer_address_div').text('');
-
-            });
+            nextRow++;
+            $('#tab_logic tbody').append($row);
+            $row.find('select').select2({ width: '100%' });
+            calc();
         }
 
         function calc() {
-            let grand = 0;
-            $('#tab_logic tbody tr').each(function() {
-                let qty = parseFloat($(this).find('.quantity').val()) || 0;
-                let price = parseFloat($(this).find('.price').val()) || 0;
-                let total = qty * price;
+            var grand = 0, quantity = 0;
+            var $rows = $('#tab_logic tbody tr');
+            $rows.each(function(index) {
+                var qty = parseFloat($(this).find('.quantity').val()) || 0;
+                var total = qty * (parseFloat($(this).find('.price').val()) || 0);
+                $(this).find('.row-number').text(index + 1);
                 $(this).find('.total').val(total.toFixed(2));
+                quantity += qty;
                 grand += total;
             });
+            $('#of_total_qty').text(quantity.toLocaleString('en-IN'));
+            $('#of_grand_total').text(money(grand));
             $('#grandtotal').val(grand.toFixed(2));
         }
 
-        // Trigger initial calculation (edit mode)
-        $('.subcategory-select').trigger('change');
-        calc();
+        function setProducts($product, label, products) {
+            $product.empty().append(new Option(label, ''));
+            $.each(products || [], function(i, p) {
+                var option = new Option(p.product_name + (p.product_code ? ' (' + p.product_code + ')' : ''), p.id);
+                option.setAttribute('data-price', p.price || 0);
+                $product.append(option);
+            });
+            $product.trigger('change');
+        }
+
+        $('#tab_logic').on('input change', '.quantity', calc)
+            .on('change', '.product', function() {
+                $(this).closest('tr').find('.price').val(Number($(this).find('option:selected').attr('data-price') || 0).toFixed(2));
+                calc();
+            })
+            .on('change', '.subcategory-select', function() {
+                var select = this, segment = this.value;
+                var $product = $(this).closest('tr').find('.product');
+                if (!segment) { setProducts($product, 'Select segment first'); return; }
+                setProducts($product, 'Loading...');
+                $.get("{{ route('getProductsBySubcategory') }}", { subcategory_id: segment })
+                    .done(function(res) {
+                        if (select.value !== segment) return; // segment changed again meanwhile
+                        var products = res.products || [];
+                        setProducts($product, products.length ? 'Select product' : 'No products in this segment', products);
+                    })
+                    .fail(function() { setProducts($product, 'Could not load products'); });
+            })
+            .on('click', '.remove-rows', function() {
+                $(this).closest('tr').remove();
+                calc();
+            });
+
+        $('.add-rows').on('click', addRow);
+        addRow();
+
+        // The browser has already checked the required fields here; stop a second click from saving twice
+        $('#storeOrderData18').on('submit', function() {
+            $('#of_submit').prop('disabled', true).text('Saving...');
+        });
+        $(window).on('pageshow', function() {
+            $('#of_submit').prop('disabled', false).text('Submit Order');
+        });
     });
     </script>
 </x-app-layout>

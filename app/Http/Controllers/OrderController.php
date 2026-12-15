@@ -85,61 +85,56 @@
         public function create()
         {
             abort_if(Gate::denies('order_create'), Response::HTTP_FORBIDDEN, '403 Forbidden');
-            view()->share('orderTab', Order::distributorTab());
-            $products = Product::with('productdetails')
-                ->where('active', 'Y')
-                ->select(
-                    'id',
-                    'product_name',
-                    'product_image',
-                    'display_name',
-                    'product_code'
-                )
-                ->orderBy('product_name', 'asc')
-                ->get();
+            $orderTab = Order::distributorTab();
+            view()->share('orderTab', $orderTab);
+
+            // Distributor login: Primary Orders are placed by itself, Secondary Orders by its customers
+            $distributor = authDistributor();
+            $customer_types = match ($orderTab) {
+                'primary' => ['DISTRIBUTOR'],
+                'secondary' => ['RETAILER', 'WORKSHOP', 'MECHANIC', 'GARAGE'],
+                default => ['RETAILER', 'WORKSHOP', 'MECHANIC', 'GARAGE', 'DISTRIBUTOR'],
+            };
+            $ownDistributor = $distributor ? [
+                'id' => $distributor->id,
+                'text' => trim(($distributor->trade_name ?: $distributor->legal_name)
+                    . ($distributor->distributor_code ? ' - ' . $distributor->distributor_code : '')),
+                'addresses' => $distributor->addressList(),
+            ] : null;
+
+            $users = $this->orderEmployees();
+            $subcategories = Subcategory::where('active', 'Y')
+                ->orderBy('subcategory_name')
+                ->get(['id', 'subcategory_name']);
+
+            return view('orders.create', compact('users', 'subcategories', 'customer_types', 'ownDistributor'))
+                ->with('orders', $this->orders);
+        }
+
+        /**
+         * Employees an order can be booked for. Distributor login: those assigned to it, plus the one
+         * already on the order being edited. Others: their team.
+         */
+        private function orderEmployees(?Order $order = null)
+        {
+            if (isDistributorUser()) {
+                $employees = authDistributor()?->assignedEmployees() ?? collect();
+                if ($order?->executive_id && !$employees->contains('id', $order->executive_id)) {
+                    $employees = $employees->concat(User::whereKey($order->executive_id)->get(['id', 'name']));
+                }
+
+                return $employees;
+            }
 
             $userids = getUsersReportingToAuth();
-            $sellers = array();
-            $masterDistributors = MasterDistributor::select('id','legal_name')
-                ->when(isDistributorUser(), fn ($q) => $q->where('id', Auth::user()->customerid))
-                ->get();
 
-            $secondaryCustomers = SecondaryCustomer::select('id','shop_name','owner_name')
-                ->when(isDistributorUser(), fn ($q) => $q->visibleToAuth())
-                ->get();
-
-            // $buyers = Customers::whereIn('customertype', ['1', '3', '4', '5', '6'])
-            //     ->where(function ($query) use ($userids) {
-            //         if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
-            //             $query->whereIn('executive_id', $userids);
-            //         }
-            //     })
-            //     ->where('active', '=', 'Y')
-            //     ->whereNotNull('sap_code')
-            //     ->select('id', 'name', 'mobile', 'sap_code')
-            //     ->get();
-
-            $users = User::where(function ($query) use ($userids) {
+            return User::where(function ($query) use ($userids) {
                 if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
                     $query->whereIn('id', $userids);
                 }
             })->whereNull('customerid')->whereHas('roles', function ($query) {
                 $query->whereNot('id', ['29']);
             })->select('id', 'name')->orderBy('id', 'desc')->get();
-            $subcategories = Subcategory::where('active', 'Y')
-                ->orderBy('subcategory_name')
-                ->get(['id', 'subcategory_name']);
-
-            $category = Category::where('active', 'Y')->get();
-            // dd($products,$masterDistributors,$secondaryCustomers,$users,$category,$subcategories);
-            return view('orders.create', compact(
-                'products',
-                'masterDistributors',
-                'secondaryCustomers',
-                'users',
-                'category',
-                'subcategories'
-            ))->with('orders', $this->orders);        
         }
 
         /**
@@ -429,7 +424,6 @@
             
             $id = decrypt($id);
             $this->denyForeignOrder($id);
-            $userids = getUsersReportingToAuth();
             $orders = $this->orders->with([
                 'buyers.city',
                 'buyers.state',
@@ -478,13 +472,7 @@
             //     ->select('id', 'name', 'mobile')
             //     ->get();
 
-            $users = User::where(function ($query) use ($userids) {
-                if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
-                    $query->whereIn('id', $userids);
-                }
-            })->whereNull('customerid')->whereHas('roles', function ($query) {
-                $query->whereNot('id', ['29']);
-            })->select('id', 'name')->orderBy('id', 'desc')->get();
+            $users = $this->orderEmployees($orders);
 
             $category = Category::where('active', 'Y')->get();
             // dd($orders,$products,$cities,$states);

@@ -226,6 +226,57 @@ public function getSalesExecutiveIdsAttribute()
         ? $this->sales_executive_id 
         : json_decode($this->sales_executive_id, true) ?? [];
 }
+/** Active employees this distributor is assigned to ("Assigned to" on its profile). */
+public function assignedEmployees()
+{
+    $ids = array_filter((array) $this->sales_executive_ids);
+
+    return User::whereIn('id', $ids)
+        ->where('active', 'Y')
+        ->whereNull('customerid')
+        ->orderBy('name')
+        ->get(['id', 'name']);
+}
+
+/** Every saved address as [label, text]: billing first, then each shipping address. */
+public function addressList(): array
+{
+    $billingLine = trim((string) $this->billing_address);
+    $billing = collect([
+        $billingLine,
+        $this->billing_city_export_name,
+        $this->billing_district_export_name,
+        $this->billing_state_export_name,
+        $this->billing_country_export_name,
+        $this->billing_pincode_export_name,
+    ])->map(fn ($part) => trim((string) $part))->filter()->implode(', ');
+
+    // A list of addresses, one plain string (same as billing), or old text that is not JSON
+    $shipping = $this->shipping_address ?? $this->getRawOriginal('shipping_address');
+    $shipping = collect(is_array($shipping) ? $shipping : [$shipping])
+        ->filter(fn ($address) => is_string($address))
+        ->map(fn ($address) => trim($address))
+        ->reject(fn ($address) => $address === '' || $address === 'null')
+        ->unique()
+        ->values();
+
+    $sameAsBilling = $billingLine !== '' && $shipping->contains($billingLine);
+    $shipping = $shipping->reject(fn ($address) => $address === $billingLine)->values();
+
+    $list = $billing === '' ? [] : [[
+        'label' => $sameAsBilling ? 'Billing & shipping address' : 'Billing address',
+        'text' => $billing,
+    ]];
+    foreach ($shipping as $index => $address) {
+        $list[] = [
+            'label' => 'Shipping address' . ($shipping->count() > 1 ? ' ' . ($index + 1) : ''),
+            'text' => $address,
+        ];
+    }
+
+    return $list;
+}
+
 public function orders()
 {
     return $this->hasMany(\App\Models\Order::class, 'seller_id');

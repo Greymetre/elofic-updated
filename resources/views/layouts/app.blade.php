@@ -3060,7 +3060,8 @@
     <script>
         $(function() {
             //Initialize Select2 Elements
-            $('.select2').select2()
+            // not the boxes select2 itself built for a page that already set up its own dropdowns
+            $('.select2').not('.select2-container').select2()
 
             $('#toggle-one').bootstrapToggle();
             $('.datetimepicker').datetimepicker({
