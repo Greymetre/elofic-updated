@@ -102,12 +102,15 @@
                 'addresses' => $distributor->addressList(),
             ] : null;
 
+            // A distributor orders full boxes from the company; every other order is entered in pieces
+            $orderInBoxes = $orderTab === 'primary';
+
             $users = $this->orderEmployees();
             $subcategories = Subcategory::where('active', 'Y')
                 ->orderBy('subcategory_name')
                 ->get(['id', 'subcategory_name']);
 
-            return view('orders.create', compact('users', 'subcategories', 'customer_types', 'ownDistributor'))
+            return view('orders.create', compact('users', 'subcategories', 'customer_types', 'ownDistributor', 'orderInBoxes'))
                 ->with('orders', $this->orders);
         }
 
@@ -223,6 +226,11 @@
                 // dd($response);
                 if ($response['status'] == 'success') {
                     $orderdetail = collect([]);
+                    // Distributor login: primary order lines are in boxes, keep the pack size they were ordered with
+                    $orderInBoxes = isDistributorUser() && $customerType === 'DISTRIBUTOR';
+                    $packProducts = $orderInBoxes
+                        ? Product::whereIn('id', collect($request['orderdetail'])->pluck('product_id'))->get()->keyBy('id')
+                        : collect();
                     foreach ($request['orderdetail'] as $key => $rows) {
                         $tax = $rows['tax_amount'] ?? 0;
                         $single_product_amount = $rows['line_total'] + $tax;
@@ -260,7 +268,7 @@
                             'agri_standard_dis' => isset($rows['agri_standard_dis']) ? $rows['agri_standard_dis'] : 0.00,
                             'agri_standard_dis_amounts' => isset($rows['agri_standard_dis_amounts']) ? $rows['agri_standard_dis_amounts'] : 0.00,
                             'created_at' => getcurentDateTime(),
-                        ]);
+                        ] + ($orderInBoxes ? ['pack_size' => $packProducts->get($rows['product_id'])?->packSize() ?: null] : []));
                     }
 
                     OrderDetails::insert($orderdetail->toArray());
@@ -633,7 +641,7 @@
 
                     if (!empty($rows['id'])) {
                         
-                        OrderDetails::where('id', $rows['id'])->update($data);
+                        OrderDetails::find($rows['id'])?->update($data);
                         $incomingIds[] = $rows['id'];
                     } else {
                      

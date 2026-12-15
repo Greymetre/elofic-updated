@@ -96,13 +96,19 @@
                         <section class="of-section">
                             <h5 class="of-heading">Products</h5>
                             <div class="table-responsive">
-                                <table class="table of-items" id="tab_logic">
+                                <table class="table of-items {{ $orderInBoxes ? 'of-boxes' : '' }}" id="tab_logic">
                                     <thead>
                                         <tr>
                                             <th>#</th>
                                             <th>Segment</th>
                                             <th>Product</th>
+                                            @if($orderInBoxes)
+                                            <th>Box</th>
+                                            <th class="of-num">Pcs / box</th>
+                                            <th class="of-num">Quantity</th>
+                                            @else
                                             <th>Quantity</th>
+                                            @endif
                                             <th class="of-num">MRP</th>
                                             <th class="of-num">Amount</th>
                                             <th></th>
@@ -121,6 +127,9 @@
                                     placeholder="Optional">{{ old('order_remark') }}</textarea>
                             </div>
                             <div class="of-total">
+                                @if($orderInBoxes)
+                                <div><span>Total boxes</span><span id="of_total_box">0</span></div>
+                                @endif
                                 <div><span>Total quantity</span><span id="of_total_qty">0</span></div>
                                 <div class="of-grand"><span>{{ trans('panel.order.grand_total') }}</span><span id="of_grand_total">₹0.00</span></div>
                                 <input type="hidden" id="grandtotal" name="grand_total" value="0.00">
@@ -153,7 +162,16 @@
                     <option value="">Select segment first</option>
                 </select>
             </td>
+            @if($orderInBoxes)
+            <td>
+                <input type="number" class="form-control box" min="1" step="1" aria-label="Box" required>
+                <small class="of-pieces" hidden>Enter pieces</small>
+            </td>
+            <td class="of-num pack">—</td>
+            <td><input type="number" data-field="quantity" class="form-control quantity" readonly tabindex="-1"></td>
+            @else
             <td><input type="number" data-field="quantity" class="form-control quantity" min="1" step="1" required></td>
+            @endif
             <td><input type="number" data-field="mrp" class="form-control price" readonly tabindex="-1"></td>
             <td><input type="number" data-field="line_total" class="form-control total" readonly tabindex="-1"></td>
             <td class="text-center">
@@ -166,6 +184,7 @@
     <script>
     $(function() {
         var ownDistributor = @json($ownDistributor); // set only for a Distributor login
+        var inBoxes = @json($orderInBoxes); // quantity (pieces) = boxes x pieces per box
         var customerUrl = "{{ route('getCustomerDataSelect') }}";
 
         function money(value) {
@@ -256,9 +275,19 @@
         }
 
         function calc() {
-            var grand = 0, quantity = 0;
+            var grand = 0, quantity = 0, boxes = 0;
             var $rows = $('#tab_logic tbody tr');
             $rows.each(function(index) {
+                if (inBoxes) {
+                    var $product = $(this).find('.product');
+                    var pack = parseInt($product.find('option:selected').attr('data-pack'), 10) || 0;
+                    var count = parseFloat($(this).find('.box').val()) || 0;
+                    var noPack = $product.val() !== '' && !pack; // no pack size in SAP: the count is taken as pieces
+                    $(this).find('.pack').text(pack || '—');
+                    $(this).find('.of-pieces').prop('hidden', !noPack);
+                    $(this).find('.quantity').val(count && $product.val() ? count * (pack || 1) : '');
+                    if (pack) boxes += count;
+                }
                 var qty = parseFloat($(this).find('.quantity').val()) || 0;
                 var total = qty * (parseFloat($(this).find('.price').val()) || 0);
                 $(this).find('.row-number').text(index + 1);
@@ -266,6 +295,7 @@
                 quantity += qty;
                 grand += total;
             });
+            $('#of_total_box').text(boxes.toLocaleString('en-IN'));
             $('#of_total_qty').text(quantity.toLocaleString('en-IN'));
             $('#of_grand_total').text(money(grand));
             $('#grandtotal').val(grand.toFixed(2));
@@ -276,12 +306,13 @@
             $.each(products || [], function(i, p) {
                 var option = new Option(p.product_name + (p.product_code ? ' (' + p.product_code + ')' : ''), p.id);
                 option.setAttribute('data-price', p.price || 0);
+                option.setAttribute('data-pack', p.pack_size || 0);
                 $product.append(option);
             });
             $product.trigger('change');
         }
 
-        $('#tab_logic').on('input change', '.quantity', calc)
+        $('#tab_logic').on('input change', '.box, .quantity', calc)
             .on('change', '.product', function() {
                 $(this).closest('tr').find('.price').val(Number($(this).find('option:selected').attr('data-price') || 0).toFixed(2));
                 calc();

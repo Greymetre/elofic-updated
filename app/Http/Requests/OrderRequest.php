@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\SecondaryCustomer;
 use Illuminate\Foundation\Http\FormRequest;
 use Symfony\Component\HttpFoundation\Response;
@@ -71,6 +72,22 @@ class OrderRequest extends FormRequest
             $employees = authDistributor()?->assignedEmployees() ?? collect();
             if (!$kept('executive_id') && !$employees->contains('id', (int) $this->input('executive_id'))) {
                 $validator->errors()->add('executive_id', 'Select an employee assigned to you.');
+            }
+
+            // A new primary order is entered in boxes, so its quantity (pieces) must be full boxes
+            if ($primary && $this->isMethod('POST')) {
+                $rows = collect($this->input('orderdetail'));
+                $products = Product::whereIn('id', $rows->pluck('product_id')->filter())->get()->keyBy('id');
+                foreach ($rows as $key => $row) {
+                    $product = $products->get($row['product_id'] ?? null);
+                    $quantity = (float) ($row['quantity'] ?? 0);
+                    $pack = $product?->packSize() ?: 1;
+                    if ($quantity <= 0 || fmod($quantity, $pack) != 0) {
+                        $validator->errors()->add("orderdetail.$key.quantity", $product
+                            ? "{$product->product_name}: quantity must be in full boxes of {$pack}."
+                            : 'Select a product and the number of boxes in every row.');
+                    }
+                }
             }
         });
     }

@@ -74,6 +74,12 @@ class Product extends Model
         });
     }
 
+    /** Pieces in one box (SAP zwmpack, stored in hsn_sac_no); 0 when it is not set. */
+    public function packSize(): int
+    {
+        return max(0, (int) trim((string) $this->hsn_sac_no));
+    }
+
     public function categories()
     {
         return $this->belongsTo('App\Models\Category', 'category_id', 'id')->select('id','category_name','category_image');

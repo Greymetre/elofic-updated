@@ -1495,6 +1495,33 @@ html body .main-panel .of-items th:nth-child(5) { width: 13%; }
 html body .main-panel .of-items th:nth-child(6) { width: 14%; }
 html body .main-panel .of-items th:nth-child(7) { width: 52px !important; }
 
+/* primary order of a distributor: box, pieces per box and quantity */
+html body .main-panel .table.of-items.of-boxes { min-width: 1000px; }
+html body .main-panel .of-items.of-boxes th:nth-child(2) { width: 14%; }
+html body .main-panel .of-items.of-boxes th:nth-child(4) { width: 8%; }
+html body .main-panel .of-items.of-boxes th:nth-child(5) { width: 8%; }
+html body .main-panel .of-items.of-boxes th:nth-child(6) { width: 8%; }
+html body .main-panel .of-items.of-boxes th:nth-child(7) { width: 10% !important; }
+html body .main-panel .of-items.of-boxes th:nth-child(8) { width: 11%; }
+html body .main-panel .of-items.of-boxes th:nth-child(9) { width: 52px !important; }
+
+html body .main-panel .of-items td.pack,
+html body .main-panel .of-boxes .quantity {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+}
+
+html body .main-panel .of-pieces {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    color: #b45309;
+}
+
+html body .main-panel .of-pieces[hidden] {
+    display: none;
+}
+
 /* an order needs at least one product */
 html body .main-panel .of-items tbody tr:only-child .remove-rows {
     visibility: hidden;

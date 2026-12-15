@@ -753,7 +753,8 @@ public function create()
         'display_name',
         'product_code',
         'subcategory_id',
-        'hsn_sac'
+        'hsn_sac',
+        'hsn_sac_no'
     )
     ->get()
     ->map(function ($product) {
@@ -768,6 +769,7 @@ public function create()
             'product_code' => $product->product_code,
             'subcategory_id' => $product->subcategory_id,
             'hsn_sac' => $product->hsn_sac,
+            'pack_size' => $product->packSize(),
 
             'price' => $detail->price ?? 0,
             'mrp' => $detail->mrp ?? 0,

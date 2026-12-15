@@ -94,6 +94,8 @@
               </div>
               <!-- /.row -->
 
+              {{-- Box columns only for an order placed in boxes (distributor's primary order) --}}
+              @php($inBoxes = $orderdetails->contains(fn ($row) => $row->pack_size > 0))
               <!-- Table row -->
               <div class="row">
                 <div class="col-12 table-responsive">
@@ -101,6 +103,10 @@
                     <thead>
                       <tr>
                         <th>{!! trans('panel.global.products') !!}</th>
+                        @if($inBoxes)
+                        <th>Box</th>
+                        <th>Pcs / box</th>
+                        @endif
                         <th>{!! trans('panel.global.quantity') !!}</th>
                         <!-- <th>{!! trans('panel.global.product_detail') !!}</th> -->
                         <th>{!! trans('panel.global.list_price') !!}</th>
@@ -122,6 +128,10 @@
                           </span>
                         </td>
 
+                        @if($inBoxes)
+                        <td>{{ $rows->boxes() ?? '—' }}</td>
+                        <td>{{ $rows->pack_size ?: '—' }}</td>
+                        @endif
                         <td>{!! $rows['quantity'] !!}</td>
                         <!--  <td>
                               GST Percent : <span class="gst_percent">{!! isset($rows['productdetails']['gst']) ? $rows['productdetails']['gst'] : '' !!}</span> <br>
@@ -324,6 +334,13 @@
                           <td>-</td>
                           <td>{!! $orders['total_gst'] !!}</td>
                         </tr> -->
+                        @if($inBoxes)
+                        <tr>
+                          <th>Total boxes:</th>
+                          <td>-</td>
+                          <td>{{ $orderdetails->sum(fn ($row) => $row->boxes() ?? 0) }}</td>
+                        </tr>
+                        @endif
                         <tr>
                           <th>Total:</th>
                           <td>-</td>
