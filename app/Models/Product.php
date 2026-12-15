@@ -58,6 +58,22 @@ class Product extends Model
                 ->orWhereNull('products.launch_date');
         });
     }
+
+    /**
+     * Products of a category. The SAP sync sets only the segment, so products without
+     * a category of their own are placed by the category of their segment.
+     */
+    public function scopeInCategory($query, $categoryId)
+    {
+        return $query->where(function ($q) use ($categoryId) {
+            $q->where('products.category_id', $categoryId)
+                ->orWhere(function ($q) use ($categoryId) {
+                    $q->whereNull('products.category_id')
+                        ->whereIn('products.subcategory_id', Subcategory::where('category_id', $categoryId)->select('id'));
+                });
+        });
+    }
+
     public function categories()
     {
         return $this->belongsTo('App\Models\Category', 'category_id', 'id')->select('id','category_name','category_image');

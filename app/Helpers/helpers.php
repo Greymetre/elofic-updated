@@ -105,6 +105,20 @@ if (! function_exists('fileupload')) {
         return url('/public/uploads/' . $path . '/' . $filename);
     }
 }
+if (! function_exists('uploadedImageUrl')) {
+    /**
+     * URL of an image saved by fileupload(), or '' when there is none.
+     * New uploads are stored as a full URL, older rows as a path inside public/uploads.
+     */
+    function uploadedImageUrl($image): string
+    {
+        $image = trim((string) $image);
+        if ($image === '' || preg_match('#^https?://#i', $image)) {
+            return $image;
+        }
+        return is_file(public_path('uploads/' . $image)) ? url('public/uploads/' . $image) : '';
+    }
+}
 if (! function_exists('base64tofile')) {
     function base64tofile($image = '', $path = '', $filename = '')
     {

@@ -54,8 +54,18 @@ class ProductController extends Controller
             $syncStatus = $this->productSyncStatusForView();
             return view('products.index', compact('categories', 'subCategories', 'syncStatus'));
         }else{
-            return view('products.dealer_product', compact('categories', 'subCategories'));
+            return $this->dealerCategoryView($categories, $subCategories);
         }
+    }
+
+    /** Category cards shown to customer logins; counts match what category.products lists. */
+    private function dealerCategoryView($categories, $subCategories)
+    {
+        $productCounts = $categories->mapWithKeys(fn ($category) => [
+            $category->id => Product::inCategory($category->id)->where('active', 'Y')->count(),
+        ]);
+
+        return view('products.dealer_product', compact('categories', 'subCategories', 'productCounts'));
     }
 
     /** CRM "Sync Now" button: runs sync:products right away and returns the new last-sync info. */
@@ -678,16 +688,59 @@ public function create()
     public function dealer_product(Request $request)
     {
         $categories = Category::where('active', 'Y')->get();
-        
-        return view('products.dealer_product', compact('categories'));
+        $subCategories = Subcategory::where('active', 'Y')->get();
+
+        return $this->dealerCategoryView($categories, $subCategories);
     }
 
-    public function dealer_product_list($category_id)
+    /** Read-only product list for customer logins: the page, and its DataTables rows when called by ajax. */
+    public function dealer_product_list(Request $request, $category_id)
     {
-        $products = Product::with('productpriceinfo')->where('category_id', $category_id)->get();
-        $categories = Category::where('active', 'Y')->get();
+        $category = Category::where('active', 'Y')->findOrFail($category_id);
+        $products = Product::inCategory($category->id)->where('products.active', 'Y');
 
-        return view('products.dealer_product_list', compact('products', 'category_id', 'categories'));
+        if (!$request->ajax()) {
+            $segments = Subcategory::where('active', 'Y')
+                ->where('subcategory_name', '!=', 'All')
+                ->whereIn('id', (clone $products)->select('subcategory_id'))
+                ->orderBy('subcategory_name')
+                ->get(['id', 'subcategory_name']);
+
+            return view('products.dealer_product_list', compact('category', 'segments'));
+        }
+
+        $products->with('subcategories', 'productpriceinfo:id,product_id,mrp')
+            ->select('products.id', 'product_code', 'product_name', 'product_image', 'subcategory_id', 'hsn_sac_no', 'launch_date', 'npd_excluded');
+        if ($request->filled('subcategory_id')) {
+            $products->where('subcategory_id', $request->subcategory_id);
+        }
+
+        $canView = Auth::user()->can('product_show');
+
+        return Datatables::of($products)
+            ->addIndexColumn()
+            ->addColumn('image', function ($row) {
+                $image = uploadedImageUrl($row->product_image);
+                return '<span class="pc-thumb"><i class="material-icons" aria-hidden="true">inventory_2</i>'
+                    . ($image !== '' ? '<img src="' . e($image) . '" alt="" loading="lazy" class="imageDisplayModel" onerror="this.remove()">' : '')
+                    . '</span>';
+            })
+            ->editColumn('product_name', fn ($row) => e($row->product_name)
+                . ($row->is_npd ? ' <span class="pc-new" title="Launched in the last ' . Product::NPD_MONTHS . ' months">New</span>' : ''))
+            ->addColumn('segment', fn ($row) => $row->subcategories->subcategory_name ?? '')
+            // hsn_sac_no holds the pack size (SAP zwmpack / "Pack Size" in the import)
+            ->addColumn('pack_size', fn ($row) => trim((string) $row->hsn_sac_no) ?: '—')
+            ->addColumn('mrp', function ($row) {
+                $mrp = (float) ($row->productpriceinfo->mrp ?? 0);
+                return $mrp > 0 ? '₹ ' . number_format($mrp, 2) : '—';
+            })
+            ->addColumn('action', fn ($row) => $canView
+                ? '<a href="' . url('products/' . encrypt($row->id)) . '" class="btn btn-theme btn-just-icon btn-sm" title="View details"><i class="material-icons">visibility</i></a>'
+                : '')
+            ->rawColumns(['image', 'product_name', 'action'])
+            // send only what the list shows, not the whole product record
+            ->only(['DT_RowIndex', 'image', 'product_code', 'product_name', 'segment', 'pack_size', 'mrp', 'action'])
+            ->make(true);
     }
      public function getProductsBySubcategory(Request $request)
 {
