@@ -344,19 +344,21 @@
               <!-- this row will not appear when printing -->
               <div class="row no-print">
                 <div class="col-12">
-                  @if($orders->dispatch_status !== 'Dispatched' && $orders['status_id'] != 4)
+                  {{-- Distributor login: a sale made by its retailer is view only --}}
+                  @php($canChange = !$orders->isViewOnlyForAuth())
+                  @if($canChange && $orders->dispatch_status !== 'Dispatched' && $orders['status_id'] != 4)
                   <a href="{!! url('order-dispatched/'.encrypt($orders->id)) !!}" class="btn btn-success float-right">Fully Dispatched</a>
                   @endif
 
-                  @if($orders->dispatch_status !== 'Dispatched' && $orders['status_id'] != 4)
+                  @if($canChange && $orders->dispatch_status !== 'Dispatched' && $orders['status_id'] != 4)
                   <a href="{!! url('order-partially-dispatched/'.encrypt($orders->id)) !!}" class="btn btn-theme float-right">Partially Dispatched</a>
                   @endif
 
-                  @if($orders->dispatch_status !== 'Dispatched' && $orders['status_id'] != 4)
+                  @if($canChange && $orders->dispatch_status !== 'Dispatched' && $orders['status_id'] != 4)
                   <button type="button" data-orderid="{!! encrypt($orders->id) !!}" id="cancleButton" class="btn btn-danger float-right">Cancel</button>
                   @endif
                   @if($orders->dispatched_quantity > 0)
-                  @if(auth()->user()->can('pending_orders'))
+                  @if($canChange && auth()->user()->can('pending_orders'))
                   <button type="button" data-orderid="{!! encrypt($orders->id) !!}" id="penddingButton" class="btn btn-warning float-right">Pending</button>
                   @endif
                   @endif

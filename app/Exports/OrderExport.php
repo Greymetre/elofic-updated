@@ -29,6 +29,7 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
         $this->user_id = $request->input('user_id');
         $this->dividion_id = $request->input('dividion_id');
         $this->customer_type_id = $request->input('customer_type_id');
+        $this->order_tab = Order::distributorTab();
         $this->per_page = in_array((int) $request->input('per_page'), [1000, 5000, 10000, 20000], true) ? (int) $request->input('per_page') : 0;
         $this->part = max(1, (int) $request->input('part', 1));
 
@@ -77,7 +78,7 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
         if ($this->pending_status != '' && $this->pending_status != NULL) {
             $query = OrderDetails::with('orders', 'orders.createdbyname', 'orders.buyers')->whereHas('orders', function ($query) {
                 if (isDistributorUser()) {
-                    $query->ofDistributor((int) Auth::user()->customerid);
+                    $query->viewableByDistributor((int) Auth::user()->customerid);
                 } elseif (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
                     $query->whereIn('created_by', $this->userids);
                 }
@@ -113,7 +114,7 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
         } else {
             $query =  OrderDetails::with('orders', 'orders.createdbyname')->whereHas('orders', function ($query) {
                 if (isDistributorUser()) {
-                    $query->ofDistributor((int) Auth::user()->customerid);
+                    $query->viewableByDistributor((int) Auth::user()->customerid);
                 } elseif (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin')) {
                     $query->whereIn('created_by', $this->userids);
                 }
@@ -564,6 +565,15 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
         $customerType = strtoupper(trim((string) $this->customer_type_id));
         $distributorOrderTypes = ['MASTER_DISTRIBUTER', 'MASTER_DISTRIBUTOR'];
 
+        // Distributor login: the file holds the same list (primary / secondary) as the page
+        if ($this->order_tab === 'primary') {
+            $query->primary();
+            return;
+        }
+        if ($this->order_tab === 'secondary') {
+            $query->secondary();
+        }
+
         if ($customerType === 'DISTRIBUTOR') {
             $query->whereIn('order_type', $distributorOrderTypes);
             return;
@@ -585,6 +595,6 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
 
     private function isDistributorExport(): bool
     {
-        return strtoupper((string) $this->customer_type_id) === 'DISTRIBUTOR';
+        return $this->order_tab === 'primary' || strtoupper((string) $this->customer_type_id) === 'DISTRIBUTOR';
     }
 }

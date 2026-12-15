@@ -45,7 +45,8 @@ class OrderDataTable extends DataTable
             ->addColumn('action', function ($query) {
                 $btn = '';
                 $activebtn = '';
-                if (auth()->user()->can(['order_edit'])) {
+                $canChange = !$query->isViewOnlyForAuth();
+                if ($canChange && auth()->user()->can(['order_edit'])) {
                     $btn = $btn . '<a href="' . url("orders/" . encrypt($query->id) . '/edit') . '" class="btn btn-info btn-just-icon btn-sm" title="' . trans('panel.global.show') . ' ' . trans('panel.order.title_singular') . '">
                                     <i class="material-icons">edit</i>
                                 </a>';
@@ -55,12 +56,12 @@ class OrderDataTable extends DataTable
                                     <i class="material-icons">visibility</i>
                                 </a>';
                 }
-                if (auth()->user()->can(['order_delete'])) {
+                if ($canChange && auth()->user()->can(['order_delete'])) {
                     $btn = $btn . ' <a href="" class="btn btn-danger btn-just-icon btn-sm delete" value="' . $query->id . '" title="' . trans('panel.global.delete') . ' ' . trans('panel.order.title_singular') . '">
                                 <i class="material-icons">clear</i>
                               </a>';
                 }
-                if (auth()->user()->can(['order_active'])) {
+                if ($canChange && auth()->user()->can(['order_active'])) {
                     $active = ($query->active == 'Y') ? 'checked="" value="' . $query->active . '"' : 'value="' . $query->active . '"';
                     $activebtn = '<div class="togglebutton">
                                 <label>
@@ -101,7 +102,8 @@ class OrderDataTable extends DataTable
         $query = $model->with('sellers', 'buyers', 'statusname', 'createdbyname', 'executive.branch', 'orderdetails');
 
         if (auth()->user()->hasRole('Distributor')) {
-            $query->ofDistributor((int) auth()->user()->customerid);
+            $query->viewableByDistributor((int) auth()->user()->customerid);
+            Order::distributorTab() === 'secondary' ? $query->secondary() : $query->primary();
         } else {
 
             if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Sub billing')  && !Auth::user()->hasRole('Customer Dealer')) {

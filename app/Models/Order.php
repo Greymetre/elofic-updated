@@ -26,10 +26,65 @@ class Order extends Model
         });
     }
 
+    /**
+     * Orders a distributor may look at: its own (ofDistributor) plus the sales its retailers make
+     * to mechanics / garages / workshops. The retailer sales are view only, so anything that
+     * changes or dispatches an order keeps using ofDistributor.
+     */
+    public function scopeViewableByDistributor(Builder $query, int $distributorId): Builder
+    {
+        return $query->where(fn ($q) => $q
+            ->where(fn ($own) => $own->ofDistributor($distributorId))
+            ->orWhere(fn ($retailer) => $retailer
+                ->where('orders.seller_type', 'RETAILER')
+                ->whereIn('orders.seller_id', SecondaryCustomer::where('distributor_name', $distributorId)->select('id'))));
+    }
+
+    /** Distributor login looking at a sale made by one of its retailers: no edit / dispatch. */
+    public function isViewOnlyForAuth(): bool
+    {
+        return isDistributorUser() && ! $this->isPrimary() && strtoupper((string) $this->seller_type) === 'RETAILER';
+    }
+
     /** Distributor login: only its own orders. Others: unchanged. */
     public function scopeVisibleToDistributor(Builder $query): Builder
     {
         return isDistributorUser() ? $query->ofDistributor((int) auth()->user()->customerid) : $query;
+    }
+
+    /** Order a distributor placed on the company. Every other order is a secondary order. */
+    public function scopePrimary(Builder $query): Builder
+    {
+        return $query->where(fn ($q) => $q
+            ->whereRaw("UPPER(COALESCE(orders.customer_type, '')) IN ('DISTRIBUTOR', 'DISTRIBUTER')")
+            ->orWhereIn('orders.order_type', ['MASTER_DISTRIBUTER', 'MASTER_DISTRIBUTOR']));
+    }
+
+    /** Orders of secondary customers (retailer, workshop, mechanic, garage). */
+    public function scopeSecondary(Builder $query): Builder
+    {
+        return $query
+            ->whereRaw("UPPER(COALESCE(orders.customer_type, '')) NOT IN ('DISTRIBUTOR', 'DISTRIBUTER')")
+            ->whereRaw("COALESCE(orders.order_type, '') NOT IN ('MASTER_DISTRIBUTER', 'MASTER_DISTRIBUTOR')");
+    }
+
+    public function isPrimary(): bool
+    {
+        return in_array(strtoupper((string) $this->customer_type), ['DISTRIBUTOR', 'DISTRIBUTER'], true)
+            || in_array($this->order_type, ['MASTER_DISTRIBUTER', 'MASTER_DISTRIBUTOR'], true);
+    }
+
+    /**
+     * Distributor login: which of its two order lists (Primary / Secondary Orders menu) the
+     * request is for. Null for every other login, whose order list is not split.
+     */
+    public static function distributorTab(): ?string
+    {
+        if (! isDistributorUser()) {
+            return null;
+        }
+
+        return request()->input('order_for') === 'secondary' ? 'secondary' : 'primary';
     }
 
     public function belongsToAuthDistributor(): bool

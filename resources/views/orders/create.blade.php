@@ -78,7 +78,7 @@
                         <span class="pull-right">
                             <div class="btn-group">
                                 @if(auth()->user()->can(['order_access']))
-                                <a href="{{ url('orders') }}" class="btn btn-just-icon btn-theme"
+                                <a href="{{ url('orders') . (($orderTab ?? null) ? '?order_for=' . $orderTab : '') }}" class="btn btn-just-icon btn-theme"
                                     title="{{ trans('panel.order.title') }} List">
                                     <i class="material-icons">next_plan</i>
                                 </a>
@@ -152,7 +152,7 @@
                                 </option>
                                 <option value="WORKSHOP" {{ old('type') == 'WORKSHOP'   ? 'selected' : '' }}>WORKSHOP
                                 </option>
-                                <option value="DISTRIBUTOR" {{ old('type') == 'DISTRIBUTOR'? 'selected' : '' }}>
+                                <option value="DISTRIBUTOR" {{ old('type', ($orderTab ?? null) === 'primary' ? 'DISTRIBUTOR' : '') == 'DISTRIBUTOR'? 'selected' : '' }}>
                                     DISTRIBUTOR</option>
                             </select>
                         </div>

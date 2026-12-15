@@ -50,22 +50,29 @@
         {
             abort_if(Gate::denies('order_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
             // Distributor login: filter dropdowns only list parties from its own orders.
-            $scopedOrders = fn () => Order::visibleToDistributor();
+            $orderTab = Order::distributorTab();
+            view()->share('orderTab', $orderTab);
+            $scopedOrders = fn () => Order::query()
+                ->when(isDistributorUser(), fn ($q) => $q->viewableByDistributor((int) Auth::user()->customerid))
+                ->when($orderTab === 'primary', fn ($q) => $q->primary())
+                ->when($orderTab === 'secondary', fn ($q) => $q->secondary());
             $sellers_ids = $scopedOrders()->distinct()->pluck('seller_id');
             $createdByIds = $scopedOrders()->whereNotNull('created_by')->distinct()->pluck('created_by');
             $executiveIds = $scopedOrders()->whereNotNull('executive_id')->distinct()->pluck('executive_id');
             $user_ids = $createdByIds->merge($executiveIds)->filter()->unique()->values();
-            $buyer_ids = $scopedOrders()->distinct()->pluck('buyer_id');
+            // Primary orders are bought by the distributor itself, so there is no retailer to pick
+            $buyer_ids = $orderTab === 'primary' ? [] : $scopedOrders()->distinct()->pluck('buyer_id');
             $divisions = Category::where('active', 'Y')->get();
-            $retailers = SecondaryCustomer::whereIn("id", $buyer_ids)
-                ->when(isDistributorUser(), fn ($q) => $q->visibleToAuth())
-                ->get();
+            $retailers = SecondaryCustomer::whereIn("id", $buyer_ids)->get();
             $distributors = MasterDistributor::when(
                     isDistributorUser(),
                     fn ($q) => $q->where('id', Auth::user()->customerid),
                     fn ($q) => $q->whereIn("id", $sellers_ids)
                 )->get();
-            $customer_types = ['RETAILER', 'WORKSHOP', 'MECHANIC', 'GARAGE', 'DISTRIBUTOR'];
+            $customer_types = ['RETAILER', 'WORKSHOP', 'MECHANIC', 'GARAGE'];
+            if ($orderTab === null) {
+                $customer_types[] = 'DISTRIBUTOR';
+            }
             $users = User::whereIn('id', $user_ids)->orderBy('name')->get();
             return $dataTable->render('orders.index', compact('divisions', 'retailers', 'distributors', 'customer_types' , 'users'));
         }
@@ -78,6 +85,7 @@
         public function create()
         {
             abort_if(Gate::denies('order_create'), Response::HTTP_FORBIDDEN, '403 Forbidden');
+            view()->share('orderTab', Order::distributorTab());
             $products = Product::with('productdetails')
                 ->where('active', 'Y')
                 ->select(
@@ -332,7 +340,7 @@
                         // }
                     }
 
-                    return Redirect::to('orders')->with('message_success', 'Order Store Successfully');
+                    return Redirect::to($this->orderListUrl($customerType === 'DISTRIBUTOR'))->with('message_success', 'Order Store Successfully');
                 }
                 return redirect()->back()->with('message_danger', 'Error in Purchases Store')->withInput();
             } catch (\Exception $e) {
@@ -357,13 +365,32 @@
             }
         }
 
+        /** Order list to return to: a Distributor login has separate primary / secondary lists. */
+        private function orderListUrl(bool $primary): string
+        {
+            return isDistributorUser() ? 'orders?order_for=' . ($primary ? 'primary' : 'secondary') : 'orders';
+        }
+
+        /** Keeps the matching Primary / Secondary Orders menu item lit while one order is open. */
+        private function shareOrderTab(?Order $order): void
+        {
+            if ($order && isDistributorUser()) {
+                view()->share('orderTab', $order->isPrimary() ? 'primary' : 'secondary');
+            }
+        }
+
         public function show($id, Request $request)
         {
             abort_if(Gate::denies('order_show'), Response::HTTP_FORBIDDEN, '403 Forbidden');
             $id = decrypt($id);
-            $this->denyForeignOrder($id);
+            abort_if(
+                isDistributorUser() && !Order::whereKey($id)->viewableByDistributor((int) Auth::user()->customerid)->exists(),
+                403,
+                '403 Forbidden'
+            );
             $orders = $this->orders->with('sellers', 'createdbyname', 'buyers')->find($id);
             $orders?->resolveCustomerRelations();
+            $this->shareOrderTab($orders);
             $orderdetails = OrderDetails::with('products')->where('order_id', '=', $id)->get();
             if ($orders->product_cat_id == '1') {
                 $totalLP = 0;
@@ -412,6 +439,7 @@
                 'orderdetails.products'
             ])->find($id);
             $orders?->resolveCustomerRelations();
+            $this->shareOrderTab($orders);
             $orders->type = in_array($orders->order_type, ['MASTER_DISTRIBUTER', 'MASTER_DISTRIBUTOR'], true)
                 ? 'DISTRIBUTOR'
                 : strtoupper($orders->customer_type ?: ($orders->buyers->type ?? 'RETAILER'));
@@ -701,7 +729,7 @@
                             strtoupper($orders->customer_type ?? 'ORDER')
                         );
                     }
-                return Redirect::to('orders')->with('message_success', 'Order update Successfully');
+                return Redirect::to($this->orderListUrl($orders->isPrimary()))->with('message_success', 'Order update Successfully');
             }
             return redirect()->back()->with('message_danger', 'Error in Purchases Store')->withInput();
         }

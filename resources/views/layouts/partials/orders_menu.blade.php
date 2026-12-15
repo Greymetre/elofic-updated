@@ -8,7 +8,17 @@
                 </a>
                 <div class="collapse" id="orderMenu" style="">
                     <ul class="navd">
-                        @if(auth()->user()->can('order_access'))
+                        @if(auth()->user()->can('order_access') && isDistributorUser())
+                        @foreach(['primary' => ['Primary Orders', 'local_shipping'], 'secondary' => ['Secondary Orders', 'shopping_bag']] as $tab => [$tabLabel, $tabIcon])
+                        <li class="nav-link-btn {{ request()->is('orders*') && ($orderTab ?? null) === $tab ? 'active' : '' }}">
+                            <a class="hoveradd2" href="{{ url('orders') . '?order_for=' . $tab }}">
+                                <i class="material-icons icon">{{ $tabIcon }}</i>
+                                <span>{{ $tabLabel }}</span>
+                                <div class="d-none mobile_hide"> {{ $tabLabel }}</div>
+                            </a>
+                        </li>
+                        @endforeach
+                        @elseif(auth()->user()->can('order_access'))
                         <li class="nav-link-btn {{ request()->is('orders*') ? 'active' : '' }}">
                             <a class="hoveradd2" href="{{ url('orders') }}">
                                 <i class="material-icons icon">shopping_bag</i>

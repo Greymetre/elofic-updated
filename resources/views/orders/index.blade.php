@@ -6,13 +6,16 @@
                     <div class="card-icon">
                         <i class="material-icons">perm_identity</i>
                     </div>
-                    <h4 class="card-title ">{!! trans('panel.order.title_singular') !!} {!! trans('panel.global.list')
+                    <h4 class="card-title ">{{ $orderTab ? ucfirst($orderTab) . ' ' : '' }}{!! trans('panel.order.title_singular') !!} {!! trans('panel.global.list')
                         !!}
                         <span class="">
                             <div class="btn-group header-frm-btn">
 
                                 @if(auth()->user()->can(['order_download']))
                                 <form method="GET" action="{{ URL::to('orders-download') }}" id="orderDownloadForm">
+                                    @if($orderTab)
+                                    <input type="hidden" name="order_for" value="{{ $orderTab }}">
+                                    @endif
                                     <div class="d-flex flex-wrap flex-row">
                                         @if(!isCustomerUser())
                                         <div class="p-2" style="width:190px;">
@@ -32,6 +35,7 @@
                                                 @endforeach
                                             </select>
                                         </div>
+                                        @if($orderTab !== 'primary')
                                         <div class="p-2" style="width:190px;">
                                             <select class="select2" name="retailers_id" id="retailers_id"
                                                 title="Select Retailers">
@@ -46,7 +50,7 @@
                                         <div class="p-2" style="width:190px;">
                                             <select class="select2" name="customer_type_id" id="customer_type_id"
                                                 title="Select Customer Type">
-                                                <option value="">All Customer Types (Except Distributor)</option>
+                                                <option value="">{{ $orderTab ? 'All Customer Types' : 'All Customer Types (Except Distributor)' }}</option>
                                                 @foreach($customer_types as $customer_type)
                                                 <option value="{{ $customer_type }}"
                                                     {{ old('customer_type_id') == $customer_type ? 'selected' : '' }}>
@@ -54,6 +58,7 @@
                                                 @endforeach
                                             </select>
                                         </div>
+                                        @endif
                                         @if(!isCustomerUser())
                                         <div class="p-2" style="width:190px;">
                                             <select class="select2" name="distributor_id" id="distributor_id"
@@ -140,7 +145,7 @@
                                             class="material-icons">text_snippet</i></a>
                                     @endif
                                     @if(auth()->user()->can(['order_create']))
-                                    <a href="{{ route('orders.create') }}" class="btn btn-just-icon btn-theme"
+                                    <a href="{{ route('orders.create', $orderTab ? ['order_for' => $orderTab] : []) }}" class="btn btn-just-icon btn-theme"
                                         title="{!!  trans('panel.global.add') !!} {!! trans('panel.order.title_singular') !!}"><i
                                             class="material-icons">add_circle</i></a>
                                     @endif
@@ -217,6 +222,9 @@
             ajax: {
                 url: "{{ route('orders.index') }}",
                 data: function(d) {
+                    @if($orderTab)
+                    d.order_for = @json($orderTab);
+                    @endif
                     d.retailers_id = $('#retailers_id').val();
                     d.distributor_id = $('#distributor_id').val();
                     d.customer_type_id = $('#customer_type_id').val();
@@ -226,6 +234,10 @@
                     d.user_id = $('#user_id').val();
                 }
             },
+            @if($orderTab === 'primary')
+            // Primary order: buyer, seller and customer type are always this distributor
+            columnDefs: [{ targets: [6, 7, 8], visible: false }],
+            @endif
             columns: [{
                     data: 'DT_RowIndex',
                     name: 'DT_RowIndex',
