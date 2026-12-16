@@ -133,6 +133,26 @@ class Complaint extends Model implements HasMedia
         });
     }
 
+    /** Filters shared by the complaint list, its counts and its Excel. Dates are complaint dates, either end optional. */
+    public function scopeListFilter($query, array $filters)
+    {
+        foreach (['part_number', 'batch_code'] as $column) {
+            if (filled($filters[$column] ?? null)) {
+                $query->where($column, 'like', '%' . $filters[$column] . '%');
+            }
+        }
+        if (filled($filters['distributor_id'] ?? null)) {
+            $query->where('distributor_id', $filters['distributor_id']);
+        }
+        foreach (['start_date' => '>=', 'end_date' => '<='] as $key => $operator) {
+            if ($time = strtotime((string) ($filters[$key] ?? ''))) {
+                $query->where('complaint_date', $operator, date('Y-m-d', $time));
+            }
+        }
+
+        return $query;
+    }
+
     public function distributor()
 {
     return $this->belongsTo(MasterDistributor::class, 'distributor_id', 'id');

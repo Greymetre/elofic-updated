@@ -27,15 +27,6 @@ class ComplaintExport implements FromCollection, WithHeadings, ShouldAutoSize, W
     public function __construct(Request $request)
     {
         $this->filters = $request->all();
-
-        // Handle date inputs separately
-        if (!empty($request->input('start_date'))) {
-            $this->filters['start_date'] = Carbon::parse($request->input('start_date'))->startOfDay();
-        }
-
-        if (!empty($request->input('end_date'))) {
-            $this->filters['end_date'] = Carbon::parse($request->input('end_date'))->endOfDay();
-        }
     }
 
    public function collection()
@@ -55,10 +46,8 @@ class ComplaintExport implements FromCollection, WithHeadings, ShouldAutoSize, W
             'warranty_details'
         ]);
 
-        // Apply date range filter
-        if (!empty($this->filters['start_date']) && !empty($this->filters['end_date'])) {
-            $query->whereBetween('created_at', [$this->filters['start_date'], $this->filters['end_date']]);
-        }
+        // Date range, part no, batch code and distributor
+        $query->listFilter($this->filters);
 
         if (isDistributorUser()) {
             $query->visibleToDistributor();
@@ -114,7 +103,7 @@ class ComplaintExport implements FromCollection, WithHeadings, ShouldAutoSize, W
 
                     case 'createdbyname_name':
                         $query->whereHas('createdbyname', function ($q) use ($value) {
-                            $q->where('name', $value);
+                            $q->where('name', 'like', "%$value%");
                         });
                         break;
 

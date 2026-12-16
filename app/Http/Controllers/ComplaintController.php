@@ -106,19 +106,7 @@ class ComplaintController extends Controller
            $query->where('assign_user' , Auth::user()->id);
         }
 
-        if (isset($request->complaint_date)) {
-            $date = explode(' - ' , $request->complaint_date);
-            if(isset($date)){
-                try{
-                    $complaintDate_start = Carbon::parse($date[0])->startOfDay()->format('Y-m-d H:i:s');
-                    $complaintDate_end = Carbon::parse($date[1])->endOfDay()->format('Y-m-d H:i:s');
-                    $query->whereBetween('complaint_date', [$complaintDate_start, $complaintDate_end]);
-                }catch(\Exception $e){
-                    
-                }
-            }
-
-        }
+        $query->listFilter($request->all());
         if (isset($request->complaint_number)) {
             $query->where('complaint_number', 'like', '%' . $request->complaint_number . '%');
         }
@@ -136,15 +124,6 @@ class ComplaintController extends Controller
         // if (isset($request->seller)) {
         //     $query->where('seller', 'like', '%' . $request->seller . '%');
         // }
-        if ($request->part_number) {
-            $query->where('part_number', 'like', '%' . $request->part_number . '%');
-        }
-         if ($request->batch_code) {
-            $query->where('batch_code', 'like', '%' . $request->batch_code . '%');
-        }
-        if (!empty($request->distributor_id)) {
-            $query->where('distributor_id', $request->distributor_id);
-        }
         if (isset($request->customer_name)) {
             $query->whereHas('customer', function($q) use ($request) {
                 $q->where('customer_name', 'like', '%' . $request->customer_name . '%');
@@ -307,7 +286,7 @@ class ComplaintController extends Controller
         }
         if (isset($request->createdbyname_name) && $request->createdbyname_name != '') {
             $query->whereHas('createdbyname', function($query) use ($request) {
-                $query->where('name', $request->createdbyname_name); // Filter pincode
+                $query->where('name', 'like', '%' . $request->createdbyname_name . '%');
             });
         }
         if (isset($request->created_at)) {
@@ -353,9 +332,13 @@ class ComplaintController extends Controller
         default => '',
     };
 
+    // Open, Work Done and Completed cannot be chosen here, but a complaint that has one must show it
+    $other = [0 => 'Open', 2 => 'Work Done', 3 => 'Completed'][(int) $row->complaint_status] ?? null;
+
     return '
-        <select class="form-control change-status '.$statusClass.'"
+        <select class="form-control change-status '.$statusClass.'" aria-label="Complaint status"
                 data-id="'.$row->id.'">
+            '.($other ? '<option value="'.(int) $row->complaint_status.'" selected disabled>'.$other.'</option>' : '').'
             <option value="1" '.($row->complaint_status == 1 ? 'selected' : '').'>Pending</option>
             <option value="4" '.($row->complaint_status == 4 ? 'selected' : '').'>Closed</option>
             <option value="5" '.($row->complaint_status == 5 ? 'selected' : '').'>Rejected</option>
@@ -366,7 +349,7 @@ class ComplaintController extends Controller
 ->addColumn('action', function ($row) {
     return '
         <a href="'.route('complaints.show', $row->id).'"
-           class="btn btn-primary btn-sm">
+           class="btn btn-info btn-just-icon btn-sm" title="View complaint" aria-label="View complaint">
             <i class="material-icons">visibility</i>
         </a>';
 })
@@ -374,7 +357,7 @@ class ComplaintController extends Controller
 
             ->editColumn('created_at' , function($query){
                 try {
-                    return $query->created_at ? Carbon::parse($query->created_at)->format('d-m-Y h:i:s') : '';
+                    return $query->created_at ? Carbon::parse($query->created_at)->format('d-m-Y h:i A') : '';
                 } catch (\Exception $e) {
                     return ''; // Return null if parsing fails
                 }
@@ -547,9 +530,10 @@ class ComplaintController extends Controller
         //         return "Not Closed Yet";
         //     })
             ->addColumn('complaint_date', function ($query) {
-                return date('d-m-Y', strtotime($query->complaint_date));
+                return $query->complaint_date;
             })
-            ->addColumn('complaint_number', function ($query) {
+            // editColumn, not addColumn: an added column is searched by id instead of by its value
+            ->editColumn('complaint_number', function ($query) {
                 if (auth()->user()->can(['complaint_view'])) {
                     $btn = ' <a href="'.route('complaints.show', $query->id).'" value="' . $query->id . '" title="' . trans('panel.global.show') . ' Complaint">
                                 '.$query->complaint_number.'
@@ -557,10 +541,7 @@ class ComplaintController extends Controller
                 }else{
                     $btn = $query->complaint_number;
                 }
-                // $btn = '';
-                return '<div class="btn-group btn-group-sm" role="group" aria-label="Small button group">
-                                ' . $btn . '
-                            </div>';
+                return $btn;
             })
             // ->editColumn('company_sale_bill_date' , function($query){
             //      return getDateInIndFomate($query->company_sale_bill_date) ?? '';

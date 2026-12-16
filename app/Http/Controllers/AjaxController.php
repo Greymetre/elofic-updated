@@ -2578,17 +2578,7 @@ public function userCityList(Request $request)
     {
         $query = Complaint::query(); // Use query builder
         $filters = $request->all();
-        if (isset($request->complaint_date)) {
-            $date = explode(' - ', $request->complaint_date);
-            if (isset($date)) {
-                try {
-                    $complaintDate_start = Carbon::parse($date[0])->startOfDay()->format('Y-m-d H:i:s');
-                    $complaintDate_end = Carbon::parse($date[1])->endOfDay()->format('Y-m-d H:i:s');
-                    $query->whereBetween('complaint_date', [$complaintDate_start, $complaintDate_end]);
-                } catch (\Exception $e) {
-                }
-            }
-        }
+        $query->listFilter($filters);
         if (isDistributorUser()) {
             $query->visibleToDistributor();
         } else if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Service Admin') && !Auth::user()->hasRole('CRM_Support')) {
@@ -2640,7 +2630,7 @@ public function userCityList(Request $request)
 
                     case 'createdbyname_name':
                         $query->whereHas('createdbyname', function ($q) use ($value) {
-                            $q->where('name', $value);
+                            $q->where('name', 'like', "%$value%");
                         });
                         break;
 
