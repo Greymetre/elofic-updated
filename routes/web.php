@@ -519,6 +519,7 @@ Route::group(['middleware' => ['auth']], function () {
     Route::post('subcategories-upload', [SubCategoryController::class, 'upload'])->name('subcategories.upload');
     Route::post('subcategories-active', [SubCategoryController::class, 'active'])->name('subcategories.active');
     Route::get('/get-products-by-subcategory', [ProductController::class, 'getProductsBySubcategory'])->name('getProductsBySubcategory');
+    Route::get('/search-products', [ProductController::class, 'searchProducts'])->name('searchProducts');
     
     // Sales Target Users
     Route::get('sales_users/target_users', [SalesTargetUsersController::class, 'sales_target_users'])->name('sales_users.target_users');

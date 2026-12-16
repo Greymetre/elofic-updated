@@ -145,19 +145,17 @@
                                 <table class="table of-items {{ $orderInBoxes ? 'of-boxes' : '' }}" id="tab_logic">
                                     <thead>
                                         <tr>
-                                            <th>#</th>
-                                            <th>Segment</th>
+                                            <th class="of-c-no">#</th>
                                             <th>Product</th>
+                                            <th class="of-c-segment">Segment</th>
                                             @if($orderInBoxes)
-                                            <th class="of-num">Box</th>
-                                            <th class="of-num">Pcs / box</th>
-                                            <th class="of-num">Quantity</th>
-                                            @else
-                                            <th class="of-num">Quantity</th>
+                                            <th class="of-c-count of-num">Box</th>
+                                            <th class="of-c-pack of-num">Pcs / box</th>
                                             @endif
-                                            <th class="of-num">MRP</th>
-                                            <th class="of-num">Amount</th>
-                                            <th></th>
+                                            <th class="{{ $orderInBoxes ? 'of-c-pack' : 'of-c-count' }} of-num">Quantity</th>
+                                            <th class="of-c-price of-num">MRP</th>
+                                            <th class="of-c-amount of-num">Amount</th>
+                                            <th class="of-c-remove"></th>
                                         </tr>
                                     </thead>
                                     <tbody></tbody>
@@ -194,35 +192,35 @@
 
     <template id="of_row">
         <tr>
-            <td class="row-number"></td>
+            <td class="of-c-no row-number"></td>
             <td>
-                <select data-field="subcategory_id" class="subcategory-select">
-                    <option value="">Select segment</option>
+                <select data-field="product_id" class="product" aria-label="Product" required>
+                    <option value=""></option>
+                </select>
+            </td>
+            <td>
+                <select data-field="subcategory_id" class="subcategory-select" aria-label="Segment">
+                    <option value=""></option>
                     @foreach($subcategories as $sub)
                     <option value="{{ $sub->id }}">{{ $sub->subcategory_name }}</option>
                     @endforeach
                 </select>
             </td>
-            <td>
-                <select data-field="product_id" class="product" required>
-                    <option value="">Select segment first</option>
-                </select>
-            </td>
             @if($orderInBoxes)
             <td>
-                <input type="number" class="form-control box" min="1" step="1" aria-label="Box" required>
+                <input type="number" class="form-control count" min="1" step="1" placeholder="0" aria-label="Box" required>
                 <small class="of-pieces" hidden>Enter pieces</small>
             </td>
             <td class="of-num pack">—</td>
-            <td><input type="number" data-field="quantity" class="form-control quantity" placeholder="—" readonly tabindex="-1"></td>
+            <td class="of-num"><span class="quantity-text">—</span><input type="hidden" data-field="quantity" class="quantity"></td>
             @else
-            <td><input type="number" data-field="quantity" class="form-control quantity" min="1" step="1" required></td>
+            <td><input type="number" data-field="quantity" class="form-control count quantity" min="1" step="1" placeholder="0" aria-label="Quantity" required></td>
             @endif
-            <td><input type="number" data-field="mrp" class="form-control price" placeholder="—" readonly tabindex="-1"></td>
-            <td><input type="number" data-field="line_total" class="form-control total" readonly tabindex="-1"></td>
-            <td class="text-center">
-                <button type="button" class="btn btn-danger btn-just-icon btn-sm remove-rows" title="Remove"><i
-                        class="material-icons">close</i></button>
+            <td class="of-num"><span class="price-text">—</span><input type="hidden" data-field="mrp" class="price"></td>
+            <td class="of-num of-amount"><span class="total-text">—</span><input type="hidden" data-field="line_total" class="total"></td>
+            <td class="of-c-remove">
+                <button type="button" class="of-remove remove-rows" title="Remove product" aria-label="Remove product"><i
+                        class="material-icons">delete_outline</i></button>
             </td>
         </tr>
     </template>
@@ -312,35 +310,92 @@
         /* ---------- products ---------- */
         var nextRow = 0;
 
+        function productResult(product) {
+            if (!product.id) return product.text; // "Searching…"
+            var details = [product.code, product.segment, product.pack_size ? product.pack_size + ' pcs / box' : '', money(product.price)];
+            return $('<div class="of-result">')
+                .append($('<b>').text(product.name))
+                .append($('<small>').text(details.filter(Boolean).join('  •  ')));
+        }
+
         function addRow() {
             var $row = $(document.getElementById('of_row').content.firstElementChild.cloneNode(true));
+            var $product = $row.find('.product'), $segment = $row.find('.subcategory-select');
+            var filter = ''; // segment chosen by hand; one filled in from the product does not limit the search
+            var picked = false;
+
             $row.find('[data-field]').each(function() {
                 this.name = 'orderdetail[' + nextRow + '][' + this.getAttribute('data-field') + ']';
             });
             nextRow++;
             $('#tab_logic tbody').append($row);
-            $row.find('select').select2({ width: '100%' });
+
+            $segment.select2({ width: '100%', placeholder: 'Select segment', allowClear: true });
+            $product.select2({
+                width: '100%',
+                placeholder: 'Search product by name or code',
+                allowClear: true,
+                ajax: {
+                    url: "{{ route('searchProducts') }}",
+                    dataType: 'json',
+                    delay: 250,
+                    data: function(params) {
+                        return { term: params.term || '', page: params.page || 1, subcategory_id: filter };
+                    }
+                },
+                templateResult: productResult
+            });
+
+            function showSegment(id, name) {
+                id = id ? String(id) : '';
+                if (id && !$segment.find('option').filter(function() { return this.value === id; }).length) {
+                    $segment.append(new Option(name, id)); // segment that is no longer active
+                }
+                $segment.val(id).trigger('change.select2'); // only refreshes the box, not the handler below
+            }
+
+            $product.on('change', function() {
+                var product = this.value ? $product.select2('data')[0] : null;
+                $row.data('product', product);
+                if (product) showSegment(product.subcategory_id, product.segment);
+                else showSegment(filter);
+                picked = !!product;
+                calc();
+            }).on('select2:close', function() {
+                if (!picked) return;
+                picked = false;
+                setTimeout(function() { $row.find('.count').trigger('focus'); }, 0);
+            });
+
+            $segment.on('change', function() {
+                var product = $row.data('product');
+                filter = this.value || '';
+                if (product && String(product.subcategory_id || '') !== filter) $product.val(null).trigger('change');
+            });
+
             calc();
         }
 
         function calc() {
             var grand = 0, quantity = 0, boxes = 0;
-            var $rows = $('#tab_logic tbody tr');
-            $rows.each(function(index) {
+            $('#tab_logic tbody tr').each(function(index) {
+                var $row = $(this), product = $row.data('product');
+                var count = parseFloat($row.find('.count').val()) || 0, qty = count;
                 if (inBoxes) {
-                    var $product = $(this).find('.product');
-                    var pack = parseInt($product.find('option:selected').attr('data-pack'), 10) || 0;
-                    var count = parseFloat($(this).find('.box').val()) || 0;
-                    var noPack = $product.val() !== '' && !pack; // no pack size in SAP: the count is taken as pieces
-                    $(this).find('.pack').text(pack || '—');
-                    $(this).find('.of-pieces').prop('hidden', !noPack);
-                    $(this).find('.quantity').val(count && $product.val() ? count * (pack || 1) : '');
+                    var pack = product ? product.pack_size : 0;
+                    qty = product ? count * (pack || 1) : 0; // no pack size in SAP: the count is taken as pieces
+                    $row.find('.pack').text(pack || '—');
+                    $row.find('.of-pieces').prop('hidden', !product || pack > 0);
+                    $row.find('.quantity').val(qty || '');
+                    $row.find('.quantity-text').text(qty ? qty.toLocaleString('en-IN') : '—');
                     if (pack) boxes += count;
                 }
-                var qty = parseFloat($(this).find('.quantity').val()) || 0;
-                var total = qty * (parseFloat($(this).find('.price').val()) || 0);
-                $(this).find('.row-number').text(index + 1);
-                $(this).find('.total').val(total.toFixed(2));
+                var price = product ? product.price : 0, total = qty * price;
+                $row.find('.row-number').text(index + 1);
+                $row.find('.price').val(price.toFixed(2));
+                $row.find('.price-text').text(product ? money(price) : '—');
+                $row.find('.total').val(total.toFixed(2));
+                $row.find('.total-text').text(product && qty ? money(total) : '—');
                 quantity += qty;
                 grand += total;
             });
@@ -350,39 +405,18 @@
             $('#grandtotal').val(grand.toFixed(2));
         }
 
-        function setProducts($product, label, products) {
-            $product.empty().append(new Option(label, ''));
-            $.each(products || [], function(i, p) {
-                var option = new Option(p.product_name + (p.product_code ? ' (' + p.product_code + ')' : ''), p.id);
-                option.setAttribute('data-price', p.price || 0);
-                option.setAttribute('data-pack', p.pack_size || 0);
-                $product.append(option);
-            });
-            $product.trigger('change');
-        }
-
-        $('#tab_logic').on('input change', '.box, .quantity', calc)
-            .on('change', '.product', function() {
-                $(this).closest('tr').find('.price').val(Number($(this).find('option:selected').attr('data-price') || 0).toFixed(2));
-                calc();
-            })
-            .on('change', '.subcategory-select', function() {
-                var select = this, segment = this.value;
-                var $product = $(this).closest('tr').find('.product');
-                if (!segment) { setProducts($product, 'Select segment first'); return; }
-                setProducts($product, 'Loading...');
-                $.get("{{ route('getProductsBySubcategory') }}", { subcategory_id: segment })
-                    .done(function(res) {
-                        if (select.value !== segment) return; // segment changed again meanwhile
-                        var products = res.products || [];
-                        setProducts($product, products.length ? 'Select product' : 'No products in this segment', products);
-                    })
-                    .fail(function() { setProducts($product, 'Could not load products'); });
-            })
+        $('#tab_logic').on('input change', '.count', calc)
             .on('click', '.remove-rows', function() {
                 $(this).closest('tr').remove();
-                calc();
+                // an order needs at least one product: removing the last one leaves an empty row
+                if ($('#tab_logic tbody tr').length) calc(); else addRow();
             });
+
+        // Look of every open dropdown on this form (it is drawn outside the form)
+        $('#storeOrderData18').on('select2:open', 'select', function() {
+            var $drop = $(this).data('select2').$dropdown.find('.select2-dropdown').addClass('of-drop');
+            $drop.find('.select2-search__field').attr('placeholder', $(this).hasClass('product') ? 'Type product name or code' : 'Search');
+        });
 
         $('.add-rows').on('click', addRow);
         addRow();

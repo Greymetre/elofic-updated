@@ -1368,7 +1368,7 @@ html body .main-panel .of-field label b {
 
 html body .main-panel .of-form .form-control {
     width: 100%;
-    height: 42px;
+    height: 42px !important;
     padding: 8px 12px !important;
     font-family: 'Poppins', sans-serif;
     font-size: 13.5px;
@@ -1380,7 +1380,7 @@ html body .main-panel .of-form .form-control {
 }
 
 html body .main-panel .of-form textarea.form-control {
-    height: auto;
+    height: auto !important;
     resize: vertical;
 }
 
@@ -1464,14 +1464,6 @@ html body .main-panel .of-readonly {
     background: #f6f8fb;
     border: 1px solid var(--lp-line);
     border-radius: 10px;
-}
-
-/* worked out by the form: plain figures, in line with their heading */
-html body .main-panel .of-form .of-items .form-control[readonly] {
-    padding: 8px 0 !important;
-    background: transparent !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
 }
 
 html body .main-panel .of-form .of-items input[type="number"] {
@@ -1600,38 +1592,67 @@ html body .main-panel .of-ship-option b {
 }
 
 html body .main-panel .table.of-items {
-    min-width: 860px;
+    min-width: 900px;
     table-layout: fixed;
     margin-top: 0 !important;
 }
 
-html body .main-panel .table.of-items thead tr th,
-html body .main-panel .table.of-items > tbody > tr > td {
-    padding: 10px 8px !important;
+html body .main-panel .table.of-items.of-boxes {
+    min-width: 1000px;
 }
 
-html body .main-panel .of-items th:nth-child(1) { width: 42px; text-align: center !important; }
-html body .main-panel .of-items td:nth-child(1) { text-align: center !important; }
-html body .main-panel .of-items th:nth-child(2) { width: 22%; }
-html body .main-panel .of-items th:nth-child(4) { width: 11%; }
-html body .main-panel .of-items th:nth-child(5) { width: 13%; }
-html body .main-panel .of-items th:nth-child(6) { width: 14%; }
-html body .main-panel .of-items th:nth-child(7) { width: 52px !important; }
+html body .main-panel .table.of-items thead tr th,
+html body .main-panel .table.of-items > tbody > tr > td {
+    padding: 12px 10px !important;
+}
 
-/* primary order of a distributor: box, pieces per box and quantity */
-html body .main-panel .table.of-items.of-boxes { min-width: 1000px; }
-html body .main-panel .of-items.of-boxes th:nth-child(2) { width: 19%; }
-html body .main-panel .of-items.of-boxes th:nth-child(4) { width: 8%; }
-html body .main-panel .of-items.of-boxes th:nth-child(5) { width: 8%; }
-html body .main-panel .of-items.of-boxes th:nth-child(6) { width: 8%; }
-html body .main-panel .of-items.of-boxes th:nth-child(7) { width: 10% !important; }
-html body .main-panel .of-items.of-boxes th:nth-child(8) { width: 11%; }
-html body .main-panel .of-items.of-boxes th:nth-child(9) { width: 52px !important; }
+html body .main-panel .table.of-items > tbody > tr:hover > td {
+    background: transparent !important;
+}
 
-html body .main-panel .of-items td.pack,
-html body .main-panel .of-boxes .quantity {
+/* product takes the width that is left */
+html body .main-panel .of-items th.of-c-no { width: 48px; }
+html body .main-panel .of-items th.of-c-segment { width: 170px; }
+html body .main-panel .of-items th.of-c-count { width: 90px; }
+html body .main-panel .of-items th.of-c-pack { width: 90px; }
+html body .main-panel .of-items th.of-c-price { width: 110px; }
+html body .main-panel .of-items th.of-c-amount { width: 130px; }
+html body .main-panel .of-items th.of-c-remove { width: 56px !important; }
+
+html body .main-panel .of-items .of-c-no,
+html body .main-panel .of-items .of-c-remove {
+    text-align: center !important;
+}
+
+html body .main-panel .of-items td.of-c-no {
+    color: var(--lp-muted);
+}
+
+html body .main-panel .of-items .of-num {
     text-align: right !important;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
+}
+
+html body .main-panel .of-items td.of-amount {
+    font-weight: 600;
+    color: var(--lp-ink) !important;
+}
+
+/* a long product name is shown in full, on two lines */
+html body .main-panel .of-form .of-items .product + .select2-container .select2-selection--single {
+    height: auto !important;
+    min-height: 42px;
+    padding-bottom: 0 !important;
+}
+
+html body .main-panel .of-form .of-items .product + .select2-container .select2-selection--single .select2-selection__rendered {
+    height: auto !important;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    line-height: 20px !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 html body .main-panel .of-pieces {
@@ -1645,16 +1666,116 @@ html body .main-panel .of-pieces[hidden] {
     display: none;
 }
 
-/* an order needs at least one product */
-html body .main-panel .of-items tbody tr:only-child .remove-rows {
-    visibility: hidden;
+html body .main-panel .of-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    color: var(--lp-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
 }
 
-html body .main-panel .of-items th.of-num,
-html body .main-panel .of-items .price,
-html body .main-panel .of-items .total {
-    text-align: right !important;
-    font-variant-numeric: tabular-nums;
+html body .main-panel .of-remove:hover,
+html body .main-panel .of-remove:focus-visible {
+    color: #b91c1c;
+    background: #fdeaea;
+}
+
+html body .main-panel .of-remove i.material-icons {
+    font-size: 20px;
+    color: inherit !important;
+}
+
+/* the theme hides select2's clear button; here it empties the product or the segment */
+html body .main-panel .of-form .of-items .select2-selection--single .select2-selection__clear {
+    display: block !important;
+    margin-right: 2px;
+    cursor: pointer;
+}
+
+/* open dropdown of the form; drawn at the end of <body>, so outside .main-panel */
+html body .select2-dropdown.of-drop {
+    overflow: hidden;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13.5px;
+    color: #334155;
+    background: #fff;
+    border: 1px solid #d9e1ec !important;
+    border-radius: 12px !important;
+    box-shadow: 0 16px 36px -12px rgba(15, 23, 42, .28);
+}
+
+html body .select2-dropdown.of-drop.select2-dropdown--below { margin-top: 4px; }
+html body .select2-dropdown.of-drop.select2-dropdown--above { margin-top: -4px; }
+
+html body .of-drop .select2-search--dropdown {
+    padding: 10px 10px 6px;
+}
+
+html body .of-drop .select2-search--dropdown .select2-search__field {
+    height: 38px;
+    padding: 6px 12px !important;
+    font-size: 13.5px;
+    color: #334155;
+    background: #f8fafc !important;
+    border: 1px solid #d9e1ec !important;
+    border-radius: 8px !important;
+    outline: 0;
+}
+
+html body .of-drop .select2-search--dropdown .select2-search__field:focus {
+    border-color: #3860a4 !important;
+    box-shadow: 0 0 0 3px rgba(56, 96, 164, .14);
+}
+
+html body .of-drop .select2-search--dropdown .select2-search__field::placeholder {
+    color: #94a3b8;
+}
+
+html body .of-drop .select2-results > .select2-results__options {
+    max-height: 300px;
+    margin: 0;
+    padding: 4px 6px 8px;
+}
+
+html body .of-drop .select2-results__option {
+    margin: 0 0 2px;
+    padding: 8px 10px !important;
+    line-height: 1.45;
+    color: #334155 !important;
+    background: transparent !important;
+    border-radius: 8px;
+}
+
+html body .of-drop .select2-results__option[aria-selected="true"] {
+    font-weight: 500;
+    color: #3860a4 !important;
+}
+
+html body .of-drop .select2-results__option--highlighted {
+    background: #eaf1fc !important;
+}
+
+html body .of-result b,
+html body .of-result small {
+    display: block;
+}
+
+html body .of-result b {
+    font-weight: 500;
+    color: #0f172a;
+}
+
+html body .of-result small {
+    margin-top: 1px;
+    font-size: 12px;
+    font-weight: 400;
+    color: #64748b;
 }
 
 html body .main-panel .of-add {
@@ -1686,7 +1807,7 @@ html body .main-panel .of-section.of-end {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 340px;
     gap: 20px 32px;
-    align-items: end;
+    align-items: start;
 }
 
 html body .main-panel .of-total {

@@ -742,6 +742,46 @@ public function create()
             ->only(['DT_RowIndex', 'image', 'product_code', 'product_name', 'segment', 'pack_size', 'mrp', 'action'])
             ->make(true);
     }
+
+    /**
+     * Product search of the order form (select2 format). Every typed word must be in the name or code,
+     * with or without dashes ("ek4344" finds "EK-4344"). The segment is optional.
+     */
+    public function searchProducts(Request $request)
+    {
+        $segment = Subcategory::find((int) $request->input('subcategory_id'));
+        $words = preg_split('/\s+/', str_replace('-', '', (string) $request->input('term')), -1, PREG_SPLIT_NO_EMPTY);
+
+        $query = Product::with('subcategories', 'productdetails')
+            ->where('products.active', 'Y')
+            // "All" only holds the products SAP gives no segment for; picked as a filter it means every product
+            ->when($segment && strcasecmp(trim($segment->subcategory_name), 'All') !== 0, fn ($q) => $q->where('subcategory_id', $segment->id));
+        foreach ($words as $word) {
+            $like = '%' . addcslashes($word, '\\%_') . '%';
+            $query->where(fn ($q) => $q
+                ->whereRaw("REPLACE(product_name, '-', '') LIKE ?", [$like])
+                ->orWhereRaw("REPLACE(product_code, '-', '') LIKE ?", [$like]));
+        }
+
+        $products = $query->select('id', 'product_name', 'product_code', 'subcategory_id', 'hsn_sac_no')
+            ->orderBy('product_name')->orderBy('id')
+            ->simplePaginate(20);
+
+        return response()->json([
+            'results' => $products->map(fn ($product) => [
+                'id' => $product->id,
+                'text' => $product->product_name . ($product->product_code ? ' (' . $product->product_code . ')' : ''),
+                'name' => $product->product_name,
+                'code' => $product->product_code,
+                'subcategory_id' => $product->subcategory_id,
+                'segment' => $product->subcategories->subcategory_name ?? '',
+                'pack_size' => $product->packSize(),
+                'price' => (float) ($product->productdetails->first()->price ?? 0),
+            ])->values(),
+            'pagination' => ['more' => $products->hasMorePages()],
+        ]);
+    }
+
      public function getProductsBySubcategory(Request $request)
 {
     $products = Product::with('productdetails')
