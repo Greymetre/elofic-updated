@@ -467,7 +467,7 @@ if ($request->filled('billing_city')) {
         'profile_image'          => 'nullable|image|mimes:jpeg,png,jpg|max:3072',
         'cancelled_cheque'       => 'nullable|mimes:pdf,jpeg,png,jpg|max:5120',
         'documents.*'            => 'nullable|mimes:pdf,jpeg,png,jpg|max:5120',
-        'mou_file'               => 'required|mimes:pdf,jpeg,png,jpg|max:5120',
+        'mou_file'               => 'nullable|mimes:pdf,jpeg,png,jpg|max:5120',
     ];
 
     // Agar same_as_billing checked nahi hai to shipping fields required
