@@ -2062,6 +2062,138 @@ html body .main-panel .of-actions .of-cancel {
 }
 
 /* ---------------------------------------------------------------------
+   Complaint form (complaint/create): the order form's look, plus files
+   --------------------------------------------------------------------- */
+html body .main-panel .of-field.cf-wide {
+    grid-column: span 3;
+}
+
+html body .main-panel .cf-files {
+    margin-top: 16px;
+}
+
+html body .main-panel .cf-hint {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--lp-muted);
+}
+
+html body .main-panel .cf-hint[data-tone="ok"] {
+    color: #166534;
+}
+
+html body .main-panel .of-form .form-control[readonly]:not(.datepicker) {
+    background: #f6f8fb !important;
+}
+
+html body .main-panel .of-field label.cf-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 0;
+    font-size: 12.5px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+html body .main-panel .cf-check input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--lp-primary);
+}
+
+html body .main-panel .cf-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    min-height: 64px;
+    padding: 12px 14px;
+    background: #f8fafc;
+    border: 1px solid var(--lp-line);
+    border-radius: 10px;
+}
+
+/* opened by its label; still reachable with the keyboard */
+html body .main-panel .cf-box .cf-file {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+html body .main-panel .cf-box .cf-file:focus-visible + .of-add,
+html body .main-panel .cf-box button:focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
+}
+
+html body .main-panel .cf-box .of-add {
+    display: inline-flex;
+    margin: 0;
+}
+
+html body .main-panel .cf-box .of-add i.material-icons {
+    color: inherit !important;
+}
+
+html body .main-panel .cf-box .of-add.cf-recording {
+    color: #b91c1c !important;
+    background: #fdeaea !important;
+    border-color: #f3b8b8 !important;
+}
+
+html body .main-panel .cf-note {
+    flex: 1 1 0;
+    min-width: 120px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    color: var(--lp-muted);
+}
+
+html body .main-panel .cf-box [hidden] {
+    display: none !important;
+}
+
+html body .main-panel .cf-preview {
+    width: auto;
+    max-width: 100%;
+    max-height: 160px;
+    border: 1px solid var(--lp-line);
+    border-radius: 8px;
+}
+
+html body .main-panel .cf-box audio {
+    width: 100%;
+    height: 40px;
+}
+
+html body .main-panel .of-form small.of-error {
+    display: block;
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #b91c1c;
+}
+
+html body .main-panel .of-form .form-control.of-error,
+html body .main-panel .of-form select.of-error + .select2-container--default .select2-selection--single {
+    border-color: #dc2626 !important;
+}
+
+@media (max-width: 1199px) {
+    html body .main-panel .of-field.cf-wide {
+        grid-column: 1 / -1;
+    }
+}
+
+/* ---------------------------------------------------------------------
    Small screens
    --------------------------------------------------------------------- */
 @media (max-width: 767px) {
