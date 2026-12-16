@@ -32,6 +32,7 @@ class OrderDataTable extends DataTable
                 return $data->dispatch_status;
             })
             ->addColumn('customer_type_name', fn ($data) => strtoupper((string) $data->customer_type))
+            ->addColumn('order_kind', fn ($data) => $data->isPrimary() ? 'Primary' : 'Secondary')
             ->addColumn('executive_name', fn ($data) => $data->executive?->name ?? '-')
             ->addColumn('branch_name', fn ($data) => $data->executive?->branch?->branch_name ?? '-')
             ->addColumn('buyer_name', function ($data) {
@@ -106,7 +107,6 @@ class OrderDataTable extends DataTable
 
         if (auth()->user()->hasRole('Distributor')) {
             $query->viewableByDistributor((int) auth()->user()->customerid);
-            Order::distributorTab() === 'secondary' ? $query->secondary() : $query->primary();
         } else {
 
             if (!Auth::user()->hasRole('superadmin') && !Auth::user()->hasRole('Admin') && !Auth::user()->hasRole('Sub_Admin') && !Auth::user()->hasRole('Sub billing')  && !Auth::user()->hasRole('Customer Dealer')) {
@@ -116,6 +116,7 @@ class OrderDataTable extends DataTable
                 });
             }
         }
+        $query->when(Order::requestedKind(), fn ($q, $kind) => $kind === 'primary' ? $q->primary() : $q->secondary());
         // $query->whereHas('buyers', function ($query) {
         //     if (request()->has('customer_type_id') && request()->get('customer_type_id') != '') {
         //         $query->where('customertype', request()->get('customer_type_id'));

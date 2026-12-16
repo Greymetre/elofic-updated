@@ -116,6 +116,17 @@ class Order extends Model
         return request()->input('order_for') === 'secondary' ? 'secondary' : 'primary';
     }
 
+    /**
+     * Order list / export: 'primary', 'secondary' or null for both. A distributor login is bound to
+     * its tab, every other login picks it in the Order type filter.
+     */
+    public static function requestedKind(): ?string
+    {
+        $kind = request()->input('order_type');
+
+        return self::distributorTab() ?? (in_array($kind, ['primary', 'secondary'], true) ? $kind : null);
+    }
+
     public function belongsToAuthDistributor(): bool
     {
         return ! isDistributorUser()

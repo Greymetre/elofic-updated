@@ -31,7 +31,7 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
         $this->customer_type_id = $request->input('customer_type_id');
         $this->retailers_id = $request->input('retailers_id');
         $this->distributor_id = $request->input('distributor_id');
-        $this->order_tab = Order::distributorTab();
+        $this->order_tab = Order::requestedKind();
         $this->per_page = in_array((int) $request->input('per_page'), [1000, 5000, 10000, 20000], true) ? (int) $request->input('per_page') : 0;
         $this->part = max(1, (int) $request->input('part', 1));
 
@@ -575,7 +575,7 @@ class OrderExport implements FromCollection, WithHeadings, ShouldAutoSize, WithM
             $query->where('seller_id', $this->distributor_id);
         }
 
-        // Distributor login: the file holds the same list (primary / secondary) as the page
+        // The file holds the same list (primary / secondary) as the page
         if ($this->order_tab === 'primary') {
             $query->primary();
             return;

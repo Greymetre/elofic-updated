@@ -50,6 +50,16 @@
                         <input type="hidden" name="order_for" value="{{ $orderTab }}">
                         @endif
                         <div class="ol-grid">
+                            @if(!$orderTab)
+                            <div class="ol-field">
+                                <label for="order_type">Order type</label>
+                                <select class="select2" name="order_type" id="order_type">
+                                    <option value="">All orders</option>
+                                    <option value="primary">Primary</option>
+                                    <option value="secondary">Secondary</option>
+                                </select>
+                            </div>
+                            @endif
                             @if(!isCustomerUser())
                             <div class="ol-field">
                                 <label for="user_id">Employee</label>
@@ -71,7 +81,7 @@
                                 </select>
                             </div>
                             @if($orderTab !== 'primary')
-                            <div class="ol-field">
+                            <div class="ol-field ol-secondary-only">
                                 <label for="retailers_id">Customer</label>
                                 <select class="select2" name="retailers_id" id="retailers_id">
                                     <option value="">All customers</option>
@@ -80,7 +90,7 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="ol-field">
+                            <div class="ol-field ol-secondary-only">
                                 <label for="customer_type_id">Customer type</label>
                                 <select class="select2" name="customer_type_id" id="customer_type_id">
                                     <option value="">All types</option>
@@ -127,7 +137,7 @@
                             @if(auth()->user()->can(['order_download']))
                             <div class="ol-export">
                                 @if(!$orderTab)
-                                <small class="ol-export-note" id="ol_export_note">Distributor orders are exported only when Customer type is Distributor.</small>
+                                <small class="ol-export-note" id="ol_export_note">Primary orders are exported only when Order type is Primary.</small>
                                 @endif
                                 <select class="form-control" name="per_page" id="od_per_page" title="Rows per download">
                                     <option value="">All rows (one file)</option>
@@ -229,6 +239,7 @@
                     @if($orderTab)
                     d.order_for = @json($orderTab);
                     @endif
+                    d.order_type = $('#order_type').val();
                     d.dividion_id = $('#dividion_id').val();
                     d.retailers_id = $('#retailers_id').val();
                     d.distributor_id = $('#distributor_id').val();
@@ -253,7 +264,13 @@
                 { data: 'action', name: 'action', className: 'td-actions', searchable: false },
                 {
                     data: 'orderno', name: 'orderno',
-                    render: function(value, type, row) { return olCell(value, olDate(row.order_date), 'ol-no'); }
+                    render: function(value, type, row) {
+                        var kind = '';
+                        @if(!$orderTab)
+                        kind = '<span class="ol-kind ol-kind-' + row.order_kind.toLowerCase() + '">' + row.order_kind + '</span>';
+                        @endif
+                        return olCell(value, olDate(row.order_date), 'ol-no') + kind;
+                    }
                 },
                 {
                     data: 'buyer_name', name: 'buyer_name', className: 'ol-party',
@@ -286,15 +303,24 @@
             ]
         });
 
-        var olFilters = '#user_id, #dividion_id, #retailers_id, #customer_type_id, #distributor_id, #pending_status, #start_date, #end_date';
+        var olFilters = '#order_type, #user_id, #dividion_id, #retailers_id, #customer_type_id, #distributor_id, #pending_status, #start_date, #end_date';
         var olClearing = false;
         $('#start_date').on('change', function() {
             $('#end_date').datepicker('option', 'minDate', $(this).datepicker('getDate'));
         });
+        // Primary orders are bought by distributors, so the customer filters do not apply to them
+        $('#order_type').on('change', function() {
+            var primary = this.value === 'primary', wasClearing = olClearing;
+            $('.ol-secondary-only').toggle(!primary);
+            if (!primary) return;
+            olClearing = true; // the order type change itself redraws the table
+            $('#retailers_id, #customer_type_id').val('').trigger('change');
+            olClearing = wasClearing;
+        });
         $(olFilters).on('change', function() {
             if (olClearing) return;
             $('#ol_clear').toggle($(olFilters).filter(function() { return this.value !== ''; }).length > 0);
-            $('#ol_export_note').toggle(!$('#customer_type_id').val());
+            $('#ol_export_note').toggle(!$('#order_type').val() && !$('#customer_type_id').val());
             table.draw();
             odCount();
         });
