@@ -7,6 +7,9 @@ set_time_limit(18000);
 use App\Models\City;
 use Illuminate\Http\Request;
 use App\Models\District;
+use App\Models\Pincode;
+use App\Models\UserCityAssign;
+use Illuminate\Database\QueryException;
 use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Auth;
@@ -100,11 +103,30 @@ class CityController extends Controller
     {
         abort_if(Gate::denies('city_delete'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         $city = City::find($id);
-        if($city->delete())
+        if(!$city)
         {
-            return response()->json(['status' => 'success','message' => 'City deleted successfully!']);
+            return response()->json(['status' => 'error','message' => 'City not found, it may already be deleted.']);
         }
-        return response()->json(['status' => 'error','message' => 'Error in User Delete!']);
+        if($usage = $city->usage())
+        {
+            $used = collect($usage)->map(fn ($count, $label) => $count.' '.$label)->implode(', ');
+            return response()->json(['status' => 'error','message' => 'City cannot be deleted, it is used in: '.$used.'. Move these to another city first, or make this city inactive.']);
+        }
+        try
+        {
+            // Pincodes and employee assignments of the city block its delete (foreign keys) and mean nothing without it
+            DB::transaction(function () use ($city) {
+                Pincode::where('city_id', $city->id)->delete();
+                UserCityAssign::where('city_id', $city->id)->delete();
+                $city->delete();
+            });
+        }
+        catch(QueryException $e)
+        {
+            report($e);
+            return response()->json(['status' => 'error','message' => 'City cannot be deleted, it is still used in other records. Make it inactive instead.']);
+        }
+        return response()->json(['status' => 'success','message' => 'City deleted successfully!']);
     }
     
     public function active(Request $request)

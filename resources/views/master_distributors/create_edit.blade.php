@@ -1510,7 +1510,7 @@
                                     <div class="col-md-6">
                                         <div class="input_section">
                                             <label class="col-form-label">
-                                                Image of Cancelled Cheque <span class="text-danger">*</span>
+                                                Image of Cancelled Cheque
                                             </label>
 
                                             {{-- Hidden field for edit mode --}}
@@ -1522,9 +1522,7 @@
                                                 <input type="file" 
                                                     name="cancelled_cheque" 
                                                     id="cancelled_cheque" 
-                                                    accept=".jpg,.jpeg,.png,.pdf"
-                                                    class="mandatory-field"
-                                                    {{ !$distributor->exists ? 'required' : '' }}>
+                                                    accept=".jpg,.jpeg,.png,.pdf">
 
                                                 <div class="custom-placeholder" id="cheque-placeholder">
                                                     <i class="material-icons">cloud_upload</i>
@@ -2595,14 +2593,6 @@ const mouInput     = document.getElementById('mou_file');
     if (field.type === 'file') {
 
         hasValue = field.files.length > 0;
-
-        // Edit mode existing cheque support
-        if (
-            field.id === 'cancelled_cheque' &&
-            "{{ $distributor->cancelled_cheque ?? '' }}" !== ''
-        ) {
-            hasValue = true;
-        }
     }
 
     if (!hasValue) {

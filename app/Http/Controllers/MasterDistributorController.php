@@ -465,7 +465,7 @@ if ($request->filled('billing_city')) {
         // Files
         'shop_image'             => 'nullable|image|mimes:jpeg,png,jpg|max:3072',
         'profile_image'          => 'nullable|image|mimes:jpeg,png,jpg|max:3072',
-        'cancelled_cheque'       => 'required|mimes:pdf,jpeg,png,jpg|max:5120',
+        'cancelled_cheque'       => 'nullable|mimes:pdf,jpeg,png,jpg|max:5120',
         'documents.*'            => 'nullable|mimes:pdf,jpeg,png,jpg|max:5120',
         'mou_file'               => 'required|mimes:pdf,jpeg,png,jpg|max:5120',
     ];

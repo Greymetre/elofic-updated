@@ -317,7 +317,7 @@
             $('body').on('click', '.delete', function() {
                 var id = $(this).attr("value");
                 var token = $("meta[name='csrf-token']").attr("content");
-                if (!confirm("Are You sure want to delete ?")) {
+                if (!confirm("Are you sure you want to delete this city? Its pincodes and employee assignments will be deleted too.")) {
                     return false;
                 }
                 $.ajax({
@@ -328,14 +328,16 @@
                         id: id
                     },
                     success: function(data) {
-                        $('.alert').show();
-                        if (data.status == 'success') {
-                            $('.alert').addClass("alert-success");
-                        } else {
-                            $('.alert').addClass("alert-danger");
-                        }
-                        $('.message').append(data.message);
-                        table.draw();
+                        var deleted = data.status == 'success';
+                        $('.message').text(data.message);
+                        $('.alert').removeClass('alert-success alert-danger')
+                            .addClass(deleted ? 'alert-success' : 'alert-danger').show();
+                        if (deleted) table.draw(false);
+                    },
+                    error: function(xhr) {
+                        $('.message').text(xhr.status == 403 ? 'You do not have permission to delete a city.' :
+                            'City could not be deleted. Please refresh the page and try again.');
+                        $('.alert').removeClass('alert-success alert-danger').addClass('alert-danger').show();
                     },
                 });
             });
