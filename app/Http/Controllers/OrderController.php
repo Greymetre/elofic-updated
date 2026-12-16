@@ -102,6 +102,9 @@
                 'addresses' => $distributor->addressList(),
             ] : null;
 
+            // Its own order is always for itself, only the address to ship to is chosen
+            $shippingOptions = $orderTab === 'primary' && $distributor ? $distributor->shippingOptions() : [];
+
             // A distributor orders full boxes from the company; every other order is entered in pieces
             $orderInBoxes = $orderTab === 'primary';
 
@@ -110,7 +113,7 @@
                 ->orderBy('subcategory_name')
                 ->get(['id', 'subcategory_name']);
 
-            return view('orders.create', compact('users', 'subcategories', 'customer_types', 'ownDistributor', 'orderInBoxes'))
+            return view('orders.create', compact('users', 'subcategories', 'customer_types', 'ownDistributor', 'orderInBoxes', 'shippingOptions'))
                 ->with('orders', $this->orders);
         }
 
@@ -222,6 +225,11 @@
 
                 
 
+                // Distributor login, primary order: the chosen address is kept on the order as text
+                $request['shipping_address'] = $customerType === 'DISTRIBUTOR'
+                    ? (authDistributor()?->shippingOptions()[$request->input('ship_to')]['text'] ?? null)
+                    : null;
+
                 $response =  $this->orders->save_data($request);
                 // dd($response);
                 if ($response['status'] == 'success') {
@@ -294,6 +302,7 @@
                     'grand_total'     => round((float) $order->grand_total, 2),
                     'total_qty'       => $order->total_qty,
                     'order_remark'    => $order->order_remark,
+                    'shipping_address' => $order->shipping_address,
                     'order_date'      => $order->order_date,
                     'products'        => $orderdetail->toArray(),
 

@@ -238,7 +238,10 @@ public function assignedEmployees()
         ->get(['id', 'name']);
 }
 
-/** Every saved address as [label, text]: billing first, then each shipping address. */
+/**
+ * Every saved address as [label, text, billing, ships]: billing first, then each shipping address.
+ * "ships" is false only for a billing address that has separate shipping addresses next to it.
+ */
 public function addressList(): array
 {
     $billingLine = trim((string) $this->billing_address);
@@ -266,15 +269,32 @@ public function addressList(): array
     $list = $billing === '' ? [] : [[
         'label' => $sameAsBilling ? 'Billing & shipping address' : 'Billing address',
         'text' => $billing,
+        'billing' => true,
+        'ships' => $sameAsBilling || $shipping->isEmpty(),
     ]];
     foreach ($shipping as $index => $address) {
         $list[] = [
             'label' => 'Shipping address' . ($shipping->count() > 1 ? ' ' . ($index + 1) : ''),
             'text' => $address,
+            'billing' => false,
+            'ships' => true,
         ];
     }
 
     return $list;
+}
+
+/** Addresses an order can be shipped to, keyed by a hash of the text so a form can post the choice. */
+public function shippingOptions(): array
+{
+    return collect($this->addressList())
+        ->where('ships', true)
+        ->map(fn ($address) => [
+            'label' => $address['billing'] ? 'Same as billing address' : $address['label'],
+            'text' => $address['text'],
+        ])
+        ->keyBy(fn ($address) => md5($address['text']))
+        ->all();
 }
 
 public function orders()

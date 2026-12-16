@@ -1342,10 +1342,15 @@ html body .main-panel .of-grid.of-grid-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+html body .main-panel .of-grid.of-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 html body .main-panel .of-field {
     min-width: 0;
 }
 
+html body .main-panel .of-label,
 html body .main-panel .of-field label {
     display: block;
     margin: 0 0 6px;
@@ -1355,6 +1360,7 @@ html body .main-panel .of-field label {
     color: #475569;
 }
 
+html body .main-panel .of-label b,
 html body .main-panel .of-field label b {
     font-weight: 500;
     color: #dc2626;
@@ -1442,9 +1448,43 @@ html body .main-panel .of-form .select2-container--default .select2-selection--s
     border-width: 5px 4px 0 4px !important;
 }
 
-html body .main-panel .of-form .select2-container--disabled .select2-selection--single,
-html body .main-panel .of-form .of-items .form-control[readonly] {
+html body .main-panel .of-form .select2-container--disabled .select2-selection--single {
     background: #f6f8fb !important;
+}
+
+/* a value that cannot be changed */
+html body .main-panel .of-readonly {
+    min-height: 42px;
+    padding: 10px 12px;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+    color: var(--lp-ink);
+    background: #f6f8fb;
+    border: 1px solid var(--lp-line);
+    border-radius: 10px;
+}
+
+/* worked out by the form: plain figures, in line with their heading */
+html body .main-panel .of-form .of-items .form-control[readonly] {
+    padding: 8px 0 !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+html body .main-panel .of-form .of-items input[type="number"] {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+html body .main-panel .of-form .of-items input[type="number"]::-webkit-inner-spin-button,
+html body .main-panel .of-form .of-items input[type="number"]::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
 }
 
 html body .main-panel .of-warn {
@@ -1491,6 +1531,74 @@ html body .main-panel .of-address.of-address-none {
     color: var(--lp-muted);
 }
 
+/* billing address next to the choice of shipping address */
+html body .main-panel .of-delivery {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 16px 20px;
+}
+
+html body .main-panel .of-delivery .of-address {
+    margin-top: 0;
+}
+
+html body .main-panel .of-ship {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+}
+
+html body .main-panel .of-ship-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    font-weight: 400;
+    line-height: 1.55;
+    color: var(--lp-text);
+    background: #fff;
+    border: 1px solid var(--lp-field);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+html body .main-panel .of-ship-option:hover {
+    background: var(--lp-hover);
+}
+
+html body .main-panel .of-ship-option:has(input:checked) {
+    background: var(--lp-hover);
+    border-color: var(--lp-primary);
+    box-shadow: inset 0 0 0 1px var(--lp-primary);
+}
+
+html body .main-panel .of-ship-option:focus-within {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
+}
+
+html body .main-panel .of-ship-option input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 2px 0 0;
+    accent-color: var(--lp-primary);
+}
+
+html body .main-panel .of-ship-option span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+html body .main-panel .of-ship-option b {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--lp-muted);
+}
+
 html body .main-panel .table.of-items {
     min-width: 860px;
     table-layout: fixed;
@@ -1502,8 +1610,8 @@ html body .main-panel .table.of-items > tbody > tr > td {
     padding: 10px 8px !important;
 }
 
-html body .main-panel .of-items th:nth-child(1) { width: 42px; text-align: center; }
-html body .main-panel .of-items td:nth-child(1) { text-align: center; }
+html body .main-panel .of-items th:nth-child(1) { width: 42px; text-align: center !important; }
+html body .main-panel .of-items td:nth-child(1) { text-align: center !important; }
 html body .main-panel .of-items th:nth-child(2) { width: 22%; }
 html body .main-panel .of-items th:nth-child(4) { width: 11%; }
 html body .main-panel .of-items th:nth-child(5) { width: 13%; }
@@ -1512,7 +1620,7 @@ html body .main-panel .of-items th:nth-child(7) { width: 52px !important; }
 
 /* primary order of a distributor: box, pieces per box and quantity */
 html body .main-panel .table.of-items.of-boxes { min-width: 1000px; }
-html body .main-panel .of-items.of-boxes th:nth-child(2) { width: 14%; }
+html body .main-panel .of-items.of-boxes th:nth-child(2) { width: 19%; }
 html body .main-panel .of-items.of-boxes th:nth-child(4) { width: 8%; }
 html body .main-panel .of-items.of-boxes th:nth-child(5) { width: 8%; }
 html body .main-panel .of-items.of-boxes th:nth-child(6) { width: 8%; }
@@ -1636,9 +1744,17 @@ html body .main-panel .of-actions .of-cancel {
     box-shadow: none !important;
 }
 
+@media (max-width: 1199px) {
+    html body .main-panel .of-grid.of-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 767px) {
     html body .main-panel .of-grid,
     html body .main-panel .of-grid.of-grid-2,
+    html body .main-panel .of-grid.of-grid-4,
+    html body .main-panel .of-delivery,
     html body .main-panel .of-section.of-end {
         grid-template-columns: minmax(0, 1fr);
     }

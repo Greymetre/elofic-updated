@@ -90,6 +90,10 @@
                     Phone: {{ $buyerPhone }}<br>
                     @if($buyerContact) Contact: {{ $buyerContact }} @endif
                   </address>
+                  @if($orders->shipping_address)
+                  Ship to
+                  <address>{{ $orders->shipping_address }}</address>
+                  @endif
                 </div>
               </div>
               <!-- /.row -->

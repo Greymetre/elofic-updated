@@ -76,6 +76,12 @@ class OrderRequest extends FormRequest
 
             // A new primary order is entered in boxes, so its quantity (pieces) must be full boxes
             if ($primary && $this->isMethod('POST')) {
+                $shippingOptions = authDistributor()?->shippingOptions() ?? [];
+                $shipTo = $this->input('ship_to');
+                if ($shippingOptions && (!is_string($shipTo) || !isset($shippingOptions[$shipTo]))) {
+                    $validator->errors()->add('ship_to', 'Select the address this order should be shipped to.');
+                }
+
                 $rows = collect($this->input('orderdetail'));
                 $products = Product::whereIn('id', $rows->pluck('product_id')->filter())->get()->keyBy('id');
                 foreach ($rows as $key => $row) {
@@ -129,6 +135,7 @@ class OrderRequest extends FormRequest
         }
 
         $customerRules = [
+            'ship_to' => ['nullable', 'string'],
             'type' => ['required', Rule::in(['RETAILER', 'WORKSHOP', 'MECHANIC', 'GARAGE', 'DISTRIBUTOR'])],
             'buyer_id' => $buyerRules,
             'seller_id' => $sellerRules,

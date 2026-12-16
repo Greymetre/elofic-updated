@@ -3,6 +3,10 @@
     $listUrl = url('orders') . ($orderTab ? '?order_for=' . $orderTab : '');
     $selectedType = old('type', count($customer_types) === 1 ? $customer_types[0] : '');
     $selectedEmployee = old('executive_id', $users->count() === 1 ? $users->first()->id : '');
+    // Distributor login, primary order: customer is always the distributor itself
+    $forSelf = $orderTab === 'primary' && $ownDistributor;
+    $billingAddress = $forSelf ? collect($ownDistributor['addresses'])->firstWhere('billing', true) : null;
+    $shipTo = old('ship_to', count($shippingOptions) === 1 ? array_key_first($shippingOptions) : '');
     @endphp
     <div class="row">
         <div class="col-md-12">
@@ -41,7 +45,19 @@
 
                         <section class="of-section">
                             <h5 class="of-heading">Order details</h5>
-                            <div class="of-grid">
+                            <div class="of-grid {{ $forSelf ? 'of-grid-4' : '' }}">
+                                @if($forSelf)
+                                <div class="of-field">
+                                    <span class="of-label">Customer</span>
+                                    <div class="of-readonly">{{ $ownDistributor['text'] }}</div>
+                                    <input type="hidden" name="buyer_id" value="{{ $ownDistributor['id'] }}">
+                                </div>
+                                <div class="of-field">
+                                    <span class="of-label">Customer type</span>
+                                    <div class="of-readonly">Distributor</div>
+                                    <input type="hidden" name="type" value="DISTRIBUTOR">
+                                </div>
+                                @endif
                                 <div class="of-field">
                                     <label for="order_date">{{ trans('panel.order.order_date') }}</label>
                                     <input type="text" name="order_date" id="order_date" class="form-control datepicker"
@@ -59,6 +75,7 @@
                                     <small class="of-warn">No employee is assigned to you yet. Please ask the company to assign one.</small>
                                     @endif
                                 </div>
+                                @if(!$forSelf)
                                 <div class="of-field">
                                     <label for="type">Customer type <b>*</b></label>
                                     <select class="select2" name="type" id="type" required>
@@ -70,9 +87,37 @@
                                         @endforeach
                                     </select>
                                 </div>
+                                @endif
                             </div>
                         </section>
 
+                        @if($forSelf)
+                        <section class="of-section">
+                            <h5 class="of-heading">Address</h5>
+                            <div class="of-delivery">
+                                <div>
+                                    <span class="of-label">Billing address</span>
+                                    <div class="of-address {{ $billingAddress ? '' : 'of-address-none' }}">
+                                        <i class="material-icons">receipt_long</i>
+                                        <span>{{ $billingAddress['text'] ?? 'No address saved' }}</span>
+                                    </div>
+                                </div>
+                                <div role="radiogroup" aria-labelledby="ship_to_label">
+                                    <span class="of-label" id="ship_to_label">Ship to @if($shippingOptions)<b>*</b>@endif</span>
+                                    <div class="of-ship">
+                                        @forelse($shippingOptions as $key => $address)
+                                        <label class="of-ship-option">
+                                            <input type="radio" name="ship_to" value="{{ $key }}" required {{ $shipTo === $key ? 'checked' : '' }}>
+                                            <span><b>{{ $address['label'] }}</b>{{ $address['text'] }}</span>
+                                        </label>
+                                        @empty
+                                        <div class="of-address of-address-none">No address saved. Please ask the company to add one.</div>
+                                        @endforelse
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                        @else
                         <section class="of-section">
                             <h5 class="of-heading">Customer</h5>
                             <div class="of-grid of-grid-2">
@@ -92,6 +137,7 @@
                                 </div>
                             </div>
                         </section>
+                        @endif
 
                         <section class="of-section">
                             <h5 class="of-heading">Products</h5>
@@ -103,11 +149,11 @@
                                             <th>Segment</th>
                                             <th>Product</th>
                                             @if($orderInBoxes)
-                                            <th>Box</th>
+                                            <th class="of-num">Box</th>
                                             <th class="of-num">Pcs / box</th>
                                             <th class="of-num">Quantity</th>
                                             @else
-                                            <th>Quantity</th>
+                                            <th class="of-num">Quantity</th>
                                             @endif
                                             <th class="of-num">MRP</th>
                                             <th class="of-num">Amount</th>
@@ -168,11 +214,11 @@
                 <small class="of-pieces" hidden>Enter pieces</small>
             </td>
             <td class="of-num pack">—</td>
-            <td><input type="number" data-field="quantity" class="form-control quantity" readonly tabindex="-1"></td>
+            <td><input type="number" data-field="quantity" class="form-control quantity" placeholder="—" readonly tabindex="-1"></td>
             @else
             <td><input type="number" data-field="quantity" class="form-control quantity" min="1" step="1" required></td>
             @endif
-            <td><input type="number" data-field="mrp" class="form-control price" readonly tabindex="-1"></td>
+            <td><input type="number" data-field="mrp" class="form-control price" placeholder="—" readonly tabindex="-1"></td>
             <td><input type="number" data-field="line_total" class="form-control total" readonly tabindex="-1"></td>
             <td class="text-center">
                 <button type="button" class="btn btn-danger btn-just-icon btn-sm remove-rows" title="Remove"><i
@@ -183,15 +229,17 @@
 
     <script>
     $(function() {
-        var ownDistributor = @json($ownDistributor); // set only for a Distributor login
         var inBoxes = @json($orderInBoxes); // quantity (pieces) = boxes x pieces per box
-        var customerUrl = "{{ route('getCustomerDataSelect') }}";
 
         function money(value) {
             return '₹' + value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
+        @if(!$forSelf)
         /* ---------- customer and parent ---------- */
+        var ownDistributor = @json($ownDistributor); // set only for a Distributor login
+        var customerUrl = "{{ route('getCustomerDataSelect') }}";
+
         function showAddresses(target, addresses) {
             var $box = $(target).empty();
             if (!addresses) return;
@@ -259,6 +307,7 @@
                 choose('#seller_id', '#seller_addresses', id, ownDistributor);
             }
         }).trigger('change');
+        @endif
 
         /* ---------- products ---------- */
         var nextRow = 0;
