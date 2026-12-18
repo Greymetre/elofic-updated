@@ -1,4 +1,40 @@
 <x-app-layout>
+  <style>
+    .product-filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px 16px;
+      width: 100%;
+    }
+    .product-filters .pf-field {
+      flex: 1 1 200px;
+      max-width: 300px;
+      min-width: 0;
+    }
+    .product-filters .pf-field label {
+      display: block;
+      margin: 0 0 6px;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.4;
+      text-transform: none;
+      color: #5b6b82 !important;
+    }
+    .product-filters .pf-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .product-filters .pf-actions .btn {
+      margin: 0 !important;
+    }
+    @media (max-width: 575px) {
+      .product-filters .pf-field {
+        flex-basis: 100%;
+        max-width: none;
+      }
+    }
+  </style>
   <div class="row">
     <div class="col-md-12">
       <div class="card">
@@ -28,27 +64,29 @@
               <div class="btn-group header-frm-btn">
                 @if(auth()->user()->can(['product_download']))
                 <form method="GET" action="{{ URL::to('products-download') }}">
-                  <div class="d-flex flex-wrap flex-row">
-
-                  <div class="p-2" style="width:200px;">
-                      <select class="selectpicker" name="active" id="active" data-style="select-with-transition" title="Select Status">
-                        <option value="">Select Status</option>
+                  <div class="product-filters">
+                    <div class="pf-field">
+                      <label for="active">Status</label>
+                      <select class="form-control select2" name="active" id="active" data-minimum-results-for-search="Infinity" style="width:100%;">
+                        <option value="">All Status</option>
                         <option value="Y">Active</option>
                         <option value="N">Inactive</option>
                       </select>
                     </div>
 
-                    <div class="p-2" style="width:200px;">
-                      <select class="selectpicker" name="npd" id="npd" data-style="select-with-transition" title="Product Type">
+                    <div class="pf-field">
+                      <label for="npd">Product Type</label>
+                      <select class="form-control select2" name="npd" id="npd" data-minimum-results-for-search="Infinity" style="width:100%;">
                         <option value="">All Products</option>
                         <option value="NPD">NPD (launched in last 1 year)</option>
                         <option value="EXISTING">Existing</option>
                       </select>
                     </div>
 
-                    <div class="p-2" style="width:200px;">
-                      <select class="selectpicker" name="category_id" id="category_id" data-style="select-with-transition" title="Select Division">
-                        <option value="">Select Division</option>
+                    <div class="pf-field">
+                      <label for="category_id">Division</label>
+                      <select class="form-control select2" name="category_id" id="category_id" style="width:100%;">
+                        <option value="">All Divisions</option>
                         @if(@isset($categories ))
                         @foreach($categories as $category)
                         <option value="{!! $category['id'] !!}" {{ old( 'category_id') == $category->id ? 'selected' : '' }}>{!! $category['category_name'] !!}</option>
@@ -56,17 +94,11 @@
                         @endif
                       </select>
                     </div>
-                    <!-- <div class="p-2" style="width:180px;">
-                      <select class="selectpicker" multiple name="branch_id[]" id="branch_id" data-style="select-with-transition" title="Select Sub Division">
-                        <option value="">Select Sub Division</option>
-                        @if(@isset($subCategories ))
-                        @foreach($subCategories as $subCategory)
-                        <option value="{!! $subCategory['id'] !!}">{!! $subCategory['subcategory_name'] !!}</option>
-                        @endforeach
-                        @endif
-                      </select>
-                    </div> -->
-                    <div class="p-2"><button class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.product.title') !!}"><i class="material-icons">cloud_download</i></button></div>
+
+                    <div class="pf-actions">
+                      <button type="button" id="resetProductFilters" class="btn btn-info" title="Reset filters"><i class="material-icons">refresh</i> Reset</button>
+                      <button type="submit" class="btn btn-just-icon btn-theme" title="{!!  trans('panel.global.download') !!} {!! trans('panel.product.title') !!}"><i class="material-icons">cloud_download</i></button>
+                    </div>
                   </div>
                 </form>
                 @endif
@@ -325,6 +357,12 @@
       });
 
       $('#npd').change(function() {
+        table.draw();
+      });
+
+      $('#resetProductFilters').on('click', function() {
+        // change.select2 only refreshes the dropdown text, so the table reloads once
+        $('#active, #npd, #category_id').val('').trigger('change.select2');
         table.draw();
       });
 
