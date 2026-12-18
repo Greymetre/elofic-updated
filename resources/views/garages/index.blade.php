@@ -94,6 +94,15 @@
                                 ['class' => 'form-control select2', 'id' => 'opportunity_status']) !!}
                             </div>
 
+                            <!-- Active / Inactive Status -->
+                            <div class="col-md-3 mt-3">
+                                <label>Status</label>
+                                {!! Form::select('active',
+                                    ['' => 'Select Status', 'Y' => 'Active', 'N' => 'Inactive'],
+                                    null,
+                                    ['class' => 'form-control select2', 'id' => 'active_status']) !!}
+                            </div>
+
                             <!-- Awareness Status -->   
                             <div class="col-md-3 mt-3">
                                 <label id="awareness_label">
@@ -293,6 +302,7 @@
                     d.city_id = $('#city_id').val() || '';
                     d.opportunity_status = $('#opportunity_status').val() || '';
                     d.awareness_status = $('#awareness_status').val() || '';
+                    d.active = $('#active_status').val() || '';
                     d.global_search = $('#global_search').val() || '';
                     d.start_date = $('#start_date').val() || '';
                     d.end_date   = $('#end_date').val() || '';
@@ -379,6 +389,7 @@
                 city_id: $('#city_id').val() || '',
                 opportunity_status: $('#opportunity_status').val() || '',
                 awareness_status: $('#awareness_status').val() || '',
+                active: $('#active_status').val() || '',
                 global_search: $('#global_search').val() || '',
                 start_date: $('#start_date').val() || '',
                 end_date: $('#end_date').val() || '',
@@ -432,14 +443,14 @@
 
         // Normal change events (text inputs aur normal selects)
         $(document).on('change',
-            '#owner_name, #shop_name, #mobile, #beat_id, #sales_executive_id, #state_id, #city_id, #opportunity_status, #awareness_status',
+            '#owner_name, #shop_name, #mobile, #beat_id, #sales_executive_id, #state_id, #city_id, #opportunity_status, #awareness_status, #active_status',
             function() {
                 table.draw();
             });
 
         // Select2 ke special events (jab clear ya select kare)
         $(document).on('select2:select select2:clear',
-            '#owner_name, #shop_name, #mobile, #beat_id, #sales_executive_id, #state_id, #city_id, #opportunity_status, #awareness_status',
+            '#owner_name, #shop_name, #mobile, #beat_id, #sales_executive_id, #state_id, #city_id, #opportunity_status, #awareness_status, #active_status',
             function() {
                 table.draw();
             });

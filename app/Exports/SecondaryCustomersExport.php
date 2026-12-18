@@ -90,7 +90,7 @@ class SecondaryCustomersExport implements
         ])
         ->where('type', $this->type)
         // Default: only active customers, unless a status is explicitly requested
-        ->where('active', ($this->filters['active'] ?? null) ?: 'Y')
+        ->activeStatus(($this->filters['active'] ?? null) ?: 'Y')
         ->visibleToAuth() // same rows the user sees in the list
         ->when(!empty($this->filters['owner_name']), fn($q) => $q->where('owner_name', 'like', '%' . $this->filters['owner_name'] . '%'))
         ->when(!empty($this->filters['shop_name']), fn($q) => $q->where('shop_name', 'like', '%' . $this->filters['shop_name'] . '%'))

@@ -36,6 +36,21 @@ class SecondaryCustomer extends Model
         return $query->whereIn('created_by', getUsersReportingToAuth());
     }
 
+    /**
+     * 'Y' = active. Anything else is inactive, including rows with no status
+     * set, because the lists show those as Inactive too.
+     */
+    public function scopeActiveStatus($query, $status)
+    {
+        if ($status === 'Y') {
+            return $query->where('active', 'Y');
+        }
+
+        return $query->where(function ($q) {
+            $q->where('active', '!=', 'Y')->orWhereNull('active');
+        });
+    }
+
     protected $fillable = [
     'type',
     'sub_type',

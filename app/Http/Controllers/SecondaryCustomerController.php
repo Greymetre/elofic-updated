@@ -170,7 +170,7 @@ class SecondaryCustomerController extends Controller
         $query->where('opportunity_status', $request->opportunity_status);
     }
     if ($request->filled('active') && $request->active != '') {
-    $query->where('active', $request->active);
+        $query->activeStatus($request->active);
     }
 
     if ($request->filled('start_date') && $request->filled('end_date')) {
