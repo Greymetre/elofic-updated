@@ -961,9 +961,8 @@ if ($request->filled('global_search')) {
 if ($request->filled('billing_city')) {
     $query->where('billing_city', 'like', '%' . trim($request->billing_city) . '%');
 }
-    if ($request->status) {
-        $query->where('business_status', $request->status);
-    }
+    // Default: only Active distributors, unless a status is explicitly selected
+    $query->where('business_status', $request->status ?: 'Active');
 
     if ($request->start_date && $request->end_date) {
 
